@@ -38,9 +38,18 @@
   --aviso-borda: #e3a36f; /* soft destructive button (cancel scan) */
   --linha-hover: #f8e6dd; /* list row linked to the hovered treemap block */
 
+  /* Site only */
+  --selo-rosa-fundo: #f2d3c5; /* alternate icon background */
+  --pilula: #f0e4d2; /* drive pill in the app mockup */
+  --passo-numero: #9a4e23; /* numbers on the "three steps" cards */
+  --passo-texto: #6a4632; /* text on the "three steps" cards */
+  --escuro-texto: #e3d3be; /* paragraph on the dark download block */
+  --escuro-legenda: #d9c7af; /* caption on the dark download block */
+
   /* File categories (treemap, legend, lists) */
   --cat-video: #e8ae95;
   --cat-app-data: #e3a36f;
+  --cat-app-data-claro: #f0c9a0; /* second level inside an app-data block */
   --cat-system: #ebcb90;
   --cat-document: #e9c4b8;
   --cat-image: #ddb8a0;

@@ -1,0 +1,162 @@
+@import "tailwindcss";
+@import "../../src/styles/tokens.css";
+
+/* Same fonts as the app, bundled (no request to a font service). */
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/bricolage-grotesque/800.css";
+@import "@fontsource/instrument-sans/400.css";
+@import "@fontsource/instrument-sans/500.css";
+@import "@fontsource/instrument-sans/600.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+/* Tokens as Tailwind utilities: bg-papel, text-argila, font-mono, shadow-flutuante... */
+@theme inline {
+  --color-papel: var(--papel);
+  --color-papel-claro: var(--papel-claro);
+  --color-areia: var(--areia);
+  --color-areia-borda: var(--areia-borda);
+  --color-areia-forte: var(--areia-forte);
+  --color-borda-botao: var(--borda-botao);
+  --color-argila: var(--argila);
+  --color-argila-media: var(--argila-media);
+  --color-argila-suave: var(--argila-suave);
+  --color-argila-escura: var(--argila-escura);
+  --color-destaque: var(--destaque);
+  --color-destaque-texto: var(--destaque-texto);
+  --color-destaque-hover: var(--destaque-hover);
+  --color-terracota: var(--terracota);
+  --color-damasco: var(--damasco);
+  --color-pessego: var(--pessego);
+  --color-selo-fundo: var(--selo-fundo);
+  --color-selo-texto: var(--selo-texto);
+  --color-selo-rosa-fundo: var(--selo-rosa-fundo);
+  --color-ocre-fundo: var(--ocre-fundo);
+  --color-ocre-texto: var(--ocre-texto);
+  --color-creme-logo: var(--creme-logo);
+  --color-botao-claro: var(--botao-claro);
+  --color-botao-claro-texto: var(--botao-claro-texto);
+  --color-pilula: var(--pilula);
+  --color-passo-numero: var(--passo-numero);
+  --color-passo-texto: var(--passo-texto);
+  --color-escuro-texto: var(--escuro-texto);
+  --color-escuro-legenda: var(--escuro-legenda);
+
+  --color-cat-video: var(--cat-video);
+  --color-cat-app-data: var(--cat-app-data);
+  --color-cat-app-data-claro: var(--cat-app-data-claro);
+  --color-cat-system: var(--cat-system);
+  --color-cat-document: var(--cat-document);
+  --color-cat-image: var(--cat-image);
+  --color-cat-archive: var(--cat-archive);
+  --color-cat-other: var(--cat-other);
+
+  --font-display: var(--fonte-titulo);
+  --font-sans: var(--fonte-texto);
+  --font-mono: var(--fonte-mono);
+
+  --shadow-flutuante: var(--sombra-flutuante);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+  body {
+    margin: 0;
+    background: var(--papel);
+    color: var(--argila);
+    font-family: var(--fonte-texto);
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--fonte-titulo);
+  }
+  a {
+    color: var(--destaque-texto);
+  }
+  a:hover {
+    color: var(--destaque-hover);
+  }
+  :focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  /* Anchors land below a little air, not glued to the top edge. */
+  section[id] {
+    scroll-margin-top: 16px;
+  }
+}
+
+/* Buttons of the design guide (section 5); minimum 44 px tall on the site. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 44px;
+    border-radius: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+  .btn-primario,
+  .btn-primario:hover {
+    color: var(--papel-claro);
+  }
+  .btn-primario {
+    background: var(--destaque);
+  }
+  .btn-primario:hover {
+    background: var(--destaque-texto);
+  }
+  .btn-secundario,
+  .btn-secundario:hover {
+    color: var(--argila);
+  }
+  .btn-secundario {
+    border: 2px solid var(--borda-botao);
+  }
+  .btn-secundario:hover {
+    background: var(--areia);
+  }
+  .btn-claro,
+  .btn-claro:hover {
+    color: var(--botao-claro-texto);
+  }
+  .btn-claro {
+    background: var(--botao-claro);
+  }
+  .btn-claro:hover {
+    background: var(--selo-fundo);
+  }
+  .btn-claro:focus-visible {
+    outline-color: var(--botao-claro);
+  }
+  .titulo-secao {
+    margin: 0;
+    font-weight: 800;
+    font-size: clamp(32px, 4vw, 48px);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+  }
+}

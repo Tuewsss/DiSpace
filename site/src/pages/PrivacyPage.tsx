@@ -1,0 +1,58 @@
+import { Bullets, DocSection } from "../components/Doc";
+import { Layout, PageIntro } from "../components/Layout";
+import { NEW_ISSUE_URL, REPO_URL } from "../lib/links";
+
+export function PrivacyPage() {
+  return (
+    <Layout current="privacy">
+      <PageIntro eyebrow="Privacidade" title="Seus arquivos ficam no seu computador">
+        Resumo: o DiSpace não tem conta, não tem telemetria e não envia nada sobre os seus arquivos para lugar nenhum.
+      </PageIntro>
+
+      <div className="mx-auto flex max-w-[760px] flex-col gap-12 px-5 pb-24 sm:px-8">
+        <DocSection id="app" title="O aplicativo">
+          <Bullets>
+            <li>O escaneamento acontece inteiro no seu computador e funciona sem internet.</li>
+            <li>
+              O app não coleta nem envia dados: nada de estatísticas de uso, relatórios de erro automáticos, anúncios
+              ou conta.
+            </li>
+            <li>
+              Os resultados ficam só na memória enquanto o app está aberto. Ao fechar, eles somem: nada é gravado no
+              disco.
+            </li>
+            <li>
+              O app só mexe nos seus arquivos quando você pede, e só para mover para a Lixeira do Windows, depois de
+              confirmar.
+            </li>
+          </Bullets>
+          <p className="m-0">
+            Você não precisa confiar só nesta página: o <a href={REPO_URL}>código-fonte</a> é aberto.
+          </p>
+        </DocSection>
+
+        <DocSection id="site" title="Este site">
+          <Bullets>
+            <li>Não usa cookies, rastreadores nem ferramentas de análise de visitas.</li>
+            <li>
+              Para mostrar a versão mais recente e as notas de cada versão, o seu navegador consulta a API pública do
+              GitHub. Nessa consulta, o GitHub recebe o seu endereço IP, como em qualquer visita a um site dele.
+            </li>
+            <li>
+              O site fica hospedado na Cloudflare, que, como todo serviço de hospedagem, registra dados técnicos das
+              visitas (como endereço IP) para funcionar e se proteger de ataques.
+            </li>
+            <li>Os downloads são servidos pelo GitHub.</li>
+          </Bullets>
+        </DocSection>
+
+        <DocSection id="contato" title="Dúvidas">
+          <p className="m-0">
+            Se tiver alguma pergunta sobre privacidade, <a href={NEW_ISSUE_URL}>abra um chamado no GitHub</a>.
+          </p>
+          <p className="m-0 text-sm text-argila-suave">Última atualização: dezembro de 2026.</p>
+        </DocSection>
+      </div>
+    </Layout>
+  );
+}

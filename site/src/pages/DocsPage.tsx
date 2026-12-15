@@ -1,0 +1,343 @@
+import { Bullets, DocSection, Kbd, Note, Path, Steps, SubTitle, Ui } from "../components/Doc";
+import { Layout, PageIntro } from "../components/Layout";
+import { NEW_ISSUE_URL, PAGES } from "../lib/links";
+
+const TOC: { id: string; label: string }[] = [
+  { id: "requisitos", label: "Requisitos" },
+  { id: "instalacao", label: "Instalação" },
+  { id: "primeiro-escaneamento", label: "Primeiro escaneamento" },
+  { id: "resultado", label: "Entendendo o resultado" },
+  { id: "acoes", label: "Ações sobre um item" },
+  { id: "tamanho-em-disco", label: "Tamanho em disco" },
+  { id: "atalhos", label: "Atalhos de teclado" },
+  { id: "problemas", label: "Solução de problemas" },
+  { id: "desinstalar", label: "Desinstalar" },
+];
+
+/** Same list as the app's shortcuts dialog (src/components/ShortcutsDialog.tsx). */
+const SHORTCUTS: { title: string; items: { keys: string[]; action: string }[] }[] = [
+  {
+    title: "Em qualquer tela",
+    items: [
+      { keys: ["?", "F1"], action: "Mostrar a lista de atalhos" },
+      { keys: ["Esc"], action: "Fechar janela ou menu" },
+    ],
+  },
+  {
+    title: "Início",
+    items: [
+      { keys: ["←", "→"], action: "Trocar de disco" },
+      { keys: ["Enter"], action: "Escanear o disco escolhido" },
+      { keys: ["Ctrl+O"], action: "Escolher uma pasta" },
+    ],
+  },
+  {
+    title: "Escaneando",
+    items: [{ keys: ["Esc"], action: "Cancelar o escaneamento" }],
+  },
+  {
+    title: "Resultado",
+    items: [
+      { keys: ["↑", "↓"], action: "Andar pela lista" },
+      { keys: ["Home", "End"], action: "Primeiro e último item" },
+      { keys: ["Enter"], action: "Abrir a pasta escolhida" },
+      { keys: ["Backspace", "Alt+←", "Botão voltar do mouse"], action: "Voltar" },
+      { keys: ["Alt+→", "Botão avançar do mouse"], action: "Avançar" },
+      { keys: ["Alt+↑"], action: "Ir para a pasta de cima" },
+      { keys: ["Esc"], action: "Tirar a seleção" },
+      { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
+      { keys: ["Delete"], action: "Mover o item para a lixeira" },
+      { keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3"], action: "Abas Pastas, Maiores arquivos e Por tipo" },
+      { keys: ["F5"], action: "Escanear de novo" },
+    ],
+  },
+];
+
+const CATEGORIES: { color: string; name: string; examples: string }[] = [
+  { color: "bg-cat-video", name: "Vídeos", examples: "filmes, gravações de tela, clipes" },
+  { color: "bg-cat-app-data", name: "Apps e dados", examples: "pacotes de jogos, bancos de dados e caches de aplicativos" },
+  { color: "bg-cat-system", name: "Sistema", examples: "programas (.exe, .dll), pagefile.sys, hiberfil.sys, imagens de disco virtual" },
+  { color: "bg-cat-document", name: "Documentos", examples: "PDF, planilhas, apresentações, textos" },
+  { color: "bg-cat-image", name: "Imagens", examples: "fotos, PNG, arquivos do Photoshop" },
+  { color: "bg-cat-archive", name: "Compactados e instaladores", examples: "ZIP, RAR, 7z, ISO, .msi" },
+  { color: "bg-cat-other", name: "Outros", examples: "o que não se encaixa acima, como músicas e código" },
+];
+
+export function DocsPage() {
+  return (
+    <Layout current="docs">
+      <PageIntro eyebrow="Documentação" title="Como usar o DiSpace">
+        Da instalação à limpeza do disco, passo a passo. Se algo não estiver aqui,{" "}
+        <a href={NEW_ISSUE_URL}>abra um chamado no GitHub</a>.
+      </PageIntro>
+
+      <div className="mx-auto grid max-w-[1200px] gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-[220px_1fr]">
+        <nav aria-label="Nesta página" className="lg:sticky lg:top-6 lg:self-start">
+          <p className="m-0 mb-3 text-sm font-semibold text-argila">Nesta página</p>
+          <ol className="m-0 flex list-none flex-col gap-1 p-0 text-[15px]">
+            {TOC.map(({ id, label }) => (
+              <li key={id}>
+                <a href={`#${id}`} className="inline-block py-1 text-argila-media no-underline hover:text-destaque-hover">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <div className="flex max-w-[760px] min-w-0 flex-col gap-12">
+          <DocSection id="requisitos" title="Requisitos">
+            <Bullets>
+              <li>Windows 10 ou Windows 11, 64 bits.</li>
+              <li>
+                Microsoft Edge WebView2, o componente que desenha a janela do app. Ele já vem no Windows 11 e na maioria
+                das instalações do Windows 10. Se faltar, o instalador baixa sozinho (aí precisa de internet).
+              </li>
+              <li>Não precisa de permissão de administrador, nem para instalar nem para usar.</li>
+            </Bullets>
+            <p className="m-0">
+              Versões para macOS e Linux estão nos planos, ainda sem data. Acompanhe na página de{" "}
+              <a href={PAGES.versions}>versões</a>.
+            </p>
+          </DocSection>
+
+          <DocSection id="instalacao" title="Instalação">
+            <Steps>
+              <li>
+                Baixe o instalador na <a href={PAGES.download}>página inicial</a> ou na página de{" "}
+                <a href={PAGES.versions}>versões</a>.
+              </li>
+              <li>Abra o arquivo baixado e siga as telas do instalador.</li>
+              <li>
+                Depois de instalado, o DiSpace aparece no <Ui>Menu Iniciar</Ui>.
+              </li>
+            </Steps>
+            <Note title="Se o Windows mostrar “O Windows protegeu o computador”">
+              <p className="m-0">
+                Esse aviso é do SmartScreen. Ele aparece para programas que ainda não têm assinatura digital, que é
+                paga e está nos planos do projeto. Para continuar:
+              </p>
+              <Steps>
+                <li>
+                  Clique em <Ui>Mais informações</Ui>.
+                </li>
+                <li>
+                  Clique em <Ui>Executar assim mesmo</Ui>.
+                </li>
+              </Steps>
+              <p className="m-0">
+                Baixe sempre deste site ou da página de versões no GitHub. O código de cada versão é público.
+              </p>
+            </Note>
+          </DocSection>
+
+          <DocSection id="primeiro-escaneamento" title="Primeiro escaneamento">
+            <Steps>
+              <li>
+                Na tela inicial, escolha um disco clicando no cartão dele (ou com as setas <Kbd>←</Kbd>{" "}
+                <Kbd>→</Kbd>).
+              </li>
+              <li>
+                Clique em <Ui>Escanear</Ui> (o botão mostra a letra do disco, por exemplo <Ui>Escanear C:</Ui>). Para
+                analisar só uma pasta, use <Ui>Escolher pasta…</Ui>.
+              </li>
+              <li>Acompanhe o progresso. Dá para cancelar a qualquer momento.</li>
+            </Steps>
+            <SubTitle>As duas fases</SubTitle>
+            <p className="m-0">
+              <Ui>1. Lendo arquivos</Ui>: o DiSpace percorre as pastas e soma os tamanhos. Num disco inteiro, a
+              porcentagem é calculada pelo espaço usado do disco, por isso é real. Numa pasta, o total não é conhecido
+              de antemão: a barra fica em movimento e os contadores mostram quantos arquivos e pastas já foram lidos.
+            </p>
+            <p className="m-0">
+              <Ui>2. Organizando resultados</Ui>: com tudo lido, ele ordena as pastas por tamanho. Essa fase tem
+              contador próprio, para a barra nunca ficar parada sem explicação.
+            </p>
+            <Note title="Por que o primeiro escaneamento pode demorar mais?">
+              <p className="m-0">
+                Logo depois de ligar o computador, o Windows ainda não guardou as pastas na memória e tudo é lido do
+                disco. Num segundo escaneamento, o mesmo disco costuma ser bem mais rápido.
+              </p>
+            </Note>
+          </DocSection>
+
+          <DocSection id="resultado" title="Entendendo o resultado">
+            <SubTitle>O mapa de blocos</SubTitle>
+            <p className="m-0">
+              Cada bloco é uma pasta ou arquivo, e a área dele é proporcional ao espaço que ocupa. Dentro dos blocos
+              grandes aparecem as subpastas. Passe o mouse para ver caminho, tamanho, porcentagem e número de arquivos.
+              Clique num bloco para entrar na pasta.
+            </p>
+            <p className="m-0">A cor indica o tipo de arquivo que mais pesa ali:</p>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {CATEGORIES.map((c) => (
+                <li key={c.name} className="flex items-baseline gap-3">
+                  <span aria-hidden="true" className={`size-3 flex-none translate-y-0.5 rounded ${c.color}`} />
+                  <span>
+                    <Ui>{c.name}</Ui>: {c.examples}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="m-0">
+              Itens muito pequenos são juntados em <Ui>outros (N itens)</Ui>. Clique nele, no mapa ou na lista, para
+              ver o que tem dentro.
+            </p>
+            <SubTitle>A lista e o caminho</SubTitle>
+            <p className="m-0">
+              À direita fica a lista da pasta atual, da maior para a menor. Um clique seleciona; duplo clique ou{" "}
+              <Kbd>Enter</Kbd> entram na pasta. No topo, o caminho é clicável e os botões voltar e avançar funcionam
+              como no navegador.
+            </p>
+            <SubTitle>As abas</SubTitle>
+            <Bullets>
+              <li>
+                <Ui>Pastas</Ui>: a navegação normal, pasta por pasta.
+              </li>
+              <li>
+                <Ui>Maiores arquivos</Ui>: os arquivos mais pesados dentro da pasta atual, em qualquer nível.
+              </li>
+              <li>
+                <Ui>Por tipo</Ui>: quanto espaço cada extensão ocupa (.mp4, .zip, .iso…).
+              </li>
+            </Bullets>
+            <SubTitle>Pastas sem acesso e atalhos de pasta</SubTitle>
+            <p className="m-0">
+              Algumas pastas do sistema não podem ser lidas sem permissão de administrador. Elas aparecem com um
+              cadeado e o total fica no rodapé, como <Ui>21 pastas sem acesso</Ui>. Atalhos de pasta do Windows
+              (junctions e links simbólicos) aparecem com um ícone de link e não são seguidos: assim nada é contado
+              duas vezes e a navegação nunca entra em loop.
+            </p>
+          </DocSection>
+
+          <DocSection id="acoes" title="Ações sobre um item">
+            <p className="m-0">Clique com o botão direito num bloco ou numa linha da lista:</p>
+            <Bullets>
+              <li>
+                <Ui>Abrir no Explorer</Ui>: mostra o item no Explorador de Arquivos.
+              </li>
+              <li>
+                <Ui>Copiar caminho</Ui>: copia o caminho completo, como <Path>C:\Users\Você\Vídeos</Path>.
+              </li>
+              <li>
+                <Ui>Re-escanear esta pasta</Ui>: atualiza só essa pasta, sem varrer o disco inteiro de novo. Útil
+                depois de apagar algo por fora do DiSpace.
+              </li>
+              <li>
+                <Ui>Mover para a lixeira…</Ui>: abre uma confirmação com o nome, o caminho e o tamanho.
+              </li>
+            </Bullets>
+            <Note title="O DiSpace nunca apaga de vez">
+              <p className="m-0">
+                Tudo vai para a Lixeira do Windows, de onde dá para restaurar. Se um item não couber na Lixeira ou
+                estiver numa unidade de rede, a operação é cancelada e nada é apagado. O espaço só volta de verdade
+                quando você esvazia a Lixeira.
+              </p>
+            </Note>
+          </DocSection>
+
+          <DocSection id="tamanho-em-disco" title="Tamanho em disco">
+            <p className="m-0">
+              Por padrão, o DiSpace mostra o tamanho dos arquivos. O espaço que eles ocupam de verdade no disco pode
+              ser diferente: arquivos compactados pelo Windows ocupam menos, e arquivos do OneDrive que estão só na
+              nuvem quase não ocupam nada.
+            </p>
+            <p className="m-0">
+              Para ver os dois, abra a engrenagem de <Ui>Configurações</Ui> na tela inicial e ligue{" "}
+              <Ui>Medir tamanho em disco</Ui>. Vale a partir do próximo escaneamento, que fica um pouco mais lento.
+            </p>
+          </DocSection>
+
+          <DocSection id="atalhos" title="Atalhos de teclado">
+            <p className="m-0">
+              No app, aperte <Kbd>?</Kbd> ou <Kbd>F1</Kbd> para ver esta lista a qualquer momento.
+            </p>
+            {SHORTCUTS.map((group) => (
+              <div key={group.title} className="flex flex-col gap-2">
+                <SubTitle>{group.title}</SubTitle>
+                <table className="w-full border-collapse text-[15px]">
+                  <thead className="sr-only">
+                    <tr>
+                      <th scope="col">Ação</th>
+                      <th scope="col">Teclas</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {group.items.map((item) => (
+                      <tr key={item.action} className="border-b border-areia-borda last:border-b-0">
+                        <td className="py-2 pr-4 align-top">{item.action}</td>
+                        <td className="py-2 text-right">
+                          <span className="inline-flex flex-wrap justify-end gap-1.5">
+                            {item.keys.map((key) => (
+                              <Kbd key={key}>{key}</Kbd>
+                            ))}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </DocSection>
+
+          <DocSection id="problemas" title="Solução de problemas">
+            <SubTitle>“Não deu para mover para a lixeira” em Documentos, Imagens ou Área de Trabalho</SubTitle>
+            <p className="m-0">
+              Isso acontece quando o <Ui>Acesso controlado a pastas</Ui> do Windows (proteção contra ransomware) está
+              ligado: ele bloqueia programas que não conhece. Rodar como administrador não resolve. O DiSpace mostra
+              um botão que abre a configuração certa. Para liberar:
+            </p>
+            <Steps>
+              <li>
+                Abra <Ui>Segurança do Windows</Ui> › <Ui>Proteção contra vírus e ameaças</Ui>.
+              </li>
+              <li>
+                Em <Ui>Proteção contra ransomware</Ui>, clique em <Ui>Gerenciar proteção contra ransomware</Ui>.
+              </li>
+              <li>
+                Clique em <Ui>Permitir um aplicativo pelo Acesso controlado a pastas</Ui>, depois em{" "}
+                <Ui>Adicionar um aplicativo permitido</Ui>, e escolha o DiSpace.
+              </li>
+            </Steps>
+
+            <SubTitle>“O arquivo está aberto em outro programa”</SubTitle>
+            <p className="m-0">Feche o programa que está usando o arquivo e tente de novo.</p>
+
+            <SubTitle>Muitas pastas sem acesso</SubTitle>
+            <p className="m-0">
+              É normal em pastas de sistema, como <Path>C:\System Volume Information</Path>. O que não pode ser lido
+              fica de fora da soma, por isso o total pode ser um pouco menor que o espaço usado que o Windows mostra.
+            </p>
+
+            <SubTitle>O tamanho é diferente do que o Explorer mostra</SubTitle>
+            <p className="m-0">
+              Veja <a href="#tamanho-em-disco">Tamanho em disco</a>. Além disso, arquivos com mais de um nome (hard
+              links) são contados em cada lugar onde aparecem.
+            </p>
+
+            <SubTitle>Encontrou um erro?</SubTitle>
+            <p className="m-0">
+              <a href={NEW_ISSUE_URL}>Abra um chamado no GitHub</a> contando o que fez, o que esperava e o que
+              aconteceu. Se puder, mande um print e a versão do Windows.
+            </p>
+          </DocSection>
+
+          <DocSection id="desinstalar" title="Desinstalar">
+            <Steps>
+              <li>
+                Abra <Ui>Configurações</Ui> › <Ui>Aplicativos</Ui> › <Ui>Aplicativos instalados</Ui>.
+              </li>
+              <li>
+                Procure <Ui>DiSpace</Ui>, clique em <Ui>⋯</Ui> e depois em <Ui>Desinstalar</Ui>.
+              </li>
+            </Steps>
+            <p className="m-0">
+              O DiSpace não guarda os resultados dos escaneamentos no computador, então não sobra nada para limpar.
+            </p>
+          </DocSection>
+        </div>
+      </div>
+    </Layout>
+  );
+}

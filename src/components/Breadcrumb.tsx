@@ -1,30 +1,47 @@
 import type { ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Crumb, NodeId } from "../lib/api";
 
 interface Props {
   crumbs: Crumb[];
   canGoBack: boolean;
+  canGoForward: boolean;
   onNavigate: (id: NodeId) => void;
   onBack: () => void;
+  onForward: () => void;
   /** Shown after the last step (folder size and file count). */
   summary?: ReactNode;
 }
 
-/** Back button plus the path from the root to the current folder; every step but the last is clickable. */
-export function Breadcrumb({ crumbs, canGoBack, onNavigate, onBack, summary }: Props) {
+const NAV_BUTTON =
+  "btn grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-areia-forte bg-papel-claro text-argila hover:border-borda-botao";
+
+/** Back and forward buttons plus the path from the root to the current folder; every step but the last is clickable. */
+export function Breadcrumb({ crumbs, canGoBack, canGoForward, onNavigate, onBack, onForward, summary }: Props) {
   return (
     <nav aria-label="Caminho" className="flex min-w-0 items-center gap-3.5 text-sm">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={!canGoBack}
-        aria-label="Voltar"
-        title="Voltar (Backspace ou Alt+←)"
-        className="btn grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-areia-forte bg-papel-claro text-argila hover:border-borda-botao"
-      >
-        <ChevronLeft size={16} strokeWidth={2} aria-hidden />
-      </button>
+      <div className="flex shrink-0 gap-1.5">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!canGoBack}
+          aria-label="Voltar"
+          title="Voltar (Backspace, Alt+← ou botão lateral do mouse)"
+          className={NAV_BUTTON}
+        >
+          <ChevronLeft size={16} strokeWidth={2} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={onForward}
+          disabled={!canGoForward}
+          aria-label="Avançar"
+          title="Avançar (Alt+→ ou botão lateral do mouse)"
+          className={NAV_BUTTON}
+        >
+          <ChevronRight size={16} strokeWidth={2} aria-hidden />
+        </button>
+      </div>
       <ol className="flex min-w-0 items-center gap-2 overflow-hidden">
         {crumbs.map((crumb, i) => {
           const last = i === crumbs.length - 1;

@@ -41,6 +41,7 @@ export function Browser() {
     treemap,
     breadcrumb,
     history,
+    future,
     selectedId,
     navLoading,
     navError,
@@ -49,6 +50,7 @@ export function Browser() {
     rescanJob,
     navigate,
     goBack,
+    goForward,
     showMore,
     select,
     setTab,
@@ -110,6 +112,9 @@ export function Browser() {
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
         void state.goBack();
+      } else if (e.altKey && e.key === "ArrowRight") {
+        e.preventDefault();
+        void state.goForward();
       } else if (e.altKey && e.key === "ArrowUp") {
         e.preventDefault();
         const parent = state.breadcrumb[state.breadcrumb.length - 2] as Crumb | undefined;
@@ -150,6 +155,28 @@ export function Browser() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // The mouse side buttons ("voltar" = button 3, "avançar" = button 4), as in a web browser.
+  // Their default is cancelled on press and release so the webview never navigates by itself.
+  useEffect(() => {
+    const isSideButton = (e: globalThis.MouseEvent) => e.button === 3 || e.button === 4;
+    const onDown = (e: globalThis.MouseEvent) => {
+      if (isSideButton(e)) e.preventDefault();
+    };
+    const onUp = (e: globalThis.MouseEvent) => {
+      if (!isSideButton(e)) return;
+      e.preventDefault();
+      if (overlayOpen()) return;
+      const state = useScanStore.getState();
+      void (e.button === 3 ? state.goBack() : state.goForward());
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, []);
+
   if (current === null || children === null) {
     return (
       <main className="flex flex-1 items-center justify-center p-10">
@@ -173,8 +200,10 @@ export function Browser() {
         <Breadcrumb
           crumbs={breadcrumb}
           canGoBack={history.length > 0}
+          canGoForward={future.length > 0}
           onNavigate={(id) => void navigate(id)}
           onBack={() => void goBack()}
+          onForward={() => void goForward()}
           summary={
             <>
               {formatBytes(folder.size)}

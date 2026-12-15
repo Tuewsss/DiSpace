@@ -54,6 +54,8 @@ interface NavState {
   currentId: NodeId | null;
   /** Folders visited before the current one (a stack of IDs, never positions). */
   history: NodeId[];
+  /** Folders left with "voltar", most recent last, for "avançar"; any new navigation clears it. */
+  future: NodeId[];
   current: NodeDetails | null;
   children: Children | null;
   treemap: TreemapNode | null;
@@ -99,6 +101,8 @@ interface ScanState extends NavState {
   navigate: (id: NodeId, selectId?: NodeId | null) => Promise<void>;
   /** Returns to the previous folder of the history (skipping folders that no longer exist). */
   goBack: () => Promise<void>;
+  /** Goes again to the folder left with the last "voltar" (skipping folders that no longer exist). */
+  goForward: () => Promise<void>;
   /** Expands "outros": asks for more children of the current folder. */
   showMore: () => Promise<void>;
   select: (id: NodeId | null) => void;
@@ -131,6 +135,7 @@ const emptyNav = {
   result: null,
   currentId: null,
   history: [],
+  future: [],
   current: null,
   children: null,
   treemap: null,
@@ -146,8 +151,8 @@ const emptyNav = {
 
 export const useScanStore = create<ScanState>((set, get) => {
   /**
-   * Loads folder `id` and shows it. `history` and `selectedId` are applied only once the
-   * folder has loaded, so a failed load leaves the screen as it was. With `keepTreemap`
+   * Loads folder `id` and shows it. `history`, `future` (when given) and `selectedId` are
+   * applied only once the folder has loaded, so a failed load leaves the screen as it was. With `keepTreemap`
    * (same folder, more list items) the treemap on screen is reused.
    * Resolves to `false` when the folder could not be loaded.
    */
@@ -157,6 +162,7 @@ export const useScanStore = create<ScanState>((set, get) => {
     limit: number,
     selectedId: NodeId | null,
     keepTreemap = false,
+    future?: NodeId[],
   ): Promise<boolean> {
     const token = ++navToken;
     set({ navLoading: true, navError: null });
@@ -172,6 +178,7 @@ export const useScanStore = create<ScanState>((set, get) => {
       set({
         currentId: id,
         history,
+        ...(future !== undefined ? { future } : {}),
         current,
         children,
         treemap,
@@ -291,17 +298,28 @@ export const useScanStore = create<ScanState>((set, get) => {
       const { currentId, history } = get();
       // Navigation is by ID: "entering" the folder already on screen is a no-op.
       if (currentId === null || id === currentId) return;
-      await load(id, [...history, currentId], CHILD_PAGE, selectId);
+      await load(id, [...history, currentId], CHILD_PAGE, selectId, false, []);
     },
 
     goBack: async () => {
-      const { currentId } = get();
+      const { currentId, future } = get();
+      if (currentId === null) return;
       const history = [...get().history];
       // Folders removed by a trash or rescan fail to load: skip them.
       while (history.length > 0) {
         const previous = history.pop() as NodeId;
         // Select the folder we came from, so the user sees where they were.
-        if (await load(previous, [...history], CHILD_PAGE, currentId)) return;
+        if (await load(previous, [...history], CHILD_PAGE, currentId, false, [...future, currentId])) return;
+      }
+    },
+
+    goForward: async () => {
+      const { currentId, history } = get();
+      if (currentId === null) return;
+      const future = [...get().future];
+      while (future.length > 0) {
+        const next = future.pop() as NodeId;
+        if (await load(next, [...history, currentId], CHILD_PAGE, null, false, [...future])) return;
       }
     },
 

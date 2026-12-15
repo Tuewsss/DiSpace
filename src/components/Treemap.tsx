@@ -186,10 +186,12 @@ interface Props {
   selectedId: NodeId | null;
   /** Click on a block; `top` is the first-level block that contains it. */
   onActivate: (block: TreemapNode, top: TreemapNode) => void;
+  /** Right click on a block that is a real item (not "outros"). */
+  onContextMenu: (block: TreemapNode, e: MouseEvent) => void;
 }
 
 /** Canvas treemap: first-level children as blocks, grandchildren inside them. */
-export function Treemap({ data, basePath, selectedId, onActivate }: Props) {
+export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const baseRef = useRef<HTMLCanvasElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
@@ -285,12 +287,20 @@ export function Treemap({ data, basePath, selectedId, onActivate }: Props) {
     if (hit !== null) onActivate(hit.data, topBlock(hit).data);
   };
 
+  const onRightClick = (e: MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const hit = hitTest(blocks, e.clientX - rect.left, e.clientY - rect.top);
+    if (hit !== null && hit.data.id !== null) onContextMenu(hit.data, e);
+    else e.preventDefault();
+  };
+
   return (
     <div
       ref={containerRef}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
       onClick={onClick}
+      onContextMenu={onRightClick}
       className="relative h-full min-h-0 w-full overflow-hidden rounded-lg"
     >
       <canvas ref={baseRef} className="absolute inset-0 h-full w-full" />

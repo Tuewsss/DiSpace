@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import type { Children, NodeId, NodeInfo, SkipReason } from "../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
 import { formatBytes, formatCount, formatDate, formatPercent } from "../lib/format";
@@ -10,52 +10,110 @@ const SKIP_ICON: Record<SkipReason, string> = {
   error: "⚠",
 };
 
-const SKIP_HINT: Record<SkipReason, string> = {
+export const SKIP_HINT: Record<SkipReason, string> = {
   reparsePoint: "Atalho de pasta (junction/link): não é seguido, para não contar nada duas vezes",
   accessDenied: "Sem permissão para listar esta pasta",
   error: "Erro ao ler esta pasta",
 };
 
-function icon(node: NodeInfo): string {
+export function nodeIcon(node: NodeInfo): string {
   if (node.skipReason !== null) return SKIP_ICON[node.skipReason];
   return node.kind === "dir" ? "📁" : "📄";
+}
+
+/** Thin color bar with the item's category, the same color as in the treemap. */
+export function CategoryBar({ node }: { node: NodeInfo }) {
+  const skipped = node.kind === "skipped";
+  return (
+    <span
+      className="h-3 w-1 shrink-0 rounded-sm"
+      style={{ background: skipped ? MERGED_COLOR : CATEGORY_COLOR[node.category] }}
+      title={skipped ? undefined : CATEGORY_LABEL[node.category]}
+    />
+  );
+}
+
+/**
+ * Grid columns that adapt to the panel width (container queries). Without "Em disco":
+ * "Arquivos" from @md and "Modificado" from @2xl; with it, each one step later.
+ * Every class is written out in full so Tailwind can find it.
+ */
+function columns(showAllocated: boolean) {
+  return showAllocated
+    ? {
+        grid: "grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] @md:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_6.5rem] @xl:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_7rem_5rem] @3xl:grid-cols-[minmax(0,1fr)_6rem_6rem_9rem_5.5rem_6rem] items-center gap-3 px-3",
+        alloc: "hidden @md:block",
+        files: "hidden @xl:block",
+        date: "hidden @3xl:block",
+      }
+    : {
+        grid: "grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] @md:grid-cols-[minmax(0,1fr)_5.5rem_7rem_5rem] @2xl:grid-cols-[minmax(0,1fr)_6rem_9rem_5.5rem_6rem] items-center gap-3 px-3",
+        alloc: "hidden",
+        files: "hidden @md:block",
+        date: "hidden @2xl:block",
+      };
+}
+
+/** Size bar plus percentage of the folder on screen. */
+export function PercentCell({ size, whole }: { size: number; whole: number }) {
+  const pct = whole > 0 ? Math.min(100, (size / whole) * 100) : 0;
+  return (
+    <span className="flex items-center gap-2">
+      <span className="h-1.5 flex-1 overflow-hidden rounded bg-slate-800">
+        <span className="block h-full bg-sky-500" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="w-11 text-right text-xs tabular-nums text-slate-400">
+        {formatPercent(size, whole)}
+      </span>
+    </span>
+  );
 }
 
 interface Props {
   page: Children;
   /** Size of the folder on screen, for the % column. */
   parentSize: number;
+  /** Show the "Em disco" column (only when the scan measured it). */
+  showAllocated: boolean;
   selectedId: NodeId | null;
   onSelect: (id: NodeId) => void;
   onEnter: (node: NodeInfo) => void;
   onShowMore: () => void;
+  onContextMenu: (node: NodeInfo, e: MouseEvent) => void;
 }
 
-/** Columns adapt to the panel width: "Arquivos" from @md, "Modificado" from @2xl. */
-const GRID =
-  "grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] @md:grid-cols-[minmax(0,1fr)_5.5rem_7rem_5rem] @2xl:grid-cols-[minmax(0,1fr)_6rem_9rem_5.5rem_6rem] items-center gap-3 px-3";
-const FILES_COL = "hidden @md:block";
-const DATE_COL = "hidden @2xl:block";
-
 /** Children of the current folder, largest first. Click selects; double click or Enter opens. */
-export function FileList({ page, parentSize, selectedId, onSelect, onEnter, onShowMore }: Props) {
+export function FileList({
+  page,
+  parentSize,
+  showAllocated,
+  selectedId,
+  onSelect,
+  onEnter,
+  onShowMore,
+  onContextMenu,
+}: Props) {
   const selectedRef = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
 
   const { items, others } = page;
+  const col = columns(showAllocated);
 
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-800">
+    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
-        className={`${GRID} border-b border-slate-800 bg-slate-900 py-2 text-xs uppercase tracking-wider text-slate-500`}
+        className={`${col.grid} border-b border-slate-800 bg-slate-900 py-2 text-xs uppercase tracking-wider text-slate-500`}
       >
         <span>Nome</span>
         <span className="text-right">Tamanho</span>
+        <span className={`${col.alloc} text-right`} title="Espaço real ocupado no disco">
+          Em disco
+        </span>
         <span>%</span>
-        <span className={`${FILES_COL} text-right`}>Arquivos</span>
-        <span className={`${DATE_COL} text-right`}>Modificado</span>
+        <span className={`${col.files} text-right`}>Arquivos</span>
+        <span className={`${col.date} text-right`}>Modificado</span>
       </div>
 
       {items.length === 0 && others === null ? (
@@ -64,42 +122,36 @@ export function FileList({ page, parentSize, selectedId, onSelect, onEnter, onSh
         <ul className="min-h-0 flex-1 overflow-auto text-sm">
           {items.map((node) => {
             const selected = node.id === selectedId;
-            const pct = parentSize > 0 ? (node.size / parentSize) * 100 : 0;
-            const enterable = canEnter(node);
             return (
               <li
                 key={node.id}
                 ref={selected ? selectedRef : undefined}
                 onClick={() => onSelect(node.id)}
                 onDoubleClick={() => onEnter(node)}
+                onContextMenu={(e) => {
+                  onSelect(node.id);
+                  onContextMenu(node, e);
+                }}
                 title={node.skipReason !== null ? SKIP_HINT[node.skipReason] : undefined}
-                className={`${GRID} cursor-default py-1.5 ${
+                className={`${col.grid} cursor-default py-1.5 ${
                   selected ? "bg-sky-500/20" : "hover:bg-slate-800/60"
                 } ${node.kind === "skipped" ? "text-slate-500" : ""}`}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="h-3 w-1 shrink-0 rounded-sm"
-                    style={{ background: node.kind === "skipped" ? MERGED_COLOR : CATEGORY_COLOR[node.category] }}
-                    title={node.kind === "skipped" ? undefined : CATEGORY_LABEL[node.category]}
-                  />
-                  <span className="w-5 shrink-0 text-center">{icon(node)}</span>
+                  <CategoryBar node={node} />
+                  <span className="w-5 shrink-0 text-center">{nodeIcon(node)}</span>
                   <span className="truncate">{node.name}</span>
-                  {enterable && <span className="shrink-0 text-slate-600">›</span>}
+                  {canEnter(node) && <span className="shrink-0 text-slate-600">›</span>}
                 </span>
                 <span className="text-right tabular-nums">{formatBytes(node.size)}</span>
-                <span className="flex items-center gap-2">
-                  <span className="h-1.5 flex-1 overflow-hidden rounded bg-slate-800">
-                    <span className="block h-full bg-sky-500" style={{ width: `${pct}%` }} />
-                  </span>
-                  <span className="w-11 text-right text-xs tabular-nums text-slate-400">
-                    {formatPercent(node.size, parentSize)}
-                  </span>
+                <span className={`${col.alloc} text-right tabular-nums text-slate-400`}>
+                  {node.allocated === null ? "" : formatBytes(node.allocated)}
                 </span>
-                <span className={`${FILES_COL} text-right tabular-nums text-slate-400`}>
+                <PercentCell size={node.size} whole={parentSize} />
+                <span className={`${col.files} text-right tabular-nums text-slate-400`}>
                   {node.kind === "dir" ? formatCount(node.fileCount) : ""}
                 </span>
-                <span className={`${DATE_COL} text-right tabular-nums text-slate-500`}>
+                <span className={`${col.date} text-right tabular-nums text-slate-500`}>
                   {formatDate(node.modified)}
                 </span>
               </li>
@@ -110,7 +162,7 @@ export function FileList({ page, parentSize, selectedId, onSelect, onEnter, onSh
             <li
               onClick={onShowMore}
               title="Mostrar mais itens"
-              className={`${GRID} cursor-pointer py-1.5 text-slate-400 hover:bg-slate-800/60`}
+              className={`${col.grid} cursor-pointer py-1.5 text-slate-400 hover:bg-slate-800/60`}
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span className="h-3 w-1 shrink-0 rounded-sm" style={{ background: MERGED_COLOR }} />
@@ -120,11 +172,12 @@ export function FileList({ page, parentSize, selectedId, onSelect, onEnter, onSh
                 </span>
               </span>
               <span className="text-right tabular-nums">{formatBytes(others.size)}</span>
-              <span className="text-right text-xs tabular-nums">
-                {formatPercent(others.size, parentSize)}
+              <span className={col.alloc} />
+              <PercentCell size={others.size} whole={parentSize} />
+              <span className={`${col.files} text-right tabular-nums`}>
+                {formatCount(others.fileCount)}
               </span>
-              <span className={`${FILES_COL} text-right tabular-nums`}>{formatCount(others.fileCount)}</span>
-              <span className={DATE_COL} />
+              <span className={col.date} />
             </li>
           )}
         </ul>

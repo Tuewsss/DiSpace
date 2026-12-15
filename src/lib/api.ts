@@ -51,11 +51,27 @@ export type ScanEvent =
   | { phase: "error"; message: string }
   | { phase: "cancelled" };
 
-/** Starts a scan; events arrive in `onEvent` until `done`, `error` or `cancelled`. */
-export function startScan(path: string, onEvent: (event: ScanEvent) => void): Promise<ScanId> {
+function eventChannel(onEvent: (event: ScanEvent) => void): Channel<ScanEvent> {
   const channel = new Channel<ScanEvent>();
   channel.onmessage = onEvent;
-  return invoke<ScanId>("start_scan", { path, onEvent: channel });
+  return channel;
+}
+
+/**
+ * Starts a scan; events arrive in `onEvent` until `done`, `error` or `cancelled`.
+ * With `withAllocated` the size on disk is measured too (slower).
+ */
+export function startScan(
+  path: string,
+  withAllocated: boolean,
+  onEvent: (event: ScanEvent) => void,
+): Promise<ScanId> {
+  return invoke<ScanId>("start_scan", { path, withAllocated, onEvent: eventChannel(onEvent) });
+}
+
+/** Scans folder `id` again and updates the tree; `done` carries `rootId = id`. */
+export function rescan(id: NodeId, onEvent: (event: ScanEvent) => void): Promise<ScanId> {
+  return invoke<ScanId>("rescan", { id, onEvent: eventChannel(onEvent) });
 }
 
 export function cancelScan(scanId: ScanId): Promise<void> {
@@ -79,6 +95,8 @@ export interface NodeInfo {
   kind: EntryKind;
   skipReason: SkipReason | null;
   size: number;
+  /** Size on disk; `null` when the scan did not measure it. */
+  allocated: number | null;
   fileCount: number;
   /** Direct children; a folder can only be entered when this is not 0. */
   childCount: number;
@@ -148,4 +166,52 @@ export function getChildren(id: NodeId, limit: number): Promise<Children> {
 /** From the root down to `id`, both included. */
 export function getBreadcrumb(id: NodeId): Promise<Crumb[]> {
   return invoke<Crumb[]>("get_breadcrumb", { id });
+}
+
+/** Mirrors `reports::FileEntry`. */
+export interface FileEntry {
+  node: NodeInfo;
+  /** Full path of the folder that holds the file. */
+  folder: string;
+}
+
+/** Mirrors `reports::ExtensionStat`. */
+export interface ExtensionStat {
+  /** Lowercase, without the dot; empty for files without an extension. */
+  extension: string;
+  category: Category;
+  size: number;
+  allocated: number | null;
+  fileCount: number;
+}
+
+/** Mirrors `reports::ExtensionStats`. */
+export interface ExtensionStats {
+  items: ExtensionStat[];
+  others: { extensionCount: number; size: number; fileCount: number } | null;
+}
+
+/** Mirrors `commands::TrashOutcome`. */
+export interface TrashOutcome {
+  freedBytes: number;
+  freedFiles: number;
+}
+
+/** The `limit` largest files anywhere below `id`. */
+export function topFiles(id: NodeId, limit: number): Promise<FileEntry[]> {
+  return invoke<FileEntry[]>("top_files", { id, limit });
+}
+
+/** Space per file extension below `id`. */
+export function topExtensions(id: NodeId, limit: number): Promise<ExtensionStats> {
+  return invoke<ExtensionStats>("top_extensions", { id, limit });
+}
+
+export function revealInExplorer(id: NodeId): Promise<void> {
+  return invoke<void>("reveal_in_explorer", { id });
+}
+
+/** Moves `id` to the Recycle Bin (never deletes for good). */
+export function moveToTrash(id: NodeId): Promise<TrashOutcome> {
+  return invoke<TrashOutcome>("move_to_trash", { id });
 }

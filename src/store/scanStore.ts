@@ -6,6 +6,8 @@ import {
   getNode,
   getTreemap,
   listDrives,
+  moveToTrash,
+  rescan,
   startScan,
   type Children,
   type Crumb,
@@ -15,6 +17,7 @@ import {
   type NodeInfo,
   type ScanEvent,
   type ScanId,
+  type TrashOutcome,
   type TreemapNode,
 } from "../lib/api";
 
@@ -33,6 +36,17 @@ export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
   return node.kind === "dir" && node.childCount > 0;
 }
 
+export type Tab = "folders" | "files" | "types";
+
+/** A rescan of one folder, shown as a banner while the result stays on screen. */
+export interface RescanJob {
+  nodeId: NodeId;
+  name: string;
+  scanId: ScanId | null;
+  startedAt: number;
+  event: ScanEvent | null;
+}
+
 interface NavState {
   /** The finished scan being browsed; `null` until a scan ends with `done`. */
   result: DoneEvent | null;
@@ -48,14 +62,10 @@ interface NavState {
   selectedId: NodeId | null;
   navLoading: boolean;
   navError: string | null;
-
-  /** Opens folder `id`, keeping the current one in the history; `selectId` is selected in it. */
-  navigate: (id: NodeId, selectId?: NodeId | null) => Promise<void>;
-  /** Returns to the previous folder of the history. */
-  goBack: () => Promise<void>;
-  /** Expands "outros": asks for more children of the current folder. */
-  showMore: () => Promise<void>;
-  select: (id: NodeId | null) => void;
+  tab: Tab;
+  /** Bumped whenever the tree changes (trash, rescan), so the tabs load again. */
+  treeVersion: number;
+  rescanJob: RescanJob | null;
 }
 
 interface ScanState extends NavState {
@@ -65,6 +75,10 @@ interface ScanState extends NavState {
   selectedDrive: string | null;
   loadDrives: () => Promise<void>;
   selectDrive: (path: string) => void;
+
+  /** Measure the size on disk in the next scan (slower). */
+  withAllocated: boolean;
+  setWithAllocated: (value: boolean) => void;
 
   /** True from `startScan` until a `done`, `error` or `cancelled` event. */
   scanRunning: boolean;
@@ -78,12 +92,34 @@ interface ScanState extends NavState {
   lastScanning: ScanningEvent | null;
   startScan: (path: string) => Promise<void>;
   cancelScan: () => Promise<void>;
+
+  /** Opens folder `id`, keeping the current one in the history; `selectId` is selected in it. */
+  navigate: (id: NodeId, selectId?: NodeId | null) => Promise<void>;
+  /** Returns to the previous folder of the history (skipping folders that no longer exist). */
+  goBack: () => Promise<void>;
+  /** Expands "outros": asks for more children of the current folder. */
+  showMore: () => Promise<void>;
+  select: (id: NodeId | null) => void;
+  setTab: (tab: Tab) => void;
+
+  /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
+  trash: (id: NodeId) => Promise<TrashOutcome>;
+  startRescan: (id: NodeId, name: string) => Promise<void>;
+  cancelRescan: () => Promise<void>;
+  dismissRescan: () => void;
+
+  /** A short message shown for a few seconds ("Caminho copiado"). */
+  notice: string | null;
+  notify: (message: string) => void;
 }
 
 /** Incremented on every scan, so events from an older scan are ignored. */
 let scanToken = 0;
 /** Incremented on every folder load, so a slow answer never overwrites a newer one. */
 let navToken = 0;
+/** Incremented on every rescan, so events from an older one are ignored. */
+let rescanToken = 0;
+let noticeTimer: number | undefined;
 
 const emptyNav = {
   result: null,
@@ -97,13 +133,17 @@ const emptyNav = {
   selectedId: null,
   navLoading: false,
   navError: null,
-} satisfies Omit<NavState, "navigate" | "goBack" | "showMore" | "select">;
+  tab: "folders",
+  treeVersion: 0,
+  rescanJob: null,
+} satisfies NavState;
 
 export const useScanStore = create<ScanState>((set, get) => {
   /**
    * Loads folder `id` and shows it. `history` and `selectedId` are applied only once the
-   * folder has loaded, so a failed load leaves the screen as it was. With keepTreemap
+   * folder has loaded, so a failed load leaves the screen as it was. With `keepTreemap`
    * (same folder, more list items) the treemap on screen is reused.
+   * Resolves to `false` when the folder could not be loaded.
    */
   async function load(
     id: NodeId,
@@ -111,7 +151,7 @@ export const useScanStore = create<ScanState>((set, get) => {
     limit: number,
     selectedId: NodeId | null,
     keepTreemap = false,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const token = ++navToken;
     set({ navLoading: true, navError: null });
     try {
@@ -122,7 +162,7 @@ export const useScanStore = create<ScanState>((set, get) => {
         getBreadcrumb(id),
         kept ?? getTreemap(id, TREEMAP_DEPTH, TREEMAP_MIN_FRACTION),
       ]);
-      if (token !== navToken) return;
+      if (token !== navToken) return true;
       set({
         currentId: id,
         history,
@@ -134,8 +174,25 @@ export const useScanStore = create<ScanState>((set, get) => {
         selectedId,
         navLoading: false,
       });
+      return true;
     } catch (err) {
       if (token === navToken) set({ navLoading: false, navError: String(err) });
+      return false;
+    }
+  }
+
+  /**
+   * Shows the current folder again after the tree changed. If it no longer exists (it was
+   * inside a rescanned folder), falls back to the nearest folder above it that does.
+   */
+  async function refresh(selectedId: NodeId | null): Promise<void> {
+    const { currentId, history, childLimit, breadcrumb } = get();
+    if (currentId === null) return;
+    set((s) => ({ treeVersion: s.treeVersion + 1 }));
+    if (await load(currentId, history, childLimit, selectedId)) return;
+    const ancestors = breadcrumb.map((c) => c.id).filter((id) => id !== currentId).reverse();
+    for (const id of ancestors) {
+      if (await load(id, history, CHILD_PAGE, null)) return;
     }
   }
 
@@ -164,6 +221,9 @@ export const useScanStore = create<ScanState>((set, get) => {
 
     selectDrive: (path) => set({ selectedDrive: path }),
 
+    withAllocated: false,
+    setWithAllocated: (value) => set({ withAllocated: value }),
+
     scanRunning: false,
     scanId: null,
     scanPath: null,
@@ -174,6 +234,7 @@ export const useScanStore = create<ScanState>((set, get) => {
     startScan: async (path) => {
       const token = ++scanToken;
       navToken++; // drop any folder load of the previous scan
+      rescanToken++; // and any rescan of the previous tree
       set({
         ...emptyNav,
         scanRunning: true,
@@ -198,7 +259,7 @@ export const useScanStore = create<ScanState>((set, get) => {
       };
 
       try {
-        const scanId = await startScan(path, onEvent);
+        const scanId = await startScan(path, get().withAllocated, onEvent);
         if (token === scanToken) set({ scanId });
       } catch (err) {
         if (token === scanToken) {
@@ -220,11 +281,14 @@ export const useScanStore = create<ScanState>((set, get) => {
     },
 
     goBack: async () => {
-      const { currentId, history } = get();
-      const previous = history[history.length - 1] as NodeId | undefined;
-      if (previous === undefined) return;
-      // Select the folder we came from, so the user sees where they were.
-      await load(previous, history.slice(0, -1), CHILD_PAGE, currentId);
+      const { currentId } = get();
+      const history = [...get().history];
+      // Folders removed by a trash or rescan fail to load: skip them.
+      while (history.length > 0) {
+        const previous = history.pop() as NodeId;
+        // Select the folder we came from, so the user sees where they were.
+        if (await load(previous, [...history], CHILD_PAGE, currentId)) return;
+      }
     },
 
     showMore: async () => {
@@ -234,6 +298,47 @@ export const useScanStore = create<ScanState>((set, get) => {
     },
 
     select: (id) => set({ selectedId: id }),
+    setTab: (tab) => set({ tab }),
+
+    trash: async (id) => {
+      const outcome = await moveToTrash(id);
+      await refresh(null);
+      return outcome;
+    },
+
+    startRescan: async (id, name) => {
+      const token = ++rescanToken;
+      set({ rescanJob: { nodeId: id, name, scanId: null, startedAt: Date.now(), event: null } });
+      const update = (patch: Partial<RescanJob>) => {
+        if (token !== rescanToken) return;
+        set((s) => (s.rescanJob === null ? {} : { rescanJob: { ...s.rescanJob, ...patch } }));
+      };
+      const onEvent = (event: ScanEvent) => {
+        update({ event });
+        if (token === rescanToken && event.phase === "done") void refresh(get().selectedId);
+      };
+      try {
+        update({ scanId: await rescan(id, onEvent) });
+      } catch (err) {
+        update({ event: { phase: "error", message: String(err) } });
+      }
+    },
+
+    cancelRescan: async () => {
+      const scanId = get().rescanJob?.scanId;
+      if (scanId !== undefined && scanId !== null) await cancelScan(scanId);
+    },
+
+    dismissRescan: () => {
+      rescanToken++;
+      set({ rescanJob: null });
+    },
+
+    notice: null,
+    notify: (message) => {
+      window.clearTimeout(noticeTimer);
+      set({ notice: message });
+      noticeTimer = window.setTimeout(() => set({ notice: null }), 2500);
+    },
   };
 });
-

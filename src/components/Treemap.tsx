@@ -17,10 +17,20 @@ const SURFACE = "--papel-claro";
 const INK = "--argila";
 const SELECTED = "--destaque";
 const HOVER = "--selo-texto";
-const FONT = '500 12px "Instrument Sans", system-ui, sans-serif';
+const NAME_FONT = '600 13px "Instrument Sans", system-ui, sans-serif';
+const SIZE_FONT = '500 12px "JetBrains Mono", ui-monospace, monospace';
 /** Height of the label strip on top of a folder that shows its children. */
-const HEADER = 18;
-const LINE = 14;
+const HEADER = 28;
+/** Space between a folder frame and the children drawn inside it. */
+const FRAME_PAD = 6;
+/** Surface gap between first-level blocks, and between the children inside a frame. */
+const GAP = 3;
+const INNER_GAP = 4;
+/** Corner radius of first-level blocks and of the blocks inside them. */
+const RADIUS = 12;
+const INNER_RADIUS = 9;
+/** Grandchildren are drawn this much closer to the surface color (a lighter tone). */
+const INNER_TINT = 0.35;
 
 /** "outros (N itens)" for a merged block, the name otherwise. */
 export function blockLabel(node: TreemapNode): string {
@@ -38,7 +48,7 @@ function isFrame(b: Block): boolean {
 }
 
 function hasHeader(b: Block): boolean {
-  return isFrame(b) && b.x1 - b.x0 > 48 && b.y1 - b.y0 > HEADER + 16;
+  return isFrame(b) && b.x1 - b.x0 > 60 && b.y1 - b.y0 > HEADER + 24;
 }
 
 /** Squarified layout; returns every block but the root, parents before children. */
@@ -47,19 +57,27 @@ function computeLayout(data: TreemapNode, width: number, height: number): Block[
   const root = hierarchy(data, (d) => (d.children.length > 0 ? d.children : null))
     .sum((d) => (d.children.length > 0 ? 0 : d.size))
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-  const frame = (b: Block) => (isFrame(b) ? 2 : 0);
+  const frame = (b: Block) => (isFrame(b) ? FRAME_PAD : 0);
   return treemap<TreemapNode>()
     .tile(treemapSquarify)
     .size([width, height])
     .round(true)
-    // 2px surface gap between first-level blocks, 1px (thinner) between grandchildren.
-    .paddingInner((b) => (b.depth === 0 ? 2 : 1))
+    .paddingInner((b) => (b.depth === 0 ? GAP : INNER_GAP))
     .paddingTop((b) => (hasHeader(b) ? HEADER : frame(b)))
     .paddingRight(frame)
     .paddingBottom(frame)
     .paddingLeft(frame)(root)
     .descendants()
     .slice(1);
+}
+
+/** Rounded rectangle path of a block, the radius shrunk to fit small blocks. */
+function traceBlock(ctx: CanvasRenderingContext2D, b: Block, inset = 0) {
+  const w = b.x1 - b.x0 - inset * 2;
+  const h = b.y1 - b.y0 - inset * 2;
+  const r = Math.max(0, Math.min((b.depth > 1 ? INNER_RADIUS : RADIUS) - inset, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.roundRect(b.x0 + inset, b.y0 + inset, w, h, r);
 }
 
 /** Cuts `text` with "…" so it fits in `maxWidth` pixels. */
@@ -76,59 +94,76 @@ function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): str
   return lo === 0 ? null : `${text.slice(0, lo)}…`;
 }
 
-function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number) {
+/** Draws `text` cut to `maxWidth`; returns the width drawn (0 when nothing fit). */
+function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number): number {
   const shown = fit(ctx, text, maxWidth);
-  if (shown !== null) ctx.fillText(shown, x, y);
+  if (shown === null) return 0;
+  ctx.fillText(shown, x, y);
+  return ctx.measureText(shown).width;
+}
+
+/**
+ * Name and size of a block. `inline` puts them on one line ("AppData 61,0 GB"), otherwise
+ * the size goes below the name when there is room. The size is dropped before the name.
+ */
+function drawLabel(ctx: CanvasRenderingContext2D, b: Block, x: number, y: number, maxWidth: number, maxHeight: number, inline: boolean) {
+  ctx.font = NAME_FONT;
+  const nameWidth = drawText(ctx, blockLabel(b.data), x, y, maxWidth);
+  if (nameWidth === 0 || nameWidth >= maxWidth - 2) return;
+  ctx.font = SIZE_FONT;
+  const size = formatBytes(b.data.size);
+  if (inline) {
+    const left = maxWidth - nameWidth - 6;
+    if (ctx.measureText(size).width <= left) ctx.fillText(size, x + nameWidth + 6, y + 1);
+  } else if (maxHeight >= 36) {
+    drawText(ctx, size, x, y + 18, maxWidth);
+  }
 }
 
 function drawBase(ctx: CanvasRenderingContext2D, blocks: Block[], width: number, height: number) {
   const ink = resolveColor(INK);
-  ctx.fillStyle = resolveColor(SURFACE);
+  const surface = resolveColor(SURFACE);
+  ctx.fillStyle = surface;
   ctx.fillRect(0, 0, width, height);
-  ctx.font = FONT;
   ctx.textBaseline = "top";
   for (const b of blocks) {
     const w = b.x1 - b.x0;
     const h = b.y1 - b.y0;
     if (w < 1 || h < 1) continue;
-    const color = resolveColor(blockColor(b.data));
-    if (isFrame(b)) {
-      ctx.fillStyle = color;
-      ctx.fillRect(b.x0, b.y0, w, h);
-      if (hasHeader(b)) {
-        ctx.fillStyle = ink;
-        drawText(ctx, `${blockLabel(b.data)} · ${formatBytes(b.data.size)}`, b.x0 + 4, b.y0 + 3, w - 8);
-      }
-      continue;
-    }
-    // Grandchildren are drawn a step lighter than the frame that holds them.
-    ctx.fillStyle = color;
-    ctx.fillRect(b.x0, b.y0, w, h);
+    traceBlock(ctx, b);
+    ctx.fillStyle = resolveColor(blockColor(b.data));
+    ctx.fill();
     if (b.depth > 1) {
-      ctx.globalAlpha = 0.3;
-      ctx.fillStyle = resolveColor(SURFACE);
-      ctx.fillRect(b.x0, b.y0, w, h);
+      // Grandchildren are drawn a step lighter than the frame that holds them.
+      ctx.globalAlpha = INNER_TINT;
+      ctx.fillStyle = surface;
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
-    if (w > 40 && h > LINE + 4) {
-      ctx.fillStyle = ink;
-      drawText(ctx, blockLabel(b.data), b.x0 + 4, b.y0 + 3, w - 8);
-      if (h > 2 * LINE + 6) drawText(ctx, formatBytes(b.data.size), b.x0 + 4, b.y0 + 3 + LINE, w - 8);
+    ctx.fillStyle = ink;
+    if (isFrame(b)) {
+      if (hasHeader(b)) drawLabel(ctx, b, b.x0 + 10, b.y0 + 9, w - 20, HEADER, true);
+    } else if (b.depth === 1) {
+      if (w > 44 && h > 30) drawLabel(ctx, b, b.x0 + 12, b.y0 + 12, w - 24, h - 20, false);
+    } else if (w > 40 && h > 26) {
+      drawLabel(ctx, b, b.x0 + 8, b.y0 + 8, w - 16, h - 12, false);
     }
   }
 }
 
+/** Inner ring of `width` px around a block (a filled block when it is too small for a ring). */
 function strokeBlock(ctx: CanvasRenderingContext2D, b: Block, color: string, width: number) {
   const w = b.x1 - b.x0;
   const h = b.y1 - b.y0;
-  if (w < width * 2 || h < width * 2) {
+  if (w < width * 3 || h < width * 3) {
     ctx.fillStyle = color;
     ctx.fillRect(b.x0, b.y0, Math.max(w, 1), Math.max(h, 1));
     return;
   }
+  traceBlock(ctx, b, width / 2);
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
-  ctx.strokeRect(b.x0 + width / 2, b.y0 + width / 2, w - width, h - width);
+  ctx.stroke();
 }
 
 /** Deepest block under the point (children come after their parents in `blocks`). */
@@ -196,10 +231,12 @@ interface Props {
   onActivate: (block: TreemapNode, top: TreemapNode) => void;
   /** Right click on a block that is a real item (not "outros"). */
   onContextMenu: (block: TreemapNode, e: MouseEvent) => void;
+  /** The first-level item under the mouse changed (`null`: none, or "outros"). */
+  onHover?: (id: NodeId | null) => void;
 }
 
 /** Canvas treemap: first-level children as blocks, grandchildren inside them. */
-export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu }: Props) {
+export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu, onHover }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const baseRef = useRef<HTMLCanvasElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
@@ -219,12 +256,17 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu 
   // A new layout invalidates the hovered block (it belongs to the old one).
   useEffect(() => setHovered(null), [blocks]);
 
-  // The canvas does not redraw by itself when the bundled font finishes loading.
-  const [fontsReady, setFontsReady] = useState(document.fonts.status === "loaded");
+  const onHoverRef = useRef(onHover);
+  onHoverRef.current = onHover;
+  const hoveredTopId = hovered === null ? null : topBlock(hovered).data.id;
+  useEffect(() => onHoverRef.current?.(hoveredTopId), [hoveredTopId]);
+
+  // The canvas does not redraw by itself when the bundled fonts finish loading.
+  const [fontsReady, setFontsReady] = useState(false);
   useEffect(() => {
     if (fontsReady) return;
     let alive = true;
-    void document.fonts.load(FONT).then(() => {
+    void Promise.all([document.fonts.load(NAME_FONT), document.fonts.load(SIZE_FONT)]).then(() => {
       if (alive) setFontsReady(true);
     });
     return () => {
@@ -322,18 +364,18 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu 
       onMouseLeave={onMouseLeave}
       onClick={onClick}
       onContextMenu={onRightClick}
-      className="relative h-full min-h-0 w-full overflow-hidden rounded-lg"
+      className="relative h-full min-h-0 w-full overflow-hidden rounded-xl"
     >
       <canvas ref={baseRef} className="absolute inset-0 h-full w-full" />
       <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" />
       {blocks.length === 0 && width > 0 && (
-        <p className="absolute inset-0 grid place-items-center text-sm text-slate-500">
+        <p className="absolute inset-0 grid place-items-center text-sm text-argila-suave">
           Nada a mostrar: esta pasta não ocupa espaço.
         </p>
       )}
       <div
         ref={tooltipRef}
-        className={`pointer-events-none absolute left-0 top-0 z-10 max-w-sm rounded-md border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs shadow-lg ${
+        className={`pointer-events-none absolute left-0 top-0 z-10 flex max-w-xs flex-col gap-1 rounded-xl bg-argila px-3.5 py-3 text-sm text-creme-logo shadow-flutuante ${
           hovered === null ? "invisible" : ""
         }`}
       >
@@ -343,42 +385,40 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu 
   );
 }
 
+/** Name of a folder for "26% de Mateus" (the scanned root keeps its path, e.g. "C:"). */
+function folderName(name: string): string {
+  return name.replace(/[\\/]+$/, "") || name;
+}
+
 function TooltipBody({ block, basePath }: { block: Block; basePath: string }) {
   const node = block.data;
-  const parentSize = block.parent?.data.size ?? node.size;
+  const parent = block.parent?.data ?? node;
   const path = blockPath(block, basePath);
   const isDir = node.kind === "dir";
   const top = topBlock(block).data;
+  const files = isDir || node.id === null ? ` · ${formatCount(node.fileCount)} arquivos` : "";
   return (
     <>
-      <div className="flex items-center gap-2 font-medium text-slate-100">
-        <span
-          className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
-          style={{ background: blockColor(node) }}
-        />
-        <span className="truncate">{blockLabel(node)}</span>
-      </div>
-      {path !== null && <div className="mt-1 break-all text-slate-400">{path}</div>}
-      <div className="mt-1 tabular-nums text-slate-200">
-        {formatBytes(node.size)} · {formatPercent(node.size, parentSize)} da pasta
-      </div>
-      {(isDir || node.id === null) && (
-        <div className="tabular-nums text-slate-400">{formatCount(node.fileCount)} arquivos</div>
-      )}
+      <span className="font-semibold">{blockLabel(node)}</span>
+      {path !== null && <span className="break-all font-mono text-xs text-creme-logo/75">{path}</span>}
+      <span className="font-mono text-xs">
+        {formatBytes(node.size)} · {formatPercent(node.size, parent.size)} de {folderName(parent.name)}
+        {files}
+      </span>
       {node.id !== null && node.kind !== "skipped" && (
-        <div className="text-slate-400">
-          {isDir ? "Tipo predominante: " : "Tipo: "}
+        <span className="text-xs text-creme-logo/75">
+          {isDir ? "Tipo que mais ocupa: " : "Tipo: "}
           {CATEGORY_LABEL[node.category]}
-        </div>
+        </span>
       )}
-      {node.kind === "skipped" && <div className="text-amber-400">Ignorado na varredura</div>}
-      <div className="mt-1 text-slate-500">
+      {node.kind === "skipped" && <span className="text-xs text-botao-claro">Não foi lido no escaneamento</span>}
+      <span className="mt-0.5 text-xs text-creme-logo/60">
         {top.id === null
           ? "Clique para ver mais itens na lista"
           : canEnter(top)
             ? `Clique para abrir ${top.name}`
             : "Clique para selecionar"}
-      </div>
+      </span>
     </>
   );
 }

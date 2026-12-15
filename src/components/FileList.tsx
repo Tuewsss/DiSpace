@@ -1,4 +1,5 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { ChevronRight, Link2, Lock, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { Children, NodeId, NodeInfo, SkipReason } from "../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
 import { formatBytes, formatCount, formatDate, formatPercent } from "../lib/format";
@@ -8,6 +9,12 @@ const SKIP_ICON: Record<SkipReason, string> = {
   reparsePoint: "🔗",
   accessDenied: "🔒",
   error: "⚠",
+};
+
+const SKIP_LUCIDE: Record<SkipReason, LucideIcon> = {
+  reparsePoint: Link2,
+  accessDenied: Lock,
+  error: TriangleAlert,
 };
 
 export const SKIP_HINT: Record<SkipReason, string> = {
@@ -33,49 +40,39 @@ export function CategoryBar({ node }: { node: NodeInfo }) {
   );
 }
 
-/**
- * Grid columns that adapt to the panel width (container queries). Without "Em disco":
- * "Arquivos" from @md and "Modificado" from @2xl; with it, each one step later.
- * Every class is written out in full so Tailwind can find it.
- */
-function columns(showAllocated: boolean) {
-  return showAllocated
-    ? {
-        grid: "grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] @md:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_6.5rem] @xl:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_7rem_5rem] @3xl:grid-cols-[minmax(0,1fr)_6rem_6rem_9rem_5.5rem_6rem] items-center gap-3 px-3",
-        alloc: "hidden @md:block",
-        files: "hidden @xl:block",
-        date: "hidden @3xl:block",
-      }
-    : {
-        grid: "grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] @md:grid-cols-[minmax(0,1fr)_5.5rem_7rem_5rem] @2xl:grid-cols-[minmax(0,1fr)_6rem_9rem_5.5rem_6rem] items-center gap-3 px-3",
-        alloc: "hidden",
-        files: "hidden @md:block",
-        date: "hidden @2xl:block",
-      };
-}
-
 /** Size bar plus percentage of the folder on screen. */
 export function PercentCell({ size, whole }: { size: number; whole: number }) {
   const pct = whole > 0 ? Math.min(100, (size / whole) * 100) : 0;
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 flex-1 overflow-hidden rounded bg-slate-800">
-        <span className="block h-full bg-sky-500" style={{ width: `${pct}%` }} />
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-areia">
+        <span className="block h-full rounded-full bg-destaque" style={{ width: `${pct}%` }} />
       </span>
-      <span className="w-11 text-right text-xs tabular-nums text-slate-400">
-        {formatPercent(size, whole)}
-      </span>
+      <span className="w-11 text-right font-mono text-xs text-argila-suave">{formatPercent(size, whole)}</span>
     </span>
   );
 }
 
+/** Hover text of a row: what the row alone does not show. */
+function rowHint(node: NodeInfo, showAllocated: boolean): string {
+  const lines: string[] = [];
+  if (node.skipReason !== null) lines.push(SKIP_HINT[node.skipReason]);
+  else lines.push(node.kind === "dir" ? `Pasta · ${CATEGORY_LABEL[node.category]}` : CATEGORY_LABEL[node.category]);
+  if (showAllocated && node.allocated !== null) lines.push(`${formatBytes(node.allocated)} em disco`);
+  if (node.kind === "dir") lines.push(`${formatCount(node.fileCount)} arquivos`);
+  if (node.modified !== null) lines.push(`Modificado em ${formatDate(node.modified)}`);
+  return lines.join("\n");
+}
+
 interface Props {
   page: Children;
-  /** Size of the folder on screen, for the % column. */
+  /** Size of the folder on screen, for the proportion bars. */
   parentSize: number;
-  /** Show the "Em disco" column (only when the scan measured it). */
+  /** Mention the size on disk in the hover text (only when the scan measured it). */
   showAllocated: boolean;
   selectedId: NodeId | null;
+  /** Item under the mouse in the treemap: its row is highlighted. */
+  highlightId: NodeId | null;
   onSelect: (id: NodeId) => void;
   onEnter: (node: NodeInfo) => void;
   onShowMore: () => void;
@@ -88,6 +85,7 @@ export function FileList({
   parentSize,
   showAllocated,
   selectedId,
+  highlightId,
   onSelect,
   onEnter,
   onShowMore,
@@ -99,89 +97,110 @@ export function FileList({
   }, [selectedId]);
 
   const { items, others } = page;
-  const col = columns(showAllocated);
 
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div
-        className={`${col.grid} border-b border-slate-800 bg-slate-900 py-2 text-xs uppercase tracking-wider text-slate-500`}
-      >
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 justify-between border-b border-areia px-[18px] py-3.5 text-xs font-semibold text-argila-suave">
         <span>Nome</span>
-        <span className="text-right">Tamanho</span>
-        <span className={`${col.alloc} text-right`} title="Espaço real ocupado no disco">
-          Em disco
-        </span>
-        <span>%</span>
-        <span className={`${col.files} text-right`}>Arquivos</span>
-        <span className={`${col.date} text-right`}>Modificado</span>
+        <span>Tamanho</span>
       </div>
 
       {items.length === 0 && others === null ? (
-        <p className="p-6 text-center text-sm text-slate-500">Pasta vazia.</p>
+        <p className="p-6 text-center text-sm text-argila-suave">Pasta vazia.</p>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto text-sm">
+        <ul className="min-h-0 flex-1 overflow-auto" aria-label="Itens da pasta">
           {items.map((node) => {
             const selected = node.id === selectedId;
+            const skipped = node.kind === "skipped";
+            const SkipIcon = node.skipReason === null ? null : SKIP_LUCIDE[node.skipReason];
+            const background = selected
+              ? "bg-selo-fundo"
+              : node.id === highlightId
+                ? "bg-linha-hover"
+                : "hover:bg-linha-hover";
             return (
               <li
                 key={node.id}
                 ref={selected ? selectedRef : undefined}
+                aria-selected={selected}
                 onClick={() => onSelect(node.id)}
                 onDoubleClick={() => onEnter(node)}
                 onContextMenu={(e) => {
                   onSelect(node.id);
                   onContextMenu(node, e);
                 }}
-                title={node.skipReason !== null ? SKIP_HINT[node.skipReason] : undefined}
-                className={`${col.grid} cursor-default py-1.5 ${
-                  selected ? "bg-sky-500/20" : "hover:bg-slate-800/60"
-                } ${node.kind === "skipped" ? "text-slate-500" : ""}`}
+                title={rowHint(node, showAllocated)}
+                className={`cursor-default ${background}`}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <CategoryBar node={node} />
-                  <span className="w-5 shrink-0 text-center">{nodeIcon(node)}</span>
-                  <span className="truncate">{node.name}</span>
-                  {canEnter(node) && <span className="shrink-0 text-slate-600">›</span>}
-                </span>
-                <span className="text-right tabular-nums">{formatBytes(node.size)}</span>
-                <span className={`${col.alloc} text-right tabular-nums text-slate-400`}>
-                  {node.allocated === null ? "" : formatBytes(node.allocated)}
-                </span>
-                <PercentCell size={node.size} whole={parentSize} />
-                <span className={`${col.files} text-right tabular-nums text-slate-400`}>
-                  {node.kind === "dir" ? formatCount(node.fileCount) : ""}
-                </span>
-                <span className={`${col.date} text-right tabular-nums text-slate-500`}>
-                  {formatDate(node.modified)}
-                </span>
+                <Row
+                  name={node.name}
+                  size={node.size}
+                  whole={parentSize}
+                  color={skipped ? MERGED_COLOR : CATEGORY_COLOR[node.category]}
+                  muted={skipped}
+                  trailing={
+                    SkipIcon !== null ? (
+                      <SkipIcon size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
+                    ) : canEnter(node) ? (
+                      <ChevronRight size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
+                    ) : null
+                  }
+                />
               </li>
             );
           })}
 
           {others !== null && (
-            <li
-              onClick={onShowMore}
-              title="Mostrar mais itens"
-              className={`${col.grid} cursor-pointer py-1.5 text-slate-400 hover:bg-slate-800/60`}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="h-3 w-1 shrink-0 rounded-sm" style={{ background: MERGED_COLOR }} />
-                <span className="w-5 shrink-0 text-center">⋯</span>
-                <span className="truncate italic">
-                  outros ({formatCount(others.count)} {others.count === 1 ? "item" : "itens"})
-                </span>
-              </span>
-              <span className="text-right tabular-nums">{formatBytes(others.size)}</span>
-              <span className={col.alloc} />
-              <PercentCell size={others.size} whole={parentSize} />
-              <span className={`${col.files} text-right tabular-nums`}>
-                {formatCount(others.fileCount)}
-              </span>
-              <span className={col.date} />
+            <li onClick={onShowMore} title="Mostrar mais itens" className="cursor-pointer hover:bg-linha-hover">
+              <Row
+                name={`outros (${formatCount(others.count)} ${others.count === 1 ? "item" : "itens"})`}
+                size={others.size}
+                whole={parentSize}
+                color={MERGED_COLOR}
+                muted
+              />
             </li>
           )}
         </ul>
       )}
+    </div>
+  );
+}
+
+function Row({
+  name,
+  size,
+  whole,
+  color,
+  muted = false,
+  trailing = null,
+}: {
+  name: string;
+  size: number;
+  whole: number;
+  color: string;
+  muted?: boolean;
+  trailing?: ReactNode;
+}) {
+  const pct = whole > 0 ? Math.min(100, (size / whole) * 100) : 0;
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-areia/60 px-[18px] py-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className={`flex min-w-0 items-center gap-2 font-semibold ${muted ? "text-argila-media" : ""}`}>
+          <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
+          <span className="truncate">{name}</span>
+          {trailing}
+        </span>
+        <span className="shrink-0 font-mono text-[13px]">{formatBytes(size)}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-areia">
+          <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+        </span>
+        <span className="w-11 shrink-0 text-right font-mono text-[11px] text-argila-suave">
+          {formatPercent(size, whole)}
+        </span>
+      </div>
     </div>
   );
 }

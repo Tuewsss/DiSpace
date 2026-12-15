@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
 import type { Crumb, NodeId } from "../lib/api";
 
 interface Props {
@@ -5,44 +7,54 @@ interface Props {
   canGoBack: boolean;
   onNavigate: (id: NodeId) => void;
   onBack: () => void;
+  /** Shown after the last step (folder size and file count). */
+  summary?: ReactNode;
 }
 
-/** Path from the root to the current folder; every step but the last is clickable. */
-export function Breadcrumb({ crumbs, canGoBack, onNavigate, onBack }: Props) {
+/** Back button plus the path from the root to the current folder; every step but the last is clickable. */
+export function Breadcrumb({ crumbs, canGoBack, onNavigate, onBack, summary }: Props) {
   return (
-    <nav className="flex items-center gap-3 text-sm">
+    <nav aria-label="Caminho" className="flex min-w-0 items-center gap-3.5 text-sm">
       <button
         type="button"
         onClick={onBack}
         disabled={!canGoBack}
+        aria-label="Voltar"
         title="Voltar (Backspace ou Alt+←)"
-        className="shrink-0 rounded border border-slate-700 px-2 py-0.5 hover:bg-slate-800 disabled:opacity-40"
+        className="btn grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-areia-forte bg-papel-claro text-argila hover:border-borda-botao"
       >
-        ← Voltar
+        <ChevronLeft size={16} strokeWidth={2} aria-hidden />
       </button>
-      <ol className="flex min-w-0 flex-wrap items-center gap-1">
+      <ol className="flex min-w-0 items-center gap-2 overflow-hidden">
         {crumbs.map((crumb, i) => {
           const last = i === crumbs.length - 1;
-          // The root holds the scanned path ("C:\"); drop the trailing separator.
-          const name = i === 0 ? crumb.name.replace(/[\\/]+$/, "") || crumb.name : crumb.name;
           return (
-            <li key={crumb.id} className="flex min-w-0 items-center gap-1">
-              {i > 0 && <span className="text-slate-600">›</span>}
+            <li key={crumb.id} className={`flex min-w-0 items-center gap-2 ${last ? "shrink-0" : ""}`}>
+              {i > 0 && (
+                <span aria-hidden className="text-argila-suave">
+                  ›
+                </span>
+              )}
               {last ? (
-                <span className="truncate font-medium text-slate-100">{name}</span>
+                <span aria-current="page" className="truncate font-semibold text-argila">
+                  {crumb.name}
+                </span>
               ) : (
                 <button
                   type="button"
                   onClick={() => onNavigate(crumb.id)}
-                  className="truncate rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                  className="truncate rounded-md px-1 text-argila-suave transition-colors hover:bg-areia hover:text-argila"
                 >
-                  {name}
+                  {crumb.name}
                 </button>
               )}
             </li>
           );
         })}
       </ol>
+      {summary !== undefined && (
+        <span className="ml-1.5 shrink-0 font-mono text-xs text-argila-media">{summary}</span>
+      )}
     </nav>
   );
 }

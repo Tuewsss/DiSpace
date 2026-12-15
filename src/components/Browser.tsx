@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { getNode, revealInExplorer, type NodeInfo, type TreemapNode } from "../lib/api";
-import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
-import { formatBytes, formatCount, formatDuration, joinPath } from "../lib/format";
+import { getNode, revealInExplorer, type NodeId, type NodeInfo, type TreemapNode } from "../lib/api";
+import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../lib/colors";
+import { formatBytes, formatCount, joinPath } from "../lib/format";
 import { canEnter, useScanStore, type Tab } from "../store/scanStore";
 import { Breadcrumb } from "./Breadcrumb";
 import { ConfirmTrash } from "./ConfirmTrash";
@@ -9,6 +9,7 @@ import { ContextMenu, type ItemRef } from "./ContextMenu";
 import { ExtensionsList } from "./ExtensionsList";
 import { FileList } from "./FileList";
 import { RescanBanner } from "./RescanBanner";
+import { StateCard } from "./StateCard";
 import { TopFilesList } from "./TopFilesList";
 import { Treemap } from "./Treemap";
 
@@ -57,6 +58,8 @@ export function Browser() {
   } = useScanStore();
 
   const [menu, setMenu] = useState<{ x: number; y: number; item: ItemRef } | null>(null);
+  // First-level item under the mouse in the treemap; its list row is highlighted.
+  const [hoverId, setHoverId] = useState<NodeId | null>(null);
   const [confirm, setConfirm] = useState<ItemRef | null>(null);
   // Keyboard shortcuts are off while a menu or dialog is open.
   const overlayOpen = useRef(false);
@@ -138,13 +141,11 @@ export function Browser() {
 
   if (current === null || children === null) {
     return (
-      <main className="flex-1 p-5 text-sm">
+      <main className="flex flex-1 items-center justify-center p-10">
         {navError !== null ? (
-          <p className="rounded border border-rose-800 bg-rose-950/40 p-3 text-rose-300">
-            Não foi possível abrir o resultado: {navError}
-          </p>
+          <StateCard title="Não deu para abrir o resultado" detail={navError} />
         ) : (
-          <p className="text-slate-500">Abrindo o resultado…</p>
+          <p className="text-sm text-argila-suave">Abrindo o resultado…</p>
         )}
       </main>
     );
@@ -153,40 +154,43 @@ export function Browser() {
   const folder = current.node;
   const showAllocated = folder.allocated !== null;
   const selected = children.items.find((n) => n.id === selectedId) ?? null;
+  const skipped = result?.skipped ?? 0;
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-3 p-5">
-      <Breadcrumb
-        crumbs={breadcrumb}
-        canGoBack={history.length > 0}
-        onNavigate={(id) => void navigate(id)}
-        onBack={() => void goBack()}
-      />
-
-      {rescanJob !== null && <RescanBanner job={rescanJob} />}
-
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="truncate text-sm text-slate-400" title={current.path}>
-          {current.path}
-        </h2>
-        <span className="shrink-0 text-sm tabular-nums text-slate-300">
-          {formatBytes(folder.size)}
-          {folder.allocated !== null && (
-            <span className="text-slate-500"> ({formatBytes(folder.allocated)} em disco)</span>
-          )}{" "}
-          · {formatCount(folder.fileCount)} arquivos
-          {navLoading && <span className="ml-2 text-slate-500">carregando…</span>}
-        </span>
+    <main className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-12 shrink-0 items-center gap-3 px-5">
+        <Breadcrumb
+          crumbs={breadcrumb}
+          canGoBack={history.length > 0}
+          onNavigate={(id) => void navigate(id)}
+          onBack={() => void goBack()}
+          summary={
+            <>
+              {formatBytes(folder.size)}
+              {folder.allocated !== null && ` (${formatBytes(folder.allocated)} em disco)`} ·{" "}
+              {formatCount(folder.fileCount)} arquivos
+            </>
+          }
+        />
+        {navLoading && <span className="shrink-0 text-xs text-argila-suave">carregando…</span>}
       </div>
 
-      {navError !== null && (
-        <p className="rounded border border-rose-800 bg-rose-950/40 p-2 text-sm text-rose-300">
-          {navError}
-        </p>
+      {(rescanJob !== null || navError !== null) && (
+        <div className="flex shrink-0 flex-col gap-2 px-5 pb-3">
+          {rescanJob !== null && <RescanBanner job={rescanJob} />}
+          {navError !== null && (
+            <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-2 text-sm text-selo-texto">
+              {navError}
+            </p>
+          )}
+        </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(22rem,38%)] gap-3">
-        <div className="flex min-h-0 flex-col gap-2">
+      <div className="flex min-h-0 flex-1 gap-4 px-5 pb-4">
+        <section
+          aria-label="Mapa da pasta"
+          className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-[18px] border border-areia-borda bg-papel-claro p-2.5"
+        >
           <div className="min-h-0 flex-1">
             {treemap !== null && (
               <Treemap
@@ -195,37 +199,25 @@ export function Browser() {
                 selectedId={selectedId}
                 onActivate={activate}
                 onContextMenu={openMenu}
+                onHover={setHoverId}
               />
             )}
           </div>
           <Legend />
-        </div>
+        </section>
 
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-slate-800">
-          <div role="tablist" className="flex shrink-0 border-b border-slate-800 bg-slate-900/60 text-sm">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`px-3 py-2 ${
-                  tab === t.id
-                    ? "border-b-2 border-sky-500 text-slate-100"
-                    : "border-b-2 border-transparent text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <section
+          role="tabpanel"
+          aria-label={TABS.find((t) => t.id === tab)?.label}
+          className="flex w-[360px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-areia-borda bg-papel-claro"
+        >
           {tab === "folders" && (
             <FileList
               page={children}
               parentSize={folder.size}
               showAllocated={showAllocated}
               selectedId={selectedId}
+              highlightId={hoverId}
               onSelect={select}
               onEnter={enter}
               onShowMore={() => void showMore()}
@@ -256,24 +248,37 @@ export function Browser() {
         </section>
       </div>
 
-      <footer className="flex items-center gap-4 text-xs text-slate-500">
-        <span className="min-w-0 flex-1 truncate">
+      <footer className="flex h-11 shrink-0 items-center gap-4 border-t border-areia-forte bg-areia px-5">
+        <div role="tablist" aria-label="Visões" className="flex shrink-0 gap-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`btn rounded-[9px] px-3.5 py-[7px] text-[13px] ${
+                tab === t.id ? "bg-papel-claro text-argila" : "text-argila-media hover:bg-papel-claro/60"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <span
+          className="min-w-0 flex-1 truncate text-center font-mono text-xs text-argila-suave"
+          title={selected === null ? undefined : joinPath(current.path, selected.name)}
+        >
           {selected !== null
-            ? `${joinPath(current.path, selected.name)} — ${formatBytes(selected.size)}`
-            : "Duplo clique ou Enter abre a pasta; Backspace volta; clique direito mostra as ações."}
+            ? `${joinPath(current.path, selected.name)} · ${formatBytes(selected.size)}`
+            : "Duplo clique abre a pasta · Backspace volta · clique direito mostra as ações"}
         </span>
-        {result !== null && (
-          <span className="shrink-0 tabular-nums">
-            Varredura: {formatCount(result.files)} arquivos · {formatCount(result.dirs)} pastas ·{" "}
-            {formatDuration(result.elapsedMs)}
-          </span>
-        )}
-        {result !== null && result.skipped > 0 && (
+        {skipped > 0 && (
           <span
-            className="shrink-0 text-amber-400"
-            title="Pastas sem acesso, atalhos de pasta (junctions/links) e erros de leitura"
+            className="shrink-0 text-xs font-semibold text-selo-texto"
+            title="Pastas que o Windows não deixou ler, atalhos de pasta (junctions) e erros de leitura"
           >
-            ⚠ {formatCount(result.skipped)} ignorados
+            {formatCount(skipped)} {skipped === 1 ? "pasta" : "pastas"} sem acesso
           </span>
         )}
       </footer>
@@ -309,20 +314,13 @@ export function Browser() {
 /** Category colors of the treemap, so color is never the only cue. */
 function Legend() {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+    <ul aria-label="Legenda" className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1 pb-0.5 text-xs text-argila-media">
       {CATEGORIES.map((category) => (
         <li key={category} className="flex items-center gap-1.5">
-          <span
-            className="inline-block h-2.5 w-2.5 rounded-sm"
-            style={{ background: CATEGORY_COLOR[category] }}
-          />
+          <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: CATEGORY_COLOR[category] }} />
           {CATEGORY_LABEL[category]}
         </li>
       ))}
-      <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MERGED_COLOR }} />
-        Itens pequenos agrupados
-      </li>
     </ul>
   );
 }

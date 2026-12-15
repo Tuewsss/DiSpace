@@ -5,7 +5,7 @@ import { Home } from "./components/Home";
 import { ScanActions, ScanProgress } from "./components/ScanProgress";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { DrivePill, TopBar } from "./components/TopBar";
-import { formatBytesShort } from "./lib/format";
+import { formatBytesShort, formatCount, formatDuration } from "./lib/format";
 import { useScanStore } from "./store/scanStore";
 
 /** Footer hint of each screen. */
@@ -48,11 +48,21 @@ export default function App() {
       {screen === "result" && (
         <TopBar
           left={
-            pill !== null && (
-              <DrivePill onClick={goHome} title="Voltar ao início para escolher outro disco ou pasta">
-                {pill}
-              </DrivePill>
-            )
+            <>
+              {pill !== null && (
+                <DrivePill onClick={goHome} title="Voltar ao início para escolher outro disco ou pasta">
+                  {pill}
+                </DrivePill>
+              )}
+              {result !== null && (
+                <span
+                  className="rounded-full bg-selo-fundo px-3 py-1 text-[13px] font-semibold text-selo-texto"
+                  title={`${formatCount(result.files)} arquivos e ${formatCount(result.dirs)} pastas lidos`}
+                >
+                  Concluído em {formatDuration(result.elapsedMs)}
+                </span>
+              )}
+            </>
           }
           right={
             <button

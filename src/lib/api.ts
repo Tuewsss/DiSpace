@@ -85,7 +85,14 @@ export type SkipReason = "accessDenied" | "reparsePoint" | "error";
 export type EntryKind = "file" | "dir" | "skipped";
 
 /** Mirrors `category::Category`. */
-export type Category = "video" | "image" | "audio" | "code" | "system" | "archive" | "other";
+export type Category =
+  | "video"
+  | "image"
+  | "document"
+  | "appData"
+  | "system"
+  | "archive"
+  | "other";
 
 /** Mirrors `tree::NodeInfo`. */
 export interface NodeInfo {

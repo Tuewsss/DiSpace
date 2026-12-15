@@ -31,11 +31,15 @@ pub fn lower_extension<'b>(name: &str, buf: &'b mut [u8; MAX_EXTENSION]) -> Opti
 pub enum Category {
     Video,
     Image,
-    Audio,
-    Code,
-    /// Executables, libraries, drivers, installers and other system files.
+    /// PDFs, office files, plain text and e-books.
+    Document,
+    /// Data that programs and games keep: databases, caches, game packages.
+    AppData,
+    /// Executables, libraries, drivers and other Windows system files.
     System,
+    /// Compressed files, installers and disk images.
     Archive,
+    /// Everything else, audio and source code included.
     #[default]
     Other,
 }
@@ -46,8 +50,8 @@ impl Category {
     pub const ALL: [Category; Self::COUNT] = [
         Category::Video,
         Category::Image,
-        Category::Audio,
-        Category::Code,
+        Category::Document,
+        Category::AppData,
         Category::System,
         Category::Archive,
         Category::Other,
@@ -66,28 +70,22 @@ impl Category {
     /// The category of a lowercase extension without the dot (`"mp4"`).
     pub fn from_extension(ext: &str) -> Category {
         match ext {
-            // "ts" is left to code (TypeScript); MPEG transport streams usually use "m2ts".
+            // "ts" is not video here (TypeScript); MPEG transport streams usually use "m2ts".
             "mp4" | "mkv" | "avi" | "mov" | "wmv" | "webm" | "flv" | "m4v" | "mpg" | "mpeg"
             | "m2ts" | "mts" | "3gp" | "vob" => Category::Video,
             "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "heic" | "heif"
             | "raw" | "cr2" | "nef" | "arw" | "dng" | "psd" | "svg" | "ico" | "avif" => {
                 Category::Image
             }
-            "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" | "opus" | "aiff" | "mid" => {
-                Category::Audio
-            }
-            "rs" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "kt" | "py" | "js" | "jsx"
-            | "ts" | "tsx" | "mjs" | "cjs" | "go" | "rb" | "php" | "swift" | "html" | "css"
-            | "scss" | "json" | "xml" | "yml" | "yaml" | "toml" | "sql" | "sh" | "ps1" | "bat"
-            | "lua" | "pdb" | "obj" | "o" | "rlib" | "rmeta" | "class" | "jar" | "pyc" | "map" => {
-                Category::Code
-            }
-            "exe" | "dll" | "sys" | "msi" | "msp" | "cab" | "drv" | "ocx" | "efi" | "mui"
-            | "cat" | "inf" | "etl" | "evtx" | "dat" | "bin" | "vhd" | "vhdx" | "iso" | "img"
-            | "wim" | "esd" | "appx" | "msix" => Category::System,
-            "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "zst" | "lz" | "lzma" => {
-                Category::Archive
-            }
+            "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "odp"
+            | "rtf" | "txt" | "md" | "csv" | "epub" | "mobi" | "one" => Category::Document,
+            "db" | "sqlite" | "sqlite3" | "ldb" | "edb" | "mdb" | "accdb" | "pst" | "ost"
+            | "dat" | "pak" | "vpk" | "upk" | "uasset" | "ubulk" | "ucas" | "utoc" | "unity3d"
+            | "assets" | "bundle" | "forge" | "big" | "wad" | "bsa" | "ba2" => Category::AppData,
+            "exe" | "dll" | "sys" | "drv" | "ocx" | "efi" | "mui" | "cat" | "inf" | "etl"
+            | "evtx" | "bin" | "vhd" | "vhdx" | "wim" | "esd" => Category::System,
+            "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "zst" | "lz" | "lzma"
+            | "msi" | "msp" | "msix" | "appx" | "cab" | "iso" | "img" => Category::Archive,
             _ => Category::Other,
         }
     }
@@ -115,10 +113,13 @@ mod tests {
     fn classifies_by_extension_ignoring_case() {
         assert_eq!(Category::from_file_name("Filme.MKV"), Category::Video);
         assert_eq!(Category::from_file_name("foto.jpeg"), Category::Image);
-        assert_eq!(Category::from_file_name("song.flac"), Category::Audio);
-        assert_eq!(Category::from_file_name("main.rs"), Category::Code);
-        assert_eq!(Category::from_file_name("setup.exe"), Category::System);
+        assert_eq!(Category::from_file_name("Contrato.PDF"), Category::Document);
+        assert_eq!(Category::from_file_name("pak01_dir.vpk"), Category::AppData);
+        assert_eq!(Category::from_file_name("kernel32.dll"), Category::System);
         assert_eq!(Category::from_file_name("backup.tar.gz"), Category::Archive);
+        assert_eq!(Category::from_file_name("setup.msi"), Category::Archive);
+        assert_eq!(Category::from_file_name("song.flac"), Category::Other);
+        assert_eq!(Category::from_file_name("main.rs"), Category::Other);
         assert_eq!(Category::from_file_name("README"), Category::Other);
         assert_eq!(Category::from_file_name(".gitignore"), Category::Other);
         assert_eq!(Category::from_file_name("x.verylongext"), Category::Other);

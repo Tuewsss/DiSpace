@@ -576,8 +576,8 @@ mod tests {
         let root = dir.path();
         write_file(&root.join("media/clip.mkv"), 5_000);
         write_file(&root.join("media/cover.png"), 1_000);
-        write_file(&root.join("media/sub/song.mp3"), 4_500);
-        write_file(&root.join("src/main.rs"), 10);
+        write_file(&root.join("media/sub/notes.pdf"), 4_500);
+        write_file(&root.join("game/data.pak"), 10);
         let tree = scan(root);
 
         let category_of = |name: &str| {
@@ -588,8 +588,8 @@ mod tests {
                 .expect("node")
         };
         assert_eq!(category_of("media"), Category::Video);
-        assert_eq!(category_of("sub"), Category::Audio);
-        assert_eq!(category_of("src"), Category::Code);
+        assert_eq!(category_of("sub"), Category::Document);
+        assert_eq!(category_of("game"), Category::AppData);
         assert_eq!(tree.root_node().category, Category::Video);
     }
 }

@@ -2,10 +2,10 @@ import { useEffect } from "react";
 import { Browser } from "./components/Browser";
 import { driveLetter } from "./components/DriveSelector";
 import { Home } from "./components/Home";
-import { ProgressBar } from "./components/ProgressBar";
+import { ScanActions, ScanProgress } from "./components/ScanProgress";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { DrivePill, TopBar } from "./components/TopBar";
-import { formatBytes } from "./lib/format";
+import { formatBytesShort } from "./lib/format";
 import { useScanStore } from "./store/scanStore";
 
 /** Footer hint of each screen. */
@@ -14,22 +14,15 @@ const HINT = {
   scanning: "Atalhos e junctions do Windows são pulados para evitar loops.",
 } as const;
 
+/** "C:" for a drive root, the folder name for a folder. */
+function scanLabel(path: string): string {
+  if (/^[A-Za-z]:[\\/]?$/.test(path)) return driveLetter(path);
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
 export default function App() {
-  const {
-    drives,
-    loadDrives,
-    scanRunning,
-    scanId,
-    scanPath,
-    scanStartedAt,
-    scanEvent,
-    lastScanning,
-    startScan,
-    cancelScan,
-    goHome,
-    result,
-    notice,
-  } = useScanStore();
+  const { drives, loadDrives, scanRunning, scanPath, scanEvent, lastScanning, startScan, goHome, result, notice } =
+    useScanStore();
 
   useEffect(() => {
     void loadDrives();
@@ -43,26 +36,14 @@ export default function App() {
     scanPath === null
       ? null
       : drive !== undefined
-        ? `${driveLetter(drive.path)} ${formatBytes(drive.totalBytes)}`
-        : (scanPath.split(/[\\/]/).filter(Boolean).pop() ?? scanPath);
+        ? `${driveLetter(drive.path)} ${formatBytesShort(drive.totalBytes)}`
+        : scanLabel(scanPath);
 
   return (
     <div className="flex h-full flex-col">
       {screen === "home" && <TopBar right={<SettingsMenu />} />}
       {screen === "scanning" && (
-        <TopBar
-          left={pill !== null && <DrivePill>{pill}</DrivePill>}
-          right={
-            <button
-              type="button"
-              onClick={() => void cancelScan()}
-              disabled={scanId === null}
-              className="btn btn-aviso rounded-xl px-4 py-1.5 text-sm"
-            >
-              Cancelar
-            </button>
-          }
-        />
+        <TopBar left={pill !== null && <DrivePill>{pill}</DrivePill>} right={<ScanActions />} />
       )}
       {screen === "result" && (
         <TopBar
@@ -88,15 +69,7 @@ export default function App() {
 
       {screen === "home" && <Home />}
       {screen === "scanning" && scanPath !== null && (
-        <main className="flex-1 overflow-auto p-5">
-          <ProgressBar
-            path={scanPath}
-            running={scanRunning}
-            startedAt={scanStartedAt}
-            event={scanEvent}
-            lastScanning={lastScanning}
-          />
-        </main>
+        <ScanProgress label={scanLabel(scanPath)} event={scanEvent} lastScanning={lastScanning} />
       )}
       {screen === "result" && <Browser />}
 

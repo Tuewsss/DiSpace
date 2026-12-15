@@ -40,6 +40,31 @@ export function formatDuration(ms: number): string {
   return `${minutes} min ${String(whole % 60).padStart(2, "0")} s`;
 }
 
+/** Formats a duration as a stopwatch, e.g. `14000` → `"00:14"`, `3725000` → `"1:02:05"`. */
+export function formatClock(ms: number): string {
+  const whole = Math.floor(Math.max(0, ms) / 1000);
+  const hours = Math.floor(whole / 3600);
+  const mmss = `${String(Math.floor(whole / 60) % 60).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
+  return hours > 0 ? `${hours}:${mmss}` : mmss;
+}
+
+/**
+ * Shortens a long path in the middle, keeping its start and its last part:
+ * `C:\Users\Mateus\AppData\Local\Packages\…\LocalCache`. Returns `path` when it fits in `max`.
+ */
+export function shortenPath(path: string, max: number): string {
+  if (path.length <= max) return path;
+  const parts = path.split(/[\\/]/).filter((p) => p !== "");
+  const tail = parts.pop() ?? "";
+  if (tail.length + 2 >= max) return `…${path.slice(-(max - 1))}`;
+  const head: string[] = [];
+  for (const part of parts) {
+    if ([...head, part].join("\\").length + tail.length + 3 > max) break;
+    head.push(part);
+  }
+  return head.length === 0 ? `…\\${tail}` : `${head.join("\\")}\\…\\${tail}`;
+}
+
 /** Formats an integer with pt-BR thousands separators, e.g. `1020000` → `"1.020.000"`. */
 export function formatCount(n: number): string {
   return integer.format(n);

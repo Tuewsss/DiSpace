@@ -126,6 +126,36 @@ body,
   }
 }
 
+/*
+ * Scrollbars in the "terra e papel" look: a thin rounded sand thumb on a clear track, darker
+ * while hovered or dragged. WebView2 is Chromium, so the ::-webkit-scrollbar rules apply
+ * (setting `scrollbar-color` would turn them off, so it is left unset).
+ */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  /* The transparent border is the gap around the thumb; background-clip keeps it clear. */
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--areia-forte) padding-box;
+  min-height: 40px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--borda-botao) padding-box;
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--argila-suave) padding-box;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+
 body {
   margin: 0;
   background: var(--papel);

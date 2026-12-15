@@ -18,6 +18,7 @@
         "minWidth": 1024,
         "minHeight": 680,
         "decorations": false,
+        "visible": false,
         "shadow": true,
         "backgroundColor": "#F3EADB",
         "theme": "Light"

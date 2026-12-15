@@ -95,9 +95,14 @@ async fn with_tree_blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())
 }
 
+/// Off the main thread: a sleeping HD can take seconds to answer, and this also runs
+/// every time the window gets focus back.
 #[tauri::command]
-pub fn list_drives() -> Result<Vec<DriveInfo>, String> {
-    platform::list_drives().map_err(|e| e.to_string())
+pub async fn list_drives() -> Result<Vec<DriveInfo>, String> {
+    tauri::async_runtime::spawn_blocking(platform::list_drives)
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 /// Registers a new scan as the active one, cancelling the previous one.

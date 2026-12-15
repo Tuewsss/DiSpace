@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { topExtensions, type ExtensionStats, type NodeId } from "../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
-import { formatBytes, formatCount } from "../lib/format";
+import { formatBytes, formatCount, sentence } from "../lib/format";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
 
 /** How many extensions the tab shows; the rest are added together. */
@@ -39,7 +39,7 @@ export function ExtensionsList({ folderId, folderSize, showAllocated, version }:
     <div className="flex min-h-0 flex-1 flex-col">
       <ListHeader name="Tipo" />
       {error !== null ? (
-        <ListMessage error>Não deu para somar por tipo: {error}</ListMessage>
+        <ListMessage error>{sentence(`Não deu para somar por tipo: ${error}`)}</ListMessage>
       ) : stats === null ? (
         <ListMessage>Somando por tipo…</ListMessage>
       ) : stats.items.length === 0 ? (

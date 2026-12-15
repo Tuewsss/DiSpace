@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { topFiles, type FileEntry, type NodeId, type NodeInfo } from "../lib/api";
 import { CATEGORY_LABEL } from "../lib/colors";
-import { formatBytes } from "../lib/format";
+import { formatBytes, sentence } from "../lib/format";
 import { itemColor, ListHeader, ListMessage, ListRow } from "./FileList";
 
 /** How many files the tab shows. */
@@ -48,7 +48,7 @@ export function TopFilesList(props: Props) {
     <div className="flex min-h-0 flex-1 flex-col">
       <ListHeader name="Arquivo" />
       {error !== null ? (
-        <ListMessage error>Não deu para listar os arquivos: {error}</ListMessage>
+        <ListMessage error>{sentence(`Não deu para listar os arquivos: ${error}`)}</ListMessage>
       ) : files === null ? (
         <ListMessage>Procurando os maiores arquivos…</ListMessage>
       ) : files.length === 0 ? (

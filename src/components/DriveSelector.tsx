@@ -25,6 +25,12 @@ export function driveLetter(path: string): string {
   return path.replace(/\\$/, "");
 }
 
+/** "C:" for a drive root, the folder name for a folder. */
+export function scanLabel(path: string): string {
+  if (/^[A-Za-z]:[\\/]?$/.test(path)) return driveLetter(path);
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
 /** "SSD · NTFS", "Removível · FAT32"... */
 function driveDetail(d: DriveInfo): string {
   const media = d.media === "ssd" ? "SSD" : d.media === "hdd" ? "HD" : d.kind === "fixed" ? null : KIND_LABEL[d.kind];
@@ -52,6 +58,7 @@ export function DriveSelector({ drives, selected, onSelect, onScan }: Props) {
             <button
               type="button"
               aria-pressed={isSelected}
+              data-drive={d.path}
               onClick={() => onSelect(d.path)}
               onDoubleClick={() => onScan(d.path)}
               className={`flex w-full flex-col gap-4 rounded-[20px] border-2 bg-papel-claro p-6 text-left transition-[border-color,box-shadow] duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-destaque ${

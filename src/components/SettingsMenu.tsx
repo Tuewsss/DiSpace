@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Settings } from "lucide-react";
+import { Keyboard, Settings } from "lucide-react";
 import { useScanStore } from "../store/scanStore";
 
 /** Gear button with the scan options. */
 export function SettingsMenu() {
   const withAllocated = useScanStore((s) => s.withAllocated);
   const setWithAllocated = useScanStore((s) => s.setWithAllocated);
+  const setShortcutsOpen = useScanStore((s) => s.setShortcutsOpen);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -62,6 +63,18 @@ export function SettingsMenu() {
               </span>
             </span>
           </label>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setShortcutsOpen(true);
+            }}
+            className="mt-1 flex w-full items-center gap-3 rounded-xl p-2 text-left text-sm font-semibold transition-colors hover:bg-papel"
+          >
+            <Keyboard size={16} strokeWidth={2} aria-hidden className="text-argila-media" />
+            <span className="flex-1">Atalhos de teclado</span>
+            <kbd className="font-mono text-xs font-medium text-argila-suave">?</kbd>
+          </button>
         </div>
       )}
     </div>

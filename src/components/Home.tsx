@@ -1,8 +1,10 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { FolderOpen, Search } from "lucide-react";
 import { pickFolder } from "../lib/api";
+import { sentence } from "../lib/format";
+import { ctrl, isTyping, overlayOpen } from "../lib/keys";
 import { useScanStore } from "../store/scanStore";
-import { DriveSelector, driveLetter } from "./DriveSelector";
+import { DriveSelector, driveLetter, scanLabel } from "./DriveSelector";
 import { StateCard } from "./StateCard";
 
 /** Start screen: pick a drive or a folder to scan. */
@@ -24,14 +26,45 @@ export function Home() {
     return () => window.removeEventListener("focus", onFocus);
   }, [loadDrives]);
 
-  const chooseFolder = async () => {
+  const chooseFolder = useCallback(async () => {
     try {
       const folder = await pickFolder();
       if (folder !== null) void startScan(folder);
     } catch (err) {
-      notify(`Não deu para abrir a escolha de pasta: ${String(err)}`);
+      notify(sentence(`Não deu para abrir a escolha de pasta: ${String(err)}`));
     }
-  };
+  }, [notify, startScan]);
+
+  // ← → change the drive; Enter scans it (or the focused card); Ctrl+O picks a folder.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (overlayOpen() || isTyping(e.target)) return;
+      const { drives: list, selectedDrive: current } = useScanStore.getState();
+      if (ctrl(e) && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        void chooseFolder();
+      } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && list.length > 0 && !e.altKey) {
+        e.preventDefault();
+        const index = list.findIndex((d) => d.path === current);
+        const step = e.key === "ArrowRight" ? 1 : -1;
+        const next = index === -1 ? 0 : Math.min(list.length - 1, Math.max(0, index + step));
+        selectDrive(list[next].path);
+      } else if (e.key === "Enter") {
+        // A focused button that is not a drive card keeps its own Enter.
+        const card = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>("[data-drive]") : null;
+        if (card === null && e.target instanceof HTMLButtonElement) return;
+        const path = card?.dataset.drive ?? current;
+        if (path === null || path === undefined) return;
+        e.preventDefault();
+        void startScan(path);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [chooseFolder, selectDrive, startScan]);
+
+  const scanPath = useScanStore((s) => s.scanPath);
+  const failedOn = scanPath === null ? "" : ` ${scanLabel(scanPath)}`;
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-9 overflow-auto px-10 py-10">
@@ -50,7 +83,7 @@ export function Home() {
         </p>
       )}
       {lastEvent?.phase === "error" && (
-        <StateCard title="O escaneamento parou no meio" detail={lastEvent.message} />
+        <StateCard title={`Não deu para escanear${failedOn}`} detail={lastEvent.message} />
       )}
 
       {drivesError !== null ? (

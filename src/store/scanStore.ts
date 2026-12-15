@@ -113,6 +113,10 @@ interface ScanState extends NavState {
   /** A short message shown for a few seconds ("Caminho copiado"). */
   notice: string | null;
   notify: (message: string) => void;
+
+  /** The keyboard shortcuts list is open. */
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
 }
 
 /** Incremented on every scan, so events from an older scan are ignored. */
@@ -350,5 +354,8 @@ export const useScanStore = create<ScanState>((set, get) => {
       set({ notice: message });
       noticeTimer = window.setTimeout(() => set({ notice: null }), 2500);
     },
+
+    shortcutsOpen: false,
+    setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   };
 });

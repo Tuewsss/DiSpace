@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { Browser } from "./components/Browser";
-import { driveLetter } from "./components/DriveSelector";
+import { driveLetter, scanLabel } from "./components/DriveSelector";
 import { Home } from "./components/Home";
 import { ScanActions, ScanProgress } from "./components/ScanProgress";
 import { SettingsMenu } from "./components/SettingsMenu";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
+import { isBrowserShortcut, isTyping, overlayOpen } from "./lib/keys";
 import { DrivePill, TopBar } from "./components/TopBar";
 import { formatBytesShort, formatCount, formatDuration } from "./lib/format";
 import { useScanStore } from "./store/scanStore";
@@ -11,22 +13,33 @@ import { useScanStore } from "./store/scanStore";
 /** Footer hint of each screen. */
 const HINT = {
   home: "Dica: rodar como administrador permite ler pastas protegidas do sistema.",
-  scanning: "Atalhos e junctions do Windows são pulados para evitar loops.",
+  scanning: "Atalhos e junctions do Windows são pulados para evitar loops. Esc cancela.",
 } as const;
-
-/** "C:" for a drive root, the folder name for a folder. */
-function scanLabel(path: string): string {
-  if (/^[A-Za-z]:[\\/]?$/.test(path)) return driveLetter(path);
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-}
 
 export default function App() {
   const { drives, loadDrives, scanRunning, scanPath, scanEvent, lastScanning, startScan, goHome, result, notice } =
     useScanStore();
+  const shortcutsOpen = useScanStore((s) => s.shortcutsOpen);
+  const setShortcutsOpen = useScanStore((s) => s.setShortcutsOpen);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), [setShortcutsOpen]);
 
   useEffect(() => {
     void loadDrives();
   }, [loadDrives]);
+
+  // Shortcuts of every screen; each screen handles its own keys (F5 included) on top of these.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isBrowserShortcut(e)) e.preventDefault();
+      if (overlayOpen() || isTyping(e.target)) return;
+      if (e.key === "?" || e.key === "F1") {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setShortcutsOpen]);
 
   const screen = scanRunning ? "scanning" : result !== null ? "result" : "home";
 
@@ -88,6 +101,8 @@ export default function App() {
           {HINT[screen]}
         </footer>
       )}
+
+      {shortcutsOpen && <ShortcutsDialog onClose={closeShortcuts} />}
 
       {notice !== null && (
         <div

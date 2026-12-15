@@ -65,6 +65,18 @@ export function shortenPath(path: string, max: number): string {
   return head.length === 0 ? `…\\${tail}` : `${head.join("\\")}\\…\\${tail}`;
 }
 
+/**
+ * Turns a message into a sentence: first letter in upper case and a final period, e.g.
+ * `"o caminho não existe mais"` → `"O caminho não existe mais."`. Error texts from the
+ * back end start in lower case so they also read well after "Não deu para …:".
+ */
+export function sentence(text: string): string {
+  const trimmed = text.trim().replace(/^Error:\s*/, "");
+  if (trimmed === "") return trimmed;
+  const capitalized = trimmed[0].toUpperCase() + trimmed.slice(1);
+  return /[.!?…)]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+}
+
 /** Formats an integer with pt-BR thousands separators, e.g. `1020000` → `"1.020.000"`. */
 export function formatCount(n: number): string {
   return integer.format(n);

@@ -1,5 +1,5 @@
 import { Check, TriangleAlert, X } from "lucide-react";
-import { formatBytes, formatCount, formatDuration } from "../lib/format";
+import { formatBytes, formatCount, formatDuration, sentence } from "../lib/format";
 import { useScanStore, type RescanJob } from "../store/scanStore";
 
 /** Progress and outcome of a folder rescan, shown above the result. */
@@ -27,7 +27,7 @@ export function RescanBanner({ job }: { job: RescanJob }) {
       text = `Re-escaneamento de ${job.name} cancelado. Nada mudou.`;
       break;
     case "error":
-      text = `Não deu para re-escanear ${job.name}: ${event.message}`;
+      text = sentence(`Não deu para re-escanear ${job.name}: ${event.message}`);
       break;
   }
 

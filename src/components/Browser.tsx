@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { getNode, revealInExplorer, type NodeId, type NodeInfo, type TreemapNode } from "../lib/api";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { getNode, revealInExplorer, type Crumb, type NodeId, type NodeInfo, type TreemapNode } from "../lib/api";
 import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../lib/colors";
-import { formatBytes, formatCount, joinPath } from "../lib/format";
+import { formatBytes, formatCount, joinPath, sentence } from "../lib/format";
+import { ctrl, isReload, isTyping, overlayOpen } from "../lib/keys";
 import { canEnter, useScanStore, type Tab } from "../store/scanStore";
 import { Breadcrumb } from "./Breadcrumb";
 import { ConfirmTrash } from "./ConfirmTrash";
@@ -19,13 +20,12 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "types", label: "Por tipo" },
 ];
 
-/** True when a key press is meant for a form field, not for the list. */
-function typingInField(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLSelectElement ||
-    target instanceof HTMLTextAreaElement
-  );
+/** Copies the full path of item `id` and says so. */
+function copyPath(id: NodeId, notify: (message: string) => void) {
+  getNode(id)
+    .then((details) => navigator.clipboard.writeText(details.path))
+    .then(() => notify("Caminho copiado"))
+    .catch((err: unknown) => notify(sentence(`Não deu para copiar o caminho: ${String(err)}`)));
 }
 
 function itemRef(node: NodeInfo | TreemapNode): ItemRef | null {
@@ -61,9 +61,6 @@ export function Browser() {
   // First-level item under the mouse in the treemap; its list row is highlighted.
   const [hoverId, setHoverId] = useState<NodeId | null>(null);
   const [confirm, setConfirm] = useState<ItemRef | null>(null);
-  // Keyboard shortcuts are off while a menu or dialog is open.
-  const overlayOpen = useRef(false);
-  overlayOpen.current = menu !== null || confirm !== null;
 
   const enter = (node: NodeInfo) => {
     if (canEnter(node)) void navigate(node.id);
@@ -93,39 +90,43 @@ export function Browser() {
     else void navigate(file.parent, file.id);
   };
 
-  const copyPath = (item: ItemRef) => {
-    getNode(item.id)
-      .then((details) => navigator.clipboard.writeText(details.path))
-      .then(() => notify("Caminho copiado"))
-      .catch((err: unknown) => notify(`Não foi possível copiar: ${String(err)}`));
-  };
-
   const reveal = (item: ItemRef) => {
-    revealInExplorer(item.id).catch((err: unknown) => notify(String(err)));
+    revealInExplorer(item.id).catch((err: unknown) => notify(sentence(String(err))));
   };
 
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeConfirm = useCallback(() => setConfirm(null), []);
 
-  // Backspace / Alt+← go back; ↑ ↓ move the selection; Enter opens it; Delete asks to
-  // move it to the trash (the last three in the "Pastas" tab).
+  // Result shortcuts (the full list is in ShortcutsDialog). The list ones (↑ ↓ Home End
+  // Enter Delete) work in the "Pastas" tab; the others in any tab.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (overlayOpen.current || typingInField(e.target)) return;
+      if (overlayOpen() || isTyping(e.target)) return;
       const state = useScanStore.getState();
       const items = state.tab === "folders" ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
+      const tabKey = ctrl(e) ? ["1", "2", "3"].indexOf(e.key) : -1;
+
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
         void state.goBack();
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      } else if (e.altKey && e.key === "ArrowUp") {
+        e.preventDefault();
+        const parent = state.breadcrumb[state.breadcrumb.length - 2] as Crumb | undefined;
+        if (parent !== undefined) void state.navigate(parent.id, state.currentId);
+      } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !e.altKey) {
         if (items.length === 0) return;
         e.preventDefault();
         const index = items.findIndex((n) => n.id === state.selectedId);
+        const last = items.length - 1;
         const next =
-          index === -1
+          e.key === "Home"
             ? 0
-            : Math.min(items.length - 1, Math.max(0, index + (e.key === "ArrowDown" ? 1 : -1)));
+            : e.key === "End"
+              ? last
+              : index === -1
+                ? 0
+                : Math.min(last, Math.max(0, index + (e.key === "ArrowDown" ? 1 : -1)));
         state.select(items[next].id);
       } else if (e.key === "Enter" && selected !== undefined && canEnter(selected)) {
         e.preventDefault();
@@ -133,6 +134,16 @@ export function Browser() {
       } else if (e.key === "Delete" && selected !== undefined && selected.kind !== "skipped") {
         e.preventDefault();
         setConfirm(itemRef(selected));
+      } else if (e.key === "Escape" && state.selectedId !== null) {
+        state.select(null);
+      } else if (ctrl(e) && e.key.toLowerCase() === "c" && state.selectedId !== null) {
+        e.preventDefault();
+        copyPath(state.selectedId, state.notify);
+      } else if (tabKey !== -1) {
+        e.preventDefault();
+        state.setTab(TABS[tabKey].id);
+      } else if (isReload(e) && state.scanPath !== null && state.rescanJob === null) {
+        void state.startScan(state.scanPath);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -180,7 +191,7 @@ export function Browser() {
           {rescanJob !== null && <RescanBanner job={rescanJob} />}
           {navError !== null && (
             <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-2 text-sm text-selo-texto">
-              {navError}
+              {sentence(`Não deu para abrir a pasta: ${navError}`)}
             </p>
           )}
         </div>
@@ -192,7 +203,19 @@ export function Browser() {
           className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-[18px] border border-areia-borda bg-papel-claro p-2.5"
         >
           <div className="min-h-0 flex-1">
-            {treemap !== null && (
+            {folder.size === 0 ? (
+              <div className="grid h-full place-items-center p-6">
+                {children.items.length === 0 && children.others === null ? (
+                  <StateCard icon="folder" title="Esta pasta está vazia" detail="Não há nenhum arquivo ou pasta aqui dentro." />
+                ) : (
+                  <StateCard
+                    icon="folder"
+                    title="Nada aqui ocupa espaço"
+                    detail="Os arquivos desta pasta têm 0 B. Eles aparecem na lista ao lado."
+                  />
+                )}
+              </div>
+            ) : treemap !== null && (
               <Treemap
                 data={treemap}
                 basePath={current.path}
@@ -271,7 +294,7 @@ export function Browser() {
         >
           {selected !== null
             ? `${joinPath(current.path, selected.name)} · ${formatBytes(selected.size)}`
-            : "Duplo clique abre a pasta · Backspace volta · clique direito mostra as ações"}
+            : "Duplo clique abre a pasta · Backspace volta · ? mostra os atalhos"}
         </span>
         {skipped > 0 && (
           <span
@@ -289,7 +312,7 @@ export function Browser() {
           y={menu.y}
           item={menu.item}
           onReveal={() => reveal(menu.item)}
-          onCopyPath={() => copyPath(menu.item)}
+          onCopyPath={() => copyPath(menu.item.id, notify)}
           onRescan={() => void startRescan(menu.item.id, menu.item.name)}
           onTrash={() => setConfirm(menu.item)}
           onClose={closeMenu}

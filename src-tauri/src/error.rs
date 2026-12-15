@@ -1,51 +1,121 @@
+use std::io;
+
 use thiserror::Error;
 
 /// Application-wide error type. Converted to a `String` only at the Tauri command boundary.
+///
+/// The messages are shown to the user (after "Não deu para …"), so they are short, in plain
+/// Portuguese and start in lower case.
 #[derive(Debug, Error)]
 pub enum AppError {
-    #[error("erro de E/S: {0}")]
-    Io(#[from] std::io::Error),
+    #[error("{}", io_message(.0))]
+    Io(#[from] io::Error),
 
     #[cfg(windows)]
-    #[error("erro do Windows: {0}")]
+    #[error("{}", windows_message(.0))]
     Windows(#[from] windows::core::Error),
 
-    #[error("não é uma pasta: {0}")]
+    #[error("{0} não é uma pasta")]
     NotADirectory(String),
 
-    #[error("varredura cancelada")]
+    #[error("escaneamento cancelado")]
     Cancelled,
 
-    #[error("não foi possível criar as threads da varredura: {0}")]
+    #[error("o Windows não deixou iniciar o escaneamento ({0})")]
     ThreadPool(#[from] rayon::ThreadPoolBuildError),
 
-    #[error("nenhuma varredura concluída")]
+    #[error("nenhum escaneamento terminado ainda")]
     NoScan,
 
-    #[error("item {0} não existe na varredura atual")]
+    #[error("este item não existe mais neste resultado; escaneie de novo")]
     NodeNotFound(crate::tree::NodeId),
 
     #[error("a pasta escaneada não pode ser removida; escolha um item dentro dela")]
     RootNotAllowed,
 
     #[error(
-        "este item não pode ir para a lixeira (atalhos de pasta e itens ignorados não são removidos)"
+        "este item não pode ir para a lixeira (atalhos de pasta e itens não lidos não são removidos)"
     )]
     NotTrashable,
 
     #[error(
-        "a varredura mudou enquanto a operação rodava; escaneie de novo para ver os tamanhos certos"
+        "o resultado mudou enquanto a operação rodava; escaneie de novo para ver os tamanhos certos"
     )]
     TreeChanged,
 
-    #[error("a árvore ficou grande demais")]
+    #[error("a pasta tem itens demais para analisar de uma vez")]
     TreeTooLarge,
 
-    #[error("não foi possível mover para a lixeira: {0}")]
+    #[error("{}", trash_message(.0))]
     Trash(#[from] trash::Error),
 
-    #[error("não foi possível abrir no Explorer: {0}")]
+    #[error("o Explorer não abriu ({0})")]
     Reveal(String),
 }
 
 pub type AppResult<T> = Result<T, AppError>;
+
+/// Plain words for the I/O errors people actually meet; the system text for the rest.
+fn io_message(err: &io::Error) -> String {
+    match err.kind() {
+        io::ErrorKind::PermissionDenied => {
+            "o Windows não deu permissão para ler este caminho; abrir o DiSpace como administrador pode resolver"
+                .to_owned()
+        }
+        io::ErrorKind::NotFound => "o caminho não existe mais (foi movido, apagado ou o disco saiu)".to_owned(),
+        _ => format!("o Windows respondeu: {}", system_text(&err.to_string())),
+    }
+}
+
+#[cfg(windows)]
+fn windows_message(err: &windows::core::Error) -> String {
+    format!("o Windows respondeu: {}", system_text(&err.message()))
+}
+
+fn trash_message(err: &trash::Error) -> String {
+    let detail = match err {
+        trash::Error::Os { description, .. } | trash::Error::Unknown { description } => {
+            system_text(description)
+        }
+        other => system_text(&other.to_string()),
+    };
+    format!(
+        "o Windows não conseguiu mover para a lixeira; o item pode estar aberto em outro programa ({detail})"
+    )
+}
+
+/// System text without the "(os error 5)" tail and the final period, so it reads inside a sentence.
+fn system_text(text: &str) -> String {
+    let text = match text.rfind(" (os error ") {
+        Some(at) => &text[..at],
+        None => text,
+    };
+    text.trim().trim_end_matches('.').to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn io_errors_read_as_plain_sentences() {
+        let denied = AppError::from(io::Error::from(io::ErrorKind::PermissionDenied));
+        assert!(
+            denied
+                .to_string()
+                .starts_with("o Windows não deu permissão")
+        );
+
+        let missing = AppError::from(io::Error::from(io::ErrorKind::NotFound));
+        assert!(missing.to_string().starts_with("o caminho não existe mais"));
+    }
+
+    #[test]
+    fn system_text_drops_the_error_code() {
+        assert_eq!(
+            system_text("O disco está cheio. (os error 112)"),
+            "O disco está cheio"
+        );
+        assert_eq!(system_text("Algo deu errado."), "Algo deu errado");
+    }
+}

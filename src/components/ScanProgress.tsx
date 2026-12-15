@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import type { ScanEvent } from "../lib/api";
 import { formatBytes, formatClock, formatCount, shortenPath } from "../lib/format";
+import { overlayOpen } from "../lib/keys";
 import type { ScanningEvent } from "../store/scanStore";
 import { useScanStore } from "../store/scanStore";
 
@@ -150,10 +151,21 @@ export function ScanActions() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const cancel = () => {
+  const cancel = useCallback(() => {
     setCancelling(true);
     void cancelScan();
-  };
+  }, [cancelScan]);
+
+  // Esc cancels, as the "Cancelar" button does (once the scan has an ID to cancel).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || overlayOpen() || scanId === null || cancelling) return;
+      e.preventDefault();
+      cancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cancel, scanId, cancelling]);
 
   return (
     <div className="flex items-center gap-3.5">
@@ -164,6 +176,7 @@ export function ScanActions() {
         type="button"
         onClick={cancel}
         disabled={scanId === null || cancelling}
+        title="Cancelar (Esc)"
         className="btn btn-aviso rounded-[10px] px-4 py-1.5 text-sm"
       >
         {cancelling ? "Cancelando…" : "Cancelar"}

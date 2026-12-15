@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { getNode, type NodeDetails, type TrashOutcome } from "../lib/api";
-import { formatBytes, formatCount } from "../lib/format";
+import { formatBytes, formatCount, sentence } from "../lib/format";
 import type { ItemRef } from "./ContextMenu";
 
 interface Props {
@@ -86,7 +86,7 @@ export function ConfirmTrash({ item, onConfirm, onDone, onCancel }: Props) {
 
         {error !== null && (
           <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-2.5 text-sm text-selo-texto">
-            Não deu para mover: {error}
+            {sentence(`Não deu para mover: ${error}`)}
           </p>
         )}
 

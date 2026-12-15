@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::category::Category;
 use crate::error::{AppError, AppResult};
 
 /// Index into [`ScanTree::nodes`].
@@ -42,6 +43,8 @@ pub struct Node {
     pub children: Vec<NodeId>,
     /// Last write time, as a unix timestamp in seconds.
     pub modified: Option<i64>,
+    /// By extension for files; the category holding most bytes for folders.
+    pub category: Category,
 }
 
 #[derive(Debug)]
@@ -75,6 +78,28 @@ pub struct NodeInfo {
     /// Number of direct children; a folder can only be entered when this is not 0.
     pub child_count: u32,
     pub modified: Option<i64>,
+    pub category: Category,
+}
+
+/// One block of the treemap. Mirrored by `TreemapNode` in `src/lib/api.ts`.
+///
+/// Children smaller than the cut are merged into one block with `id: None` ("outros"),
+/// so the sizes of `children` always add up to `size`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TreemapNode {
+    /// `None` for an "outros" block.
+    pub id: Option<NodeId>,
+    pub name: String,
+    pub kind: EntryKind,
+    pub category: Category,
+    pub size: u64,
+    pub file_count: u32,
+    /// Direct children in the tree (not only the ones sent here).
+    pub child_count: u32,
+    /// For an "outros" block: how many items it merges.
+    pub merged_count: u32,
+    pub children: Vec<TreemapNode>,
 }
 
 /// Answer of `get_node`: the node plus its full path.
@@ -135,7 +160,90 @@ impl ScanTree {
             file_count: node.file_count,
             child_count: u32::try_from(node.children.len()).unwrap_or(u32::MAX),
             modified: node.modified,
+            category: node.category,
         }
+    }
+
+    /// The subtree of `id`, `depth` levels down, pruned for drawing:
+    /// - a child smaller than `min_fraction` of its parent is merged into "outros";
+    /// - so is anything smaller than `min_fraction / 10` of `id` itself (too small to see),
+    ///   which bounds the answer to about `10 / min_fraction` blocks per level below the first;
+    /// - empty entries (size 0) are left out, since they would have no area.
+    pub fn get_treemap(&self, id: NodeId, depth: u32, min_fraction: f64) -> AppResult<TreemapNode> {
+        let root = self.require(id)?;
+        let min_fraction = if min_fraction.is_finite() {
+            min_fraction.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        // Absolute floor in bytes; at least 1 so empty entries are always dropped.
+        let floor = ((root.size as f64 * min_fraction / 10.0) as u64).max(1);
+        self.treemap_node(id, root, depth, min_fraction, floor)
+    }
+
+    fn treemap_node(
+        &self,
+        id: NodeId,
+        node: &Node,
+        depth: u32,
+        min_fraction: f64,
+        floor: u64,
+    ) -> AppResult<TreemapNode> {
+        let info = self.info(id, node);
+        let mut out = TreemapNode {
+            id: Some(id),
+            name: info.name,
+            kind: info.kind,
+            category: info.category,
+            size: node.size,
+            file_count: node.file_count,
+            child_count: info.child_count,
+            merged_count: 0,
+            children: Vec::new(),
+        };
+        if depth == 0 || node.children.is_empty() {
+            return Ok(out);
+        }
+
+        let cut = ((node.size as f64 * min_fraction) as u64).max(floor);
+        let mut merged = TreemapNode {
+            id: None,
+            name: String::new(),
+            kind: EntryKind::Dir,
+            category: Category::Other,
+            size: 0,
+            file_count: 0,
+            child_count: 0,
+            merged_count: 0,
+            children: Vec::new(),
+        };
+        // Children are sorted by size, largest first: once one is below the cut, so is the rest.
+        for &child_id in &node.children {
+            let child = self.require(child_id)?;
+            if child.size >= cut {
+                out.children.push(self.treemap_node(
+                    child_id,
+                    child,
+                    depth - 1,
+                    min_fraction,
+                    floor,
+                )?);
+            } else if child.size > 0 {
+                merged.size += child.size;
+                merged.merged_count += 1;
+                merged.file_count = merged.file_count.saturating_add(match child.kind {
+                    NodeKind::File => 1,
+                    _ => child.file_count,
+                });
+            } else {
+                break;
+            }
+        }
+        // The UI writes the label ("outros (N itens)"); the name stays empty.
+        if merged.merged_count > 0 {
+            out.children.push(merged);
+        }
+        Ok(out)
     }
 
     /// The node `id` and its full path.
@@ -353,10 +461,98 @@ mod tests {
             file_count: 0,
             child_count: 0,
             modified: None,
+            category: Category::Other,
         };
         let json = serde_json::to_string(&info).expect("json");
         assert!(json.contains(r#""kind":"skipped""#));
         assert!(json.contains(r#""skipReason":"reparsePoint""#));
         assert!(json.contains(r#""fileCount":0"#) && json.contains(r#""childCount":0"#));
+        assert!(json.contains(r#""category":"other""#));
+    }
+
+    /// Checks the treemap invariants at every level: sizes add up, depth is respected,
+    /// and nothing empty is sent.
+    fn assert_treemap(node: &TreemapNode, depth: u32) {
+        assert!(node.size > 0 || node.id.is_some(), "empty merged block");
+        if node.children.is_empty() {
+            return;
+        }
+        assert!(depth > 0, "{} goes deeper than asked", node.name);
+        let sum: u64 = node.children.iter().map(|c| c.size).sum();
+        assert_eq!(sum, node.size, "children of {} must add up", node.name);
+        assert!(node.children.iter().all(|c| c.size > 0));
+        assert!(node.children.iter().filter(|c| c.id.is_none()).count() <= 1);
+        for child in &node.children {
+            assert_treemap(child, depth - 1);
+        }
+    }
+
+    #[test]
+    fn treemap_merges_small_children_and_respects_depth() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("movie.mp4"), 600_000);
+        write_file(&root.join("photos/a.jpg"), 200_000);
+        write_file(&root.join("photos/b.jpg"), 100_000);
+        write_file(&root.join("photos/deep/c.jpg"), 50_000);
+        for i in 0..20 {
+            write_file(&root.join(format!("tiny{i}.txt")), 100); // 0,01% each
+        }
+        write_file(&root.join("empty.txt"), 0);
+        fs::create_dir(root.join("empty-dir")).expect("mkdir");
+        let tree = scan(root);
+
+        let map = tree.get_treemap(tree.root, 2, 0.005).expect("treemap");
+        assert_treemap(&map, 2);
+        assert_eq!(map.id, Some(tree.root));
+        assert_eq!(map.size, 952_000);
+
+        let names: Vec<&str> = map.children.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["movie.mp4", "photos", ""]);
+        let others = &map.children[2];
+        assert_eq!(others.id, None);
+        assert_eq!((others.merged_count, others.size), (20, 2_000));
+
+        let photos = &map.children[1];
+        assert_eq!(photos.category, Category::Image);
+        assert_eq!(photos.children.len(), 3);
+        // Depth 2: the grandchild folder "deep" is sent without its own children.
+        let deep = photos
+            .children
+            .iter()
+            .find(|c| c.name == "deep")
+            .expect("deep");
+        assert_eq!((deep.child_count, deep.children.len()), (1, 0));
+
+        // Depth 0: just the node itself.
+        let flat = tree.get_treemap(tree.root, 0, 0.005).expect("treemap");
+        assert!(flat.children.is_empty());
+        // Depth 1 with no cut: every non-empty child is its own block.
+        let all = tree.get_treemap(tree.root, 1, 0.0).expect("treemap");
+        assert_eq!(all.children.len(), 2 + 20);
+        assert_treemap(&all, 1);
+    }
+
+    #[test]
+    fn folders_take_the_dominant_category() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("media/clip.mkv"), 5_000);
+        write_file(&root.join("media/cover.png"), 1_000);
+        write_file(&root.join("media/sub/song.mp3"), 4_500);
+        write_file(&root.join("src/main.rs"), 10);
+        let tree = scan(root);
+
+        let category_of = |name: &str| {
+            tree.nodes
+                .iter()
+                .find(|n| &*n.name == name)
+                .map(|n| n.category)
+                .expect("node")
+        };
+        assert_eq!(category_of("media"), Category::Video);
+        assert_eq!(category_of("sub"), Category::Audio);
+        assert_eq!(category_of("src"), Category::Code);
+        assert_eq!(tree.root_node().category, Category::Video);
     }
 }

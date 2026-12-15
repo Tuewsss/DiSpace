@@ -1,6 +1,6 @@
 //! Finalize phase: turns the walker's temporary tree into the node arena,
-//! summing sizes bottom-up, counting files and sorting children by size. It has its own
-//! progress counter (one step per folder).
+//! summing sizes bottom-up, counting files, sorting children by size and picking each
+//! folder's dominant category. It has its own progress counter (one step per folder).
 
 use std::cmp::Reverse;
 use std::path::Path;
@@ -8,7 +8,11 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use super::progress::Progress;
 use super::walker::Entry;
+use crate::category::Category;
 use crate::tree::{Node, NodeId, NodeKind, ScanTree};
+
+/// Bytes per category inside a folder (recursive).
+type CategorySizes = [u64; Category::COUNT];
 
 pub(crate) fn build_tree(
     root_path: &Path,
@@ -20,7 +24,16 @@ pub(crate) fn build_tree(
         progress.files.load(Relaxed) + progress.dirs.load(Relaxed) + progress.skipped.load(Relaxed);
     let mut nodes = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
     let name: Box<str> = root_path.display().to_string().into();
-    let root = push_dir(&mut nodes, name, None, root_modified, entries, progress);
+    let mut sizes = [0; Category::COUNT];
+    let root = push_dir(
+        &mut nodes,
+        name,
+        None,
+        root_modified,
+        entries,
+        progress,
+        &mut sizes,
+    );
     ScanTree {
         nodes,
         root,
@@ -35,6 +48,7 @@ fn push_leaf(
     kind: NodeKind,
     size: u64,
     modified: Option<i64>,
+    category: Category,
 ) -> NodeId {
     let id = nodes.len() as NodeId;
     nodes.push(Node {
@@ -45,11 +59,13 @@ fn push_leaf(
         file_count: 0,
         children: Vec::new(),
         modified,
+        category,
     });
     id
 }
 
-/// Recursion depth equals folder depth; the scan thread is given a large stack for it.
+/// Adds folder `name` and everything below it; its bytes per category are added to
+/// `parent_sizes`. Recursion depth equals folder depth; the scan thread has a large stack.
 fn push_dir(
     nodes: &mut Vec<Node>,
     name: Box<str>,
@@ -57,6 +73,7 @@ fn push_dir(
     modified: Option<i64>,
     entries: Vec<Entry>,
     progress: &Progress,
+    parent_sizes: &mut CategorySizes,
 ) -> NodeId {
     let id = nodes.len() as NodeId;
     nodes.push(Node {
@@ -67,8 +84,10 @@ fn push_dir(
         file_count: 0,
         children: Vec::new(),
         modified,
+        category: Category::Other,
     });
 
+    let mut sizes: CategorySizes = [0; Category::COUNT];
     let mut children = Vec::with_capacity(entries.len());
     let mut size = 0u64;
     let mut file_count = 0u32;
@@ -80,18 +99,36 @@ fn push_dir(
                 modified,
             } => {
                 file_count = file_count.saturating_add(1);
-                push_leaf(nodes, name, id, NodeKind::File, size, modified)
+                let category = Category::from_file_name(&name);
+                sizes[category.index()] += size;
+                push_leaf(nodes, name, id, NodeKind::File, size, modified, category)
             }
             Entry::Skipped {
                 name,
                 reason,
                 modified,
-            } => push_leaf(nodes, name, id, NodeKind::Skipped(reason), 0, modified),
+            } => push_leaf(
+                nodes,
+                name,
+                id,
+                NodeKind::Skipped(reason),
+                0,
+                modified,
+                Category::Other,
+            ),
             Entry::Dir {
                 name,
                 modified,
                 children,
-            } => push_dir(nodes, name, Some(id), modified, children, progress),
+            } => push_dir(
+                nodes,
+                name,
+                Some(id),
+                modified,
+                children,
+                progress,
+                &mut sizes,
+            ),
         };
         let node = &nodes[child as usize];
         size += node.size;
@@ -100,10 +137,14 @@ fn push_dir(
     }
     children.sort_unstable_by_key(|&child| Reverse(nodes[child as usize].size));
 
+    for (total, own) in parent_sizes.iter_mut().zip(sizes) {
+        *total += own;
+    }
     let node = &mut nodes[id as usize];
     node.size = size;
     node.file_count = file_count;
     node.children = children;
+    node.category = Category::dominant(&sizes);
     progress.finalize_done.fetch_add(1, Relaxed);
     id
 }

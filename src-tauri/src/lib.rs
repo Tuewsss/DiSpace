@@ -1,3 +1,4 @@
+pub mod category;
 pub mod commands;
 pub mod error;
 pub mod platform;
@@ -16,6 +17,7 @@ pub fn run() {
             commands::get_node,
             commands::get_children,
             commands::get_breadcrumb,
+            commands::get_treemap,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

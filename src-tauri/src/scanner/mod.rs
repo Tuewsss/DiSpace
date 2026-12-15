@@ -306,6 +306,19 @@ mod tests {
             tree.nodes.len(),
         );
         assert_consistent(tree);
+
+        fn count(node: &crate::tree::TreemapNode) -> usize {
+            1 + node.children.iter().map(count).sum::<usize>()
+        }
+        let started = std::time::Instant::now();
+        let map = tree.get_treemap(tree.root, 2, 0.005).expect("treemap");
+        let json = serde_json::to_string(&map).expect("json");
+        println!(
+            "get_treemap(root): {} blocks, {} KiB of JSON, {:.2} ms",
+            count(&map),
+            json.len() / 1024,
+            started.elapsed().as_secs_f64() * 1000.0,
+        );
     }
 
     /// A junction pointing at its own parent must not cause a loop.

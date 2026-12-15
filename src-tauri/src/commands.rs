@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::error::AppError;
 use crate::platform::{self, DriveInfo};
 use crate::scanner::{self, ScanEvent};
-use crate::tree::{Children, Crumb, NodeDetails, NodeId, ScanTree};
+use crate::tree::{Children, Crumb, NodeDetails, NodeId, ScanTree, TreemapNode};
 
 pub type ScanId = u32;
 
@@ -103,6 +103,22 @@ pub fn get_children(
 pub fn get_breadcrumb(id: NodeId, state: State<'_, AppState>) -> Result<Vec<Crumb>, String> {
     current_tree(&state)?
         .get_breadcrumb(id)
+        .map_err(|e| e.to_string())
+}
+
+/// Deepest treemap the UI may ask for; each level adds up to `10 / min_fraction` blocks.
+const MAX_TREEMAP_DEPTH: u32 = 4;
+
+/// The pruned subtree of `id` for the treemap (blocks below `min_fraction` become "outros").
+#[tauri::command]
+pub fn get_treemap(
+    id: NodeId,
+    depth: u32,
+    min_fraction: f64,
+    state: State<'_, AppState>,
+) -> Result<TreemapNode, String> {
+    current_tree(&state)?
+        .get_treemap(id, depth.min(MAX_TREEMAP_DEPTH), min_fraction)
         .map_err(|e| e.to_string())
 }
 

@@ -6,16 +6,18 @@ import {
   type HierarchyRectangularNode,
 } from "d3-hierarchy";
 import type { NodeId, TreemapNode } from "../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
+import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR, resolveColor } from "../lib/colors";
 import { formatBytes, formatCount, formatPercent, joinPath } from "../lib/format";
 import { canEnter } from "../store/scanStore";
 
 type Block = HierarchyRectangularNode<TreemapNode>;
 
-const SURFACE = "#0b0f14";
-const DARK_INK = "#0b0f14";
-const LIGHT_INK = "#e5e7eb";
-const FONT = '12px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
+// Canvas colors come from the design tokens (resolved once, the canvas ignores CSS variables).
+const SURFACE = "--papel-claro";
+const INK = "--argila";
+const SELECTED = "--destaque";
+const HOVER = "--selo-texto";
+const FONT = '500 12px "Instrument Sans", system-ui, sans-serif';
 /** Height of the label strip on top of a folder that shows its children. */
 const HEADER = 18;
 const LINE = 14;
@@ -80,7 +82,8 @@ function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 }
 
 function drawBase(ctx: CanvasRenderingContext2D, blocks: Block[], width: number, height: number) {
-  ctx.fillStyle = SURFACE;
+  const ink = resolveColor(INK);
+  ctx.fillStyle = resolveColor(SURFACE);
   ctx.fillRect(0, 0, width, height);
   ctx.font = FONT;
   ctx.textBaseline = "top";
@@ -88,22 +91,27 @@ function drawBase(ctx: CanvasRenderingContext2D, blocks: Block[], width: number,
     const w = b.x1 - b.x0;
     const h = b.y1 - b.y0;
     if (w < 1 || h < 1) continue;
-    const color = blockColor(b.data);
+    const color = resolveColor(blockColor(b.data));
     if (isFrame(b)) {
-      ctx.globalAlpha = 0.3;
       ctx.fillStyle = color;
       ctx.fillRect(b.x0, b.y0, w, h);
-      ctx.globalAlpha = 1;
       if (hasHeader(b)) {
-        ctx.fillStyle = LIGHT_INK;
+        ctx.fillStyle = ink;
         drawText(ctx, `${blockLabel(b.data)} · ${formatBytes(b.data.size)}`, b.x0 + 4, b.y0 + 3, w - 8);
       }
       continue;
     }
+    // Grandchildren are drawn a step lighter than the frame that holds them.
     ctx.fillStyle = color;
     ctx.fillRect(b.x0, b.y0, w, h);
+    if (b.depth > 1) {
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = resolveColor(SURFACE);
+      ctx.fillRect(b.x0, b.y0, w, h);
+      ctx.globalAlpha = 1;
+    }
     if (w > 40 && h > LINE + 4) {
-      ctx.fillStyle = color === MERGED_COLOR ? LIGHT_INK : DARK_INK;
+      ctx.fillStyle = ink;
       drawText(ctx, blockLabel(b.data), b.x0 + 4, b.y0 + 3, w - 8);
       if (h > 2 * LINE + 6) drawText(ctx, formatBytes(b.data.size), b.x0 + 4, b.y0 + 3 + LINE, w - 8);
     }
@@ -211,6 +219,19 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu 
   // A new layout invalidates the hovered block (it belongs to the old one).
   useEffect(() => setHovered(null), [blocks]);
 
+  // The canvas does not redraw by itself when the bundled font finishes loading.
+  const [fontsReady, setFontsReady] = useState(document.fonts.status === "loaded");
+  useEffect(() => {
+    if (fontsReady) return;
+    let alive = true;
+    void document.fonts.load(FONT).then(() => {
+      if (alive) setFontsReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [fontsReady]);
+
   useEffect(() => {
     const started = performance.now();
     const ctx = prepare(baseRef.current, width, height);
@@ -219,7 +240,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu 
     if (import.meta.env.DEV) {
       console.debug(`treemap: desenho em ${(performance.now() - started).toFixed(1)} ms`);
     }
-  }, [blocks, width, height]);
+  }, [blocks, width, height, fontsReady]);
 
   // Hover and selection live on their own canvas: redrawing them costs one or two rectangles.
   useEffect(() => {
@@ -227,10 +248,10 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu 
     if (ctx === null) return;
     ctx.clearRect(0, 0, width, height);
     const selected = selectedId === null ? undefined : blocks.find((b) => b.data.id === selectedId);
-    if (selected !== undefined) strokeBlock(ctx, selected, "#38bdf8", 2);
+    if (selected !== undefined) strokeBlock(ctx, selected, resolveColor(SELECTED), 3);
     if (hovered !== null) {
-      if (hovered.depth > 1) strokeBlock(ctx, topBlock(hovered), "rgba(248, 250, 252, 0.5)", 1);
-      strokeBlock(ctx, hovered, "#f8fafc", 2);
+      if (hovered.depth > 1) strokeBlock(ctx, topBlock(hovered), resolveColor(HOVER), 1);
+      strokeBlock(ctx, hovered, resolveColor(HOVER), 3);
     }
   }, [blocks, hovered, selectedId, width, height]);
 

@@ -1,8 +1,52 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+
+/* Fonts bundled with the app so it works offline. */
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/bricolage-grotesque/800.css";
+@import "@fontsource/instrument-sans/400.css";
+@import "@fontsource/instrument-sans/500.css";
+@import "@fontsource/instrument-sans/600.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+/* Tokens as Tailwind utilities: bg-papel, text-argila, font-mono, shadow-flutuante... */
+@theme inline {
+  --color-papel: var(--papel);
+  --color-papel-claro: var(--papel-claro);
+  --color-areia: var(--areia);
+  --color-areia-borda: var(--areia-borda);
+  --color-areia-forte: var(--areia-forte);
+  --color-borda-botao: var(--borda-botao);
+  --color-argila: var(--argila);
+  --color-argila-media: var(--argila-media);
+  --color-argila-suave: var(--argila-suave);
+  --color-argila-escura: var(--argila-escura);
+  --color-destaque: var(--destaque);
+  --color-destaque-texto: var(--destaque-texto);
+  --color-destaque-hover: var(--destaque-hover);
+  --color-terracota: var(--terracota);
+  --color-damasco: var(--damasco);
+  --color-pessego: var(--pessego);
+  --color-selo-fundo: var(--selo-fundo);
+  --color-selo-texto: var(--selo-texto);
+  --color-ocre-fundo: var(--ocre-fundo);
+  --color-ocre-texto: var(--ocre-texto);
+  --color-creme-logo: var(--creme-logo);
+  --color-botao-claro: var(--botao-claro);
+  --color-botao-claro-texto: var(--botao-claro-texto);
+  --color-aviso-borda: var(--aviso-borda);
+  --color-linha-hover: var(--linha-hover);
+
+  --font-display: var(--fonte-titulo);
+  --font-sans: var(--fonte-texto);
+  --font-mono: var(--fonte-mono);
+
+  --shadow-flutuante: var(--sombra-flutuante);
+}
 
 :root {
-  color-scheme: dark;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+  font-family: var(--fonte-texto);
 }
 
 html,
@@ -25,9 +69,20 @@ body,
   animation: indeterminate 1.2s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate {
+    animation-duration: 3s;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   margin: 0;
-  background: #0b0f14;
-  color: #e5e7eb;
+  background: var(--papel);
+  color: var(--argila);
   user-select: none;
 }

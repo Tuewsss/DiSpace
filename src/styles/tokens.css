@@ -1,0 +1,56 @@
+/*
+ * DiSpace design tokens: "terra e papel" palette shared by the app and the site.
+ * Plain CSS on purpose, so any project can import it. Components use these tokens only,
+ * never loose hex values. Names follow the design guide.
+ */
+:root {
+  /* Surfaces */
+  --papel: #f3eadb;
+  --papel-claro: #fbf6ee;
+  --areia: #ebddc8;
+  --areia-borda: #e6d5bc;
+  --areia-forte: #dcc7a8;
+  --borda-botao: #cdb89b;
+
+  /* Text */
+  --argila: #4a3528;
+  --argila-media: #6a5242;
+  --argila-suave: #7a6252;
+  --argila-escura: #5a4232;
+
+  /* Accent (swap in one line; approved alternatives: #a9563b, #b0803a, #9a5f6b) */
+  --destaque: #b05a2a;
+  --destaque-texto: #8e4a33;
+  --destaque-hover: #5e2f1f;
+
+  /* Brand and supporting tones */
+  --terracota: #b8664a;
+  --damasco: #edcba8; /* alternatives: #ebd3a6, #e6c0b2, #ddbfa0, #e9b48e */
+  --pessego: #fbefe2;
+  --selo-fundo: #f6dcc6;
+  --selo-texto: #8a4a24;
+  --ocre-fundo: #f3e2be;
+  --ocre-texto: #7a5a1e;
+  --creme-logo: #f5ecdf;
+  --botao-claro: #f1c9a8;
+  --botao-claro-texto: #4a2a1c;
+  --aviso-borda: #e3a36f; /* soft destructive button (cancel scan) */
+  --linha-hover: #f8e6dd; /* list row linked to the hovered treemap block */
+
+  /* File categories (treemap, legend, lists) */
+  --cat-video: #e8ae95;
+  --cat-app-data: #e3a36f;
+  --cat-system: #ebcb90;
+  --cat-document: #e9c4b8;
+  --cat-image: #ddb8a0;
+  --cat-archive: #dcc7a8;
+  --cat-other: #efdfca;
+
+  /* Type */
+  --fonte-titulo: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+  --fonte-texto: "Instrument Sans", system-ui, sans-serif;
+  --fonte-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* Shape */
+  --sombra-flutuante: 0 30px 60px -30px rgba(94, 60, 40, 0.35);
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
-import { getNode, type NodeDetails, type TrashOutcome } from "../lib/api";
+import { ShieldCheck, Trash2 } from "lucide-react";
+import { getNode, isBlockedByDefender, openRansomwareSettings, type NodeDetails, type TrashOutcome } from "../lib/api";
 import { formatBytes, formatCount, sentence } from "../lib/format";
 import type { ItemRef } from "./ContextMenu";
 
@@ -85,9 +85,25 @@ export function ConfirmTrash({ item, onConfirm, onDone, onCancel }: Props) {
         </p>
 
         {error !== null && (
-          <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-2.5 text-sm text-selo-texto">
-            {sentence(`Não deu para mover: ${error}`)}
-          </p>
+          <div role="alert" className="flex flex-col gap-2.5 rounded-xl bg-selo-fundo px-3.5 py-3 text-sm text-selo-texto">
+            <p className="break-words [overflow-wrap:anywhere]">{sentence(`Não deu para mover: ${error}`)}</p>
+            {isBlockedByDefender(error) && (
+              <>
+                <p className="text-argila-media">
+                  Em Segurança do Windows, abra “Proteção contra ransomware” › “Permitir um aplicativo pelo Acesso
+                  controlado a pastas” e adicione o DiSpace.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openRansomwareSettings().catch((err: unknown) => setError(String(err)))}
+                  className="btn btn-aviso self-start rounded-[10px] px-3.5 py-2 text-[13px]"
+                >
+                  <ShieldCheck size={16} strokeWidth={2} aria-hidden />
+                  Abrir proteção contra ransomware
+                </button>
+              </>
+            )}
+          </div>
         )}
 
         <div className="mt-2 flex justify-end gap-3">

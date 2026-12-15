@@ -11,6 +11,7 @@ use windows::Win32::System::Ioctl::{
     DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
     STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
 };
+use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
 
 use windows::core::PCWSTR;
 
@@ -217,6 +218,40 @@ pub fn allocated_size(path: &Path, cluster: u64) -> Option<u64> {
     }
     let size = (u64::from(high) << 32) | u64::from(low);
     Some(size.div_ceil(cluster) * cluster)
+}
+
+/// Whether Windows Defender's "Controlled folder access" (ransomware protection) is on, in
+/// block mode (1) or audit mode (2 only logs, so it does not count). The value is readable
+/// without admin rights; a group policy, when present, wins over the user's setting.
+pub fn controlled_folder_access_on() -> bool {
+    const KEYS: [&str; 2] = [
+        r"SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access",
+        r"SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access",
+    ];
+    KEYS.iter()
+        .find_map(|key| read_hklm_dword(key, "EnableControlledFolderAccess"))
+        .is_some_and(|mode| mode == 1)
+}
+
+fn read_hklm_dword(key: &str, value: &str) -> Option<u32> {
+    let key: Vec<u16> = key.encode_utf16().chain(std::iter::once(0)).collect();
+    let value: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut data = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: both names are NUL-terminated and outlive the call; `data` is a live u32 whose
+    // size is passed in `size`, and RRF_RT_REG_DWORD guarantees at most 4 bytes are written.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            PCWSTR(key.as_ptr()),
+            PCWSTR(value.as_ptr()),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(std::ptr::from_mut(&mut data).cast()),
+            Some(&mut size),
+        )
+    };
+    status.is_ok().then_some(data)
 }
 
 fn drive_kind(drive_type: u32) -> DriveKind {

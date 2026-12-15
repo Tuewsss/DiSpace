@@ -25,6 +25,7 @@ pub fn run() {
             commands::top_extensions,
             commands::reveal_in_explorer,
             commands::move_to_trash,
+            commands::open_ransomware_settings,
             commands::rescan,
         ])
         .run(tauri::generate_context!())

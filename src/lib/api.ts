@@ -230,6 +230,21 @@ export function revealInExplorer(id: NodeId): Promise<void> {
   return invoke<void>("reveal_in_explorer", { id });
 }
 
+/**
+ * Name of Windows Defender's ransomware protection. A trash error that mentions it was
+ * Defender blocking DiSpace (`CONTROLLED_FOLDER_ACCESS` in `src-tauri/src/error.rs`).
+ */
+const CONTROLLED_FOLDER_ACCESS = "Acesso controlado a pastas";
+
+export function isBlockedByDefender(error: string): boolean {
+  return error.includes(CONTROLLED_FOLDER_ACCESS);
+}
+
+/** Opens the Windows Security page where DiSpace can be allowed through that protection. */
+export function openRansomwareSettings(): Promise<void> {
+  return invoke<void>("open_ransomware_settings");
+}
+
 /** Moves `id` to the Recycle Bin (never deletes for good). */
 export function moveToTrash(id: NodeId): Promise<TrashOutcome> {
   return invoke<TrashOutcome>("move_to_trash", { id });

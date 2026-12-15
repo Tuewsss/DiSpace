@@ -83,6 +83,25 @@ pub fn allocated_size(path: &std::path::Path, cluster: u64) -> Option<u64> {
     }
 }
 
+/// Whether Windows Defender's "Controlled folder access" is blocking unknown apps from
+/// changing protected folders (Documents, Pictures, Videos, Desktop...).
+pub fn controlled_folder_access_on() -> bool {
+    #[cfg(windows)]
+    {
+        windows::controlled_folder_access_on()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Opens the Windows Security page where apps are allowed through "Controlled folder access".
+pub fn open_ransomware_settings() -> Result<(), String> {
+    tauri_plugin_opener::open_url("windowsdefender://ransomwareprotection", None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// Lists the volumes available on this machine.
 pub fn list_drives() -> AppResult<Vec<DriveInfo>> {
     #[cfg(windows)]

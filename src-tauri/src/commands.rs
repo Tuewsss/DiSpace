@@ -253,6 +253,12 @@ pub async fn top_extensions(
     with_tree_blocking(app, move |tree| tree.top_extensions(id, limit)).await
 }
 
+/// Opens the Windows Security page where DiSpace can be allowed through "Controlled folder access".
+#[tauri::command]
+pub fn open_ransomware_settings() -> Result<(), String> {
+    platform::open_ransomware_settings()
+}
+
 /// Opens Explorer with the item selected.
 #[tauri::command]
 pub fn reveal_in_explorer(id: NodeId, state: State<'_, AppState>) -> Result<(), String> {
@@ -293,7 +299,8 @@ fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
         (loaded.generation, path)
     };
 
-    trash::delete(&path)?;
+    trash::delete(&path)
+        .map_err(|err| AppError::from_trash(err, platform::controlled_folder_access_on()))?;
 
     let mut guard = write(&state.tree);
     let loaded = guard

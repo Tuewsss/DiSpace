@@ -68,6 +68,9 @@ export type SkipReason = "accessDenied" | "reparsePoint" | "error";
 /** Mirrors `tree::EntryKind`. */
 export type EntryKind = "file" | "dir" | "skipped";
 
+/** Mirrors `category::Category`. */
+export type Category = "video" | "image" | "audio" | "code" | "system" | "archive" | "other";
+
 /** Mirrors `tree::NodeInfo`. */
 export interface NodeInfo {
   id: NodeId;
@@ -81,6 +84,31 @@ export interface NodeInfo {
   childCount: number;
   /** Unix timestamp in seconds. */
   modified: number | null;
+  /** By extension for files; the category holding most bytes for folders. */
+  category: Category;
+}
+
+/**
+ * Mirrors `tree::TreemapNode`. Children below the cut come merged into one block with
+ * `id: null` ("outros"), so the sizes of `children` add up to `size`.
+ */
+export interface TreemapNode {
+  id: NodeId | null;
+  name: string;
+  kind: EntryKind;
+  category: Category;
+  size: number;
+  fileCount: number;
+  /** Direct children in the tree (not only the ones sent here). */
+  childCount: number;
+  /** For an "outros" block: how many items it merges. */
+  mergedCount: number;
+  children: TreemapNode[];
+}
+
+/** The pruned subtree of `id`, `depth` levels down; blocks below `minFraction` of their parent merge. */
+export function getTreemap(id: NodeId, depth: number, minFraction: number): Promise<TreemapNode> {
+  return invoke<TreemapNode>("get_treemap", { id, depth, minFraction });
 }
 
 /** Mirrors `tree::NodeDetails`. */

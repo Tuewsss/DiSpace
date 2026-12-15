@@ -3,7 +3,9 @@ import { Breadcrumb } from "./components/Breadcrumb";
 import { DriveSelector } from "./components/DriveSelector";
 import { FileList } from "./components/FileList";
 import { ProgressBar } from "./components/ProgressBar";
-import type { NodeInfo } from "./lib/api";
+import { Treemap } from "./components/Treemap";
+import type { NodeInfo, TreemapNode } from "./lib/api";
+import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "./lib/colors";
 import { formatBytes, formatCount, formatDuration, joinPath } from "./lib/format";
 import { canEnter, useScanStore } from "./store/scanStore";
 
@@ -122,6 +124,27 @@ export default function App() {
   );
 }
 
+/** Category colors of the treemap, so color is never the only cue. */
+function Legend() {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+      {CATEGORIES.map((category) => (
+        <li key={category} className="flex items-center gap-1.5">
+          <span
+            className="inline-block h-2.5 w-2.5 rounded-sm"
+            style={{ background: CATEGORY_COLOR[category] }}
+          />
+          {CATEGORY_LABEL[category]}
+        </li>
+      ))}
+      <li className="flex items-center gap-1.5">
+        <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MERGED_COLOR }} />
+        Itens pequenos agrupados
+      </li>
+    </ul>
+  );
+}
+
 /** True when a key press is meant for a form field, not for the list. */
 function typingInField(target: EventTarget | null): boolean {
   return (
@@ -137,6 +160,7 @@ function Browser() {
     result,
     current,
     children,
+    treemap,
     breadcrumb,
     history,
     selectedId,
@@ -151,6 +175,14 @@ function Browser() {
   const enter = (node: NodeInfo) => {
     if (canEnter(node)) void navigate(node.id);
     else select(node.id); // files and empty or skipped folders are only selected
+  };
+
+  // A click on the treemap opens the first-level block it falls in, selecting the
+  // grandchild that was clicked; "outros" expands the list; anything else is selected.
+  const activate = (block: TreemapNode, top: TreemapNode) => {
+    if (top.id === null) void showMore();
+    else if (canEnter(top)) void navigate(top.id, block === top ? null : block.id);
+    else select(top.id);
   };
 
   // Backspace / Alt+← go back; ↑ ↓ move the selection; Enter opens it.
@@ -225,14 +257,29 @@ function Browser() {
         </p>
       )}
 
-      <FileList
-        page={children}
-        parentSize={folder.size}
-        selectedId={selectedId}
-        onSelect={select}
-        onEnter={enter}
-        onShowMore={() => void showMore()}
-      />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(22rem,38%)] gap-3">
+        <div className="flex min-h-0 flex-col gap-2">
+          <div className="min-h-0 flex-1">
+            {treemap !== null && (
+              <Treemap
+                data={treemap}
+                basePath={current.path}
+                selectedId={selectedId}
+                onActivate={activate}
+              />
+            )}
+          </div>
+          <Legend />
+        </div>
+        <FileList
+          page={children}
+          parentSize={folder.size}
+          selectedId={selectedId}
+          onSelect={select}
+          onEnter={enter}
+          onShowMore={() => void showMore()}
+        />
+      </div>
 
       <footer className="flex items-center gap-4 text-xs text-slate-500">
         <span className="min-w-0 flex-1 truncate">

@@ -4,6 +4,7 @@ import {
   getBreadcrumb,
   getChildren,
   getNode,
+  getTreemap,
   listDrives,
   startScan,
   type Children,
@@ -14,6 +15,7 @@ import {
   type NodeInfo,
   type ScanEvent,
   type ScanId,
+  type TreemapNode,
 } from "../lib/api";
 
 export type ScanningEvent = Extract<ScanEvent, { phase: "scanning" }>;
@@ -22,8 +24,12 @@ export type DoneEvent = Extract<ScanEvent, { phase: "done" }>;
 /** How many children the list asks for at first, and how many more "outros" adds. */
 export const CHILD_PAGE = 200;
 
+/** Treemap request: grandchildren included, blocks under 0,5% of their parent merged. */
+export const TREEMAP_DEPTH = 2;
+export const TREEMAP_MIN_FRACTION = 0.005;
+
 /** A folder can be entered only if it has children; anything else is just selected. */
-export function canEnter(node: NodeInfo): boolean {
+export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
   return node.kind === "dir" && node.childCount > 0;
 }
 
@@ -36,14 +42,15 @@ interface NavState {
   history: NodeId[];
   current: NodeDetails | null;
   children: Children | null;
+  treemap: TreemapNode | null;
   breadcrumb: Crumb[];
   childLimit: number;
   selectedId: NodeId | null;
   navLoading: boolean;
   navError: string | null;
 
-  /** Opens folder `id`, keeping the current one in the history. */
-  navigate: (id: NodeId) => Promise<void>;
+  /** Opens folder `id`, keeping the current one in the history; `selectId` is selected in it. */
+  navigate: (id: NodeId, selectId?: NodeId | null) => Promise<void>;
   /** Returns to the previous folder of the history. */
   goBack: () => Promise<void>;
   /** Expands "outros": asks for more children of the current folder. */
@@ -84,6 +91,7 @@ const emptyNav = {
   history: [],
   current: null,
   children: null,
+  treemap: null,
   breadcrumb: [],
   childLimit: CHILD_PAGE,
   selectedId: null,
@@ -94,21 +102,25 @@ const emptyNav = {
 export const useScanStore = create<ScanState>((set, get) => {
   /**
    * Loads folder `id` and shows it. `history` and `selectedId` are applied only once the
-   * folder has loaded, so a failed load leaves the screen as it was.
+   * folder has loaded, so a failed load leaves the screen as it was. With keepTreemap
+   * (same folder, more list items) the treemap on screen is reused.
    */
   async function load(
     id: NodeId,
     history: NodeId[],
     limit: number,
     selectedId: NodeId | null,
+    keepTreemap = false,
   ): Promise<void> {
     const token = ++navToken;
     set({ navLoading: true, navError: null });
     try {
-      const [current, children, breadcrumb] = await Promise.all([
+      const kept = keepTreemap ? get().treemap : null;
+      const [current, children, breadcrumb, treemap] = await Promise.all([
         getNode(id),
         getChildren(id, limit),
         getBreadcrumb(id),
+        kept ?? getTreemap(id, TREEMAP_DEPTH, TREEMAP_MIN_FRACTION),
       ]);
       if (token !== navToken) return;
       set({
@@ -116,6 +128,7 @@ export const useScanStore = create<ScanState>((set, get) => {
         history,
         current,
         children,
+        treemap,
         breadcrumb,
         childLimit: limit,
         selectedId,
@@ -199,11 +212,11 @@ export const useScanStore = create<ScanState>((set, get) => {
       if (scanId !== null) await cancelScan(scanId);
     },
 
-    navigate: async (id) => {
+    navigate: async (id, selectId = null) => {
       const { currentId, history } = get();
       // Navigation is by ID: "entering" the folder already on screen is a no-op.
       if (currentId === null || id === currentId) return;
-      await load(id, [...history, currentId], CHILD_PAGE, null);
+      await load(id, [...history, currentId], CHILD_PAGE, selectId);
     },
 
     goBack: async () => {
@@ -217,7 +230,7 @@ export const useScanStore = create<ScanState>((set, get) => {
     showMore: async () => {
       const { currentId, history, childLimit, selectedId } = get();
       if (currentId === null) return;
-      await load(currentId, history, childLimit + CHILD_PAGE * 5, selectedId);
+      await load(currentId, history, childLimit + CHILD_PAGE * 5, selectedId, true);
     },
 
     select: (id) => set({ selectedId: id }),

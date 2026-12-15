@@ -13,11 +13,11 @@
     "windows": [
       {
         "title": "DiSpace",
-        "width": 1200,
+        "width": 1280,
         "height": 800,
-        "minWidth": 800,
-        "minHeight": 500,
-        "backgroundColor": "#0b0f14"
+        "minWidth": 1024,
+        "minHeight": 680,
+        "backgroundColor": "#F3EADB"
       }
     ],
     "security": {

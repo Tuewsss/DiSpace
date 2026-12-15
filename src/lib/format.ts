@@ -33,3 +33,23 @@ export function formatDuration(ms: number): string {
 export function formatCount(n: number): string {
   return integer.format(n);
 }
+
+/** Formats `part / whole` as a pt-BR percentage, e.g. `"12,5%"`; tiny non-zero values show `"<0,1%"`. */
+export function formatPercent(part: number, whole: number): string {
+  if (whole <= 0) return "—";
+  const pct = (part / whole) * 100;
+  if (pct > 0 && pct < 0.1) return "<0,1%";
+  return `${oneDecimal.format(pct)}%`;
+}
+
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
+
+/** Formats a unix timestamp in seconds as a pt-BR date, e.g. `"14/12/2026"`. */
+export function formatDate(unixSeconds: number | null): string {
+  return unixSeconds === null ? "" : dateFormat.format(new Date(unixSeconds * 1000));
+}
+
+/** Joins a folder path and a child name with a single Windows separator. */
+export function joinPath(folder: string, name: string): string {
+  return /[\\/]$/.test(folder) ? folder + name : `${folder}\\${name}`;
+}

@@ -61,3 +61,63 @@ export function startScan(path: string, onEvent: (event: ScanEvent) => void): Pr
 export function cancelScan(scanId: ScanId): Promise<void> {
   return invoke<void>("cancel_scan", { scanId });
 }
+
+/** Mirrors `tree::SkipReason`. */
+export type SkipReason = "accessDenied" | "reparsePoint" | "error";
+
+/** Mirrors `tree::EntryKind`. */
+export type EntryKind = "file" | "dir" | "skipped";
+
+/** Mirrors `tree::NodeInfo`. */
+export interface NodeInfo {
+  id: NodeId;
+  parent: NodeId | null;
+  name: string;
+  kind: EntryKind;
+  skipReason: SkipReason | null;
+  size: number;
+  fileCount: number;
+  /** Direct children; a folder can only be entered when this is not 0. */
+  childCount: number;
+  /** Unix timestamp in seconds. */
+  modified: number | null;
+}
+
+/** Mirrors `tree::NodeDetails`. */
+export interface NodeDetails {
+  node: NodeInfo;
+  path: string;
+}
+
+/** Mirrors `tree::Others`: the children left out of a page, added together. */
+export interface Others {
+  count: number;
+  size: number;
+  fileCount: number;
+}
+
+/** Mirrors `tree::Children`. */
+export interface Children {
+  items: NodeInfo[];
+  others: Others | null;
+}
+
+/** Mirrors `tree::Crumb`. */
+export interface Crumb {
+  id: NodeId;
+  name: string;
+}
+
+export function getNode(id: NodeId): Promise<NodeDetails> {
+  return invoke<NodeDetails>("get_node", { id });
+}
+
+/** The `limit` largest children of `id`; the rest come added together in `others`. */
+export function getChildren(id: NodeId, limit: number): Promise<Children> {
+  return invoke<Children>("get_children", { id, limit });
+}
+
+/** From the root down to `id`, both included. */
+export function getBreadcrumb(id: NodeId): Promise<Crumb[]> {
+  return invoke<Crumb[]>("get_breadcrumb", { id });
+}

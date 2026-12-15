@@ -24,6 +24,28 @@ pub enum AppError {
 
     #[error("item {0} não existe na varredura atual")]
     NodeNotFound(crate::tree::NodeId),
+
+    #[error("a pasta escaneada não pode ser removida; escolha um item dentro dela")]
+    RootNotAllowed,
+
+    #[error(
+        "este item não pode ir para a lixeira (atalhos de pasta e itens ignorados não são removidos)"
+    )]
+    NotTrashable,
+
+    #[error(
+        "a varredura mudou enquanto a operação rodava; escaneie de novo para ver os tamanhos certos"
+    )]
+    TreeChanged,
+
+    #[error("a árvore ficou grande demais")]
+    TreeTooLarge,
+
+    #[error("não foi possível mover para a lixeira: {0}")]
+    Trash(#[from] trash::Error),
+
+    #[error("não foi possível abrir no Explorer: {0}")]
+    Reveal(String),
 }
 
 pub type AppResult<T> = Result<T, AppError>;

@@ -3,6 +3,27 @@
 
 use serde::Serialize;
 
+/// Longest extension recognised (without the dot); longer suffixes count as no extension.
+pub const MAX_EXTENSION: usize = 16;
+
+/// The lowercase extension of `name` (without the dot), written into `buf` so no allocation
+/// happens per file. `None` when there is no extension: no dot, only a leading dot
+/// (`.gitignore`), or a suffix that is too long, has spaces or is not ASCII.
+pub fn lower_extension<'b>(name: &str, buf: &'b mut [u8; MAX_EXTENSION]) -> Option<&'b str> {
+    let (stem, ext) = name.rsplit_once('.')?;
+    if stem.is_empty()
+        || ext.is_empty()
+        || ext.len() > MAX_EXTENSION
+        || !ext.bytes().all(|b| b.is_ascii_graphic())
+    {
+        return None;
+    }
+    for (dst, src) in buf.iter_mut().zip(ext.bytes()) {
+        *dst = src.to_ascii_lowercase();
+    }
+    std::str::from_utf8(&buf[..ext.len()]).ok()
+}
+
 /// Mirrored by `Category` in `src/lib/api.ts`; colors live in `src/lib/colors.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,18 +59,12 @@ impl Category {
 
     /// The category of a file, from the extension of its name (case-insensitive).
     pub fn from_file_name(name: &str) -> Category {
-        let Some((_, ext)) = name.rsplit_once('.') else {
-            return Category::Other;
-        };
-        // Lowercase into a small stack buffer: no allocation per file.
-        let mut buf = [0u8; 8];
-        if ext.is_empty() || ext.len() > buf.len() || !ext.is_ascii() {
-            return Category::Other;
-        }
-        for (dst, src) in buf.iter_mut().zip(ext.bytes()) {
-            *dst = src.to_ascii_lowercase();
-        }
-        let ext = std::str::from_utf8(&buf[..ext.len()]).unwrap_or("");
+        let mut buf = [0u8; MAX_EXTENSION];
+        lower_extension(name, &mut buf).map_or(Category::Other, Self::from_extension)
+    }
+
+    /// The category of a lowercase extension without the dot (`"mp4"`).
+    pub fn from_extension(ext: &str) -> Category {
         match ext {
             // "ts" is left to code (TypeScript); MPEG transport streams usually use "m2ts".
             "mp4" | "mkv" | "avi" | "mov" | "wmv" | "webm" | "flv" | "m4v" | "mpg" | "mpeg"
@@ -108,6 +123,18 @@ mod tests {
         assert_eq!(Category::from_file_name(".gitignore"), Category::Other);
         assert_eq!(Category::from_file_name("x.verylongext"), Category::Other);
         assert_eq!(Category::from_file_name("nome.ção"), Category::Other);
+    }
+
+    #[test]
+    fn extracts_lowercase_extensions() {
+        let mut buf = [0u8; MAX_EXTENSION];
+        assert_eq!(lower_extension("Foto.JPG", &mut buf), Some("jpg"));
+        assert_eq!(lower_extension("a.tar.gz", &mut buf), Some("gz"));
+        assert_eq!(lower_extension("README", &mut buf), None);
+        assert_eq!(lower_extension(".gitignore", &mut buf), None);
+        assert_eq!(lower_extension("arquivo.", &mut buf), None);
+        assert_eq!(lower_extension("v1.0 final", &mut buf), None);
+        assert_eq!(lower_extension("x.abcdefghijklmnopq", &mut buf), None);
     }
 
     #[test]

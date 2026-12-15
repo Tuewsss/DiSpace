@@ -19,6 +19,7 @@ pub(crate) fn build_tree(
     root_modified: Option<i64>,
     entries: Vec<Entry>,
     progress: &Progress,
+    has_allocated: bool,
 ) -> ScanTree {
     let capacity =
         progress.files.load(Relaxed) + progress.dirs.load(Relaxed) + progress.skipped.load(Relaxed);
@@ -38,6 +39,7 @@ pub(crate) fn build_tree(
         nodes,
         root,
         root_path: root_path.to_path_buf(),
+        has_allocated,
     }
 }
 
@@ -46,7 +48,7 @@ fn push_leaf(
     name: Box<str>,
     parent: NodeId,
     kind: NodeKind,
-    size: u64,
+    (size, allocated): (u64, u64),
     modified: Option<i64>,
     category: Category,
 ) -> NodeId {
@@ -56,6 +58,7 @@ fn push_leaf(
         parent: Some(parent),
         kind,
         size,
+        allocated,
         file_count: 0,
         children: Vec::new(),
         modified,
@@ -81,6 +84,7 @@ fn push_dir(
         parent,
         kind: NodeKind::Dir,
         size: 0,
+        allocated: 0,
         file_count: 0,
         children: Vec::new(),
         modified,
@@ -90,18 +94,28 @@ fn push_dir(
     let mut sizes: CategorySizes = [0; Category::COUNT];
     let mut children = Vec::with_capacity(entries.len());
     let mut size = 0u64;
+    let mut allocated = 0u64;
     let mut file_count = 0u32;
     for entry in entries {
         let child = match entry {
             Entry::File {
                 name,
                 size,
+                allocated,
                 modified,
             } => {
                 file_count = file_count.saturating_add(1);
                 let category = Category::from_file_name(&name);
                 sizes[category.index()] += size;
-                push_leaf(nodes, name, id, NodeKind::File, size, modified, category)
+                push_leaf(
+                    nodes,
+                    name,
+                    id,
+                    NodeKind::File,
+                    (size, allocated),
+                    modified,
+                    category,
+                )
             }
             Entry::Skipped {
                 name,
@@ -112,7 +126,7 @@ fn push_dir(
                 name,
                 id,
                 NodeKind::Skipped(reason),
-                0,
+                (0, 0),
                 modified,
                 Category::Other,
             ),
@@ -132,6 +146,7 @@ fn push_dir(
         };
         let node = &nodes[child as usize];
         size += node.size;
+        allocated += node.allocated;
         file_count = file_count.saturating_add(node.file_count);
         children.push(child);
     }
@@ -142,6 +157,7 @@ fn push_dir(
     }
     let node = &mut nodes[id as usize];
     node.size = size;
+    node.allocated = allocated;
     node.file_count = file_count;
     node.children = children;
     node.category = Category::dominant(&sizes);

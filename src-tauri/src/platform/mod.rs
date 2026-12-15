@@ -45,6 +45,32 @@ pub fn volume_used_bytes(path: &std::path::Path) -> Option<u64> {
     }
 }
 
+/// Cluster size of the volume holding `path`; `None` where "size on disk" is not supported.
+pub fn cluster_size(path: &std::path::Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows::cluster_size(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// Space a file really takes on disk (compression, sparse and cloud files, cluster rounding).
+pub fn allocated_size(path: &std::path::Path, cluster: u64) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows::allocated_size(path, cluster)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, cluster);
+        None
+    }
+}
+
 /// Lists the volumes available on this machine.
 pub fn list_drives() -> AppResult<Vec<DriveInfo>> {
     #[cfg(windows)]

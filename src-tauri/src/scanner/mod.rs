@@ -68,10 +68,16 @@ pub struct ScanOutput {
 }
 
 /// Scans `root`, sending `Scanning`/`Finalizing` events to `emit` about every 100 ms.
-/// The caller sends `Done`, `Error` or `Cancelled` itself.
+/// The caller sends `Done`, `Error` or `Cancelled` itself. With `with_allocated` the size on
+/// disk of every file is measured too (slower: one extra system call per file).
 ///
 /// Returns [`AppError::Cancelled`] if `cancel` is set before the scan finishes.
-pub fn scan<F>(root: &Path, cancel: &AtomicBool, emit: F) -> AppResult<ScanOutput>
+pub fn scan<F>(
+    root: &Path,
+    with_allocated: bool,
+    cancel: &AtomicBool,
+    emit: F,
+) -> AppResult<ScanOutput>
 where
     F: Fn(ScanEvent) + Sync,
 {
@@ -81,6 +87,11 @@ where
     }
     let root_modified = walker::modified_secs(&metadata);
     let bytes_total = platform::volume_used_bytes(root);
+    let cluster = if with_allocated {
+        platform::cluster_size(root)
+    } else {
+        None
+    };
 
     let progress = Progress::default();
     progress.set_path(root);
@@ -95,14 +106,19 @@ where
                 .stack_size(WALKER_STACK)
                 .thread_name(|i| format!("dispace-scan-{i}"))
                 .build()?;
-            let walker = Walker { cancel, progress };
+            let walker = Walker {
+                cancel,
+                progress,
+                cluster,
+            };
             let entries = pool.install(|| walker.read_dir(root))?;
             if cancel.load(Relaxed) {
                 return Err(AppError::Cancelled);
             }
 
             progress.start_finalizing();
-            let tree = finalize::build_tree(root, root_modified, entries, progress);
+            let tree =
+                finalize::build_tree(root, root_modified, entries, progress, cluster.is_some());
             if cancel.load(Relaxed) {
                 return Err(AppError::Cancelled);
             }
@@ -136,7 +152,7 @@ mod tests {
     }
 
     fn scan_quiet(root: &Path) -> ScanOutput {
-        scan(root, &AtomicBool::new(false), |_| {}).expect("scan should succeed")
+        scan(root, false, &AtomicBool::new(false), |_| {}).expect("scan should succeed")
     }
 
     fn child_named<'a>(tree: &'a ScanTree, parent: NodeId, name: &str) -> &'a crate::tree::Node {
@@ -229,7 +245,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let file = dir.path().join("f.txt");
         write_file(&file, 1);
-        let err = scan(&file, &AtomicBool::new(false), |_| {}).expect_err("should fail");
+        let err = scan(&file, false, &AtomicBool::new(false), |_| {}).expect_err("should fail");
         assert!(matches!(err, AppError::NotADirectory(_)));
     }
 
@@ -237,7 +253,8 @@ mod tests {
     fn honours_cancellation() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_file(&dir.path().join("a/b.bin"), 1);
-        let err = scan(dir.path(), &AtomicBool::new(true), |_| {}).expect_err("should cancel");
+        let err =
+            scan(dir.path(), false, &AtomicBool::new(true), |_| {}).expect_err("should cancel");
         assert!(matches!(err, AppError::Cancelled));
     }
 
@@ -246,7 +263,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         write_file(&dir.path().join("a/b.bin"), 42);
         let events = Mutex::new(Vec::new());
-        scan(dir.path(), &AtomicBool::new(false), |e| {
+        scan(dir.path(), false, &AtomicBool::new(false), |e| {
             events.lock().expect("lock").push(e);
         })
         .expect("scan");
@@ -318,6 +335,37 @@ mod tests {
             count(&map),
             json.len() / 1024,
             started.elapsed().as_secs_f64() * 1000.0,
+        );
+    }
+
+    /// With `with_allocated`, every file gets its size on disk, summed up like `size`.
+    #[cfg(windows)]
+    #[test]
+    fn measures_size_on_disk_when_asked() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_file(&dir.path().join("a/one.bin"), 10_000);
+        write_file(&dir.path().join("two.bin"), 1);
+        let cluster = platform::cluster_size(dir.path()).expect("cluster");
+
+        let out = scan(dir.path(), true, &AtomicBool::new(false), |_| {}).expect("scan");
+        let tree = &out.tree;
+        assert!(tree.has_allocated);
+        let root = tree.root_node();
+        assert_eq!(root.allocated % cluster, 0);
+        assert!(root.allocated >= root.size);
+        let info = tree.get_node(tree.root).expect("root").node;
+        assert_eq!(info.allocated, Some(root.allocated));
+
+        let plain = scan_quiet(dir.path());
+        assert!(!plain.tree.has_allocated);
+        assert_eq!(
+            plain
+                .tree
+                .get_node(plain.tree.root)
+                .expect("root")
+                .node
+                .allocated,
+            None
         );
     }
 

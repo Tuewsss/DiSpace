@@ -1,7 +1,8 @@
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    GetCompressedFileSizeW, GetDiskFreeSpaceExW, GetDiskFreeSpaceW, GetDriveTypeW,
+    GetLogicalDrives, GetVolumeInformationW, GetVolumePathNameW, INVALID_FILE_SIZE,
 };
 
 use windows::core::PCWSTR;
@@ -91,6 +92,53 @@ pub fn volume_used_bytes(path: &Path) -> Option<u64> {
     Some(total.saturating_sub(free))
 }
 
+fn to_wide(path: &Path) -> Vec<u16> {
+    path.as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+/// Cluster size in bytes of the volume that holds `path`.
+pub fn cluster_size(path: &Path) -> Option<u64> {
+    let wide = to_wide(path);
+    let mut volume = [0u16; MAX_NAME_LEN];
+    // SAFETY: `wide` is NUL-terminated and outlives the call; `volume` is a writable buffer.
+    unsafe { GetVolumePathNameW(PCWSTR(wide.as_ptr()), &mut volume) }.ok()?;
+    let (mut sectors_per_cluster, mut bytes_per_sector) = (0u32, 0u32);
+    // SAFETY: `volume` was NUL-terminated by the call above; the out pointers are live u32s.
+    unsafe {
+        GetDiskFreeSpaceW(
+            PCWSTR(volume.as_ptr()),
+            Some(&mut sectors_per_cluster),
+            Some(&mut bytes_per_sector),
+            None,
+            None,
+        )
+    }
+    .ok()?;
+    let cluster = u64::from(sectors_per_cluster) * u64::from(bytes_per_sector);
+    (cluster > 0).then_some(cluster)
+}
+
+/// Space the file really takes on disk: its compressed/sparse size rounded up to whole
+/// clusters. Cloud-only files (e.g. OneDrive placeholders) take 0. `None` on error.
+pub fn allocated_size(path: &Path, cluster: u64) -> Option<u64> {
+    let wide = to_wide(path);
+    let mut high = 0u32;
+    // SAFETY: `wide` is NUL-terminated and outlives the call; `high` is a live u32.
+    let low = unsafe { GetCompressedFileSizeW(PCWSTR(wide.as_ptr()), Some(&mut high)) };
+    if low == INVALID_FILE_SIZE {
+        // INVALID_FILE_SIZE is also a valid low half; only an error code makes it a failure.
+        let err = windows::core::Error::from_thread();
+        if err.code().is_err() {
+            return None;
+        }
+    }
+    let size = (u64::from(high) << 32) | u64::from(low);
+    Some(size.div_ceil(cluster) * cluster)
+}
+
 fn drive_kind(drive_type: u32) -> DriveKind {
     match drive_type {
         DRIVE_FIXED => DriveKind::Fixed,
@@ -134,5 +182,19 @@ mod tests {
         let root = format!("{system}\\");
         assert!(volume_used_bytes(Path::new(&root)).is_some_and(|b| b > 0));
         assert_eq!(volume_used_bytes(&Path::new(&root).join("Windows")), None);
+    }
+
+    #[test]
+    fn allocated_size_is_rounded_to_clusters() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cluster = cluster_size(dir.path()).expect("cluster size");
+        assert!(cluster.is_power_of_two() && cluster >= 512);
+
+        let file = dir.path().join("a.bin");
+        std::fs::write(&file, vec![1u8; 10_000]).expect("write");
+        let allocated = allocated_size(&file, cluster).expect("allocated");
+        assert_eq!(allocated % cluster, 0);
+        assert!(allocated >= 10_000);
+        assert_eq!(allocated_size(&dir.path().join("missing"), cluster), None);
     }
 }

@@ -10,12 +10,15 @@ use std::time::UNIX_EPOCH;
 use rayon::prelude::*;
 
 use super::progress::Progress;
+use crate::platform;
 use crate::tree::SkipReason;
 
 pub(crate) enum Entry {
     File {
         name: Box<str>,
         size: u64,
+        /// Size on disk; 0 when the scan does not measure it.
+        allocated: u64,
         modified: Option<i64>,
     },
     Dir {
@@ -33,6 +36,8 @@ pub(crate) enum Entry {
 pub(crate) struct Walker<'a> {
     pub cancel: &'a AtomicBool,
     pub progress: &'a Progress,
+    /// Cluster size of the volume when "size on disk" is measured (one extra call per file).
+    pub cluster: Option<u64>,
 }
 
 impl Walker<'_> {
@@ -86,11 +91,15 @@ impl Walker<'_> {
                 subdirs.push((name, modified, item.path()));
             } else {
                 let size = metadata.map_or(0, |m| m.len());
+                let allocated = self.cluster.map_or(0, |cluster| {
+                    platform::allocated_size(&item.path(), cluster).unwrap_or(size)
+                });
                 files += 1;
                 bytes += size;
                 entries.push(Entry::File {
                     name,
                     size,
+                    allocated,
                     modified,
                 });
             }

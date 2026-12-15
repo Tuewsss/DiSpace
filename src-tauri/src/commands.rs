@@ -1,32 +1,45 @@
 //! Tauri command boundary: the only place where `AppError` becomes a `String`.
 
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::thread;
 use std::time::Instant;
 
+use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::platform::{self, DriveInfo};
+use crate::reports::{ExtensionStats, FileEntry};
 use crate::scanner::{self, ScanEvent};
-use crate::tree::{Children, Crumb, NodeDetails, NodeId, ScanTree, TreemapNode};
+use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
 
 pub type ScanId = u32;
 
 /// Stack for the scan thread: the finalize phase recurses once per folder level.
 const SCAN_STACK: usize = 16 * 1024 * 1024;
 
+/// Deepest treemap the UI may ask for; each level adds up to `10 / min_fraction` blocks.
+const MAX_TREEMAP_DEPTH: u32 = 4;
+
+/// The tree of the last finished scan. `generation` changes with every full scan, so an
+/// action that started on an older tree (a rescan, a trash) never touches a newer one.
+struct Loaded {
+    generation: u64,
+    tree: ScanTree,
+}
+
 /// Global state managed by Tauri.
 #[derive(Default)]
 pub struct AppState {
     next_scan_id: AtomicU32,
+    next_generation: AtomicU64,
     /// At most one scan runs at a time; starting a new one cancels the previous one.
     active: Mutex<Option<ActiveScan>>,
-    /// The tree of the last finished scan, queried by the navigation commands.
-    pub tree: Mutex<Option<Arc<ScanTree>>>,
+    /// Queried by the navigation commands; changed by the trash and rescan actions.
+    tree: RwLock<Option<Loaded>>,
 }
 
 struct ActiveScan {
@@ -34,9 +47,52 @@ struct ActiveScan {
     cancel: Arc<AtomicBool>,
 }
 
-/// A poisoned lock only means another thread panicked; the data is still usable.
+/// What a finished scan does with its result.
+enum Target {
+    /// Replace the whole tree.
+    Full,
+    /// Put the fresh contents into folder `node` of the tree of `generation`.
+    Rescan { node: NodeId, generation: u64 },
+}
+
+/// Answer of `move_to_trash`. Mirrored by `TrashOutcome` in `src/lib/api.ts`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashOutcome {
+    pub freed_bytes: u64,
+    pub freed_files: u32,
+}
+
+// A poisoned lock only means another thread panicked; the data is still usable.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn read<T>(lock: &RwLock<T>) -> RwLockReadGuard<'_, T> {
+    lock.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
+    lock.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Runs a query on the current tree, holding the read lock only while it runs.
+fn with_tree<T>(state: &AppState, query: impl FnOnce(&ScanTree) -> AppResult<T>) -> AppResult<T> {
+    let guard = read(&state.tree);
+    let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
+    query(&loaded.tree)
+}
+
+/// Same as [`with_tree`], on a worker thread: for queries that walk a whole subtree, so a
+/// big folder never blocks the main thread (synchronous commands run there).
+async fn with_tree_blocking<T: Send + 'static>(
+    app: AppHandle,
+    query: impl FnOnce(&ScanTree) -> AppResult<T> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || with_tree(&app.state::<AppState>(), query))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -44,15 +100,8 @@ pub fn list_drives() -> Result<Vec<DriveInfo>, String> {
     platform::list_drives().map_err(|e| e.to_string())
 }
 
-/// Starts scanning `path` in the background and returns at once with the scan id.
-/// Progress, then `done` / `error` / `cancelled`, arrive through `on_event`.
-#[tauri::command]
-pub fn start_scan(
-    path: String,
-    on_event: Channel<ScanEvent>,
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<ScanId, String> {
+/// Registers a new scan as the active one, cancelling the previous one.
+fn begin_scan(state: &AppState) -> (ScanId, Arc<AtomicBool>) {
     let id = state.next_scan_id.fetch_add(1, Relaxed) + 1;
     let cancel = Arc::new(AtomicBool::new(false));
     let previous = lock(&state.active).replace(ActiveScan {
@@ -62,64 +111,88 @@ pub fn start_scan(
     if let Some(previous) = previous {
         previous.cancel.store(true, Relaxed);
     }
-    // Free the previous tree now instead of holding two trees in memory.
-    *lock(&state.tree) = None;
+    (id, cancel)
+}
 
+fn spawn_scan(
+    app: AppHandle,
+    id: ScanId,
+    path: PathBuf,
+    with_allocated: bool,
+    cancel: Arc<AtomicBool>,
+    channel: Channel<ScanEvent>,
+    target: Target,
+) -> Result<ScanId, String> {
     thread::Builder::new()
         .name(format!("dispace-scan-{id}"))
         .stack_size(SCAN_STACK)
-        .spawn(move || run_scan(&app, id, &PathBuf::from(path), &cancel, &on_event))
+        .spawn(move || {
+            run_scan(&app, id, &path, with_allocated, &cancel, &channel, target);
+        })
         .map_err(|e| AppError::from(e).to_string())?;
     Ok(id)
 }
 
-/// The tree of the last finished scan. The `Arc` is cloned so the lock is released at once.
-fn current_tree(state: &AppState) -> Result<Arc<ScanTree>, String> {
-    lock(&state.tree)
-        .clone()
-        .ok_or_else(|| AppError::NoScan.to_string())
-}
-
+/// Starts scanning `path` in the background and returns at once with the scan id.
+/// Progress, then `done` / `error` / `cancelled`, arrive through `on_event`.
+/// With `with_allocated` the size on disk is measured too (slower).
 #[tauri::command]
-pub fn get_node(id: NodeId, state: State<'_, AppState>) -> Result<NodeDetails, String> {
-    current_tree(&state)?
-        .get_node(id)
-        .map_err(|e| e.to_string())
-}
-
-/// The `limit` largest children of `id`, plus the rest added together as "outros".
-#[tauri::command]
-pub fn get_children(
-    id: NodeId,
-    limit: u32,
+pub fn start_scan(
+    path: String,
+    with_allocated: bool,
+    on_event: Channel<ScanEvent>,
+    app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<Children, String> {
-    current_tree(&state)?
-        .get_children(id, limit)
-        .map_err(|e| e.to_string())
+) -> Result<ScanId, String> {
+    let (id, cancel) = begin_scan(&state);
+    // Free the previous tree now instead of holding two trees in memory.
+    *write(&state.tree) = None;
+    spawn_scan(
+        app,
+        id,
+        PathBuf::from(path),
+        with_allocated,
+        cancel,
+        on_event,
+        Target::Full,
+    )
 }
 
+/// Scans folder `id` again and puts the result in place, updating the sizes above it.
+/// Events arrive like in `start_scan`; `done` carries `rootId = id`.
 #[tauri::command]
-pub fn get_breadcrumb(id: NodeId, state: State<'_, AppState>) -> Result<Vec<Crumb>, String> {
-    current_tree(&state)?
-        .get_breadcrumb(id)
-        .map_err(|e| e.to_string())
-}
-
-/// Deepest treemap the UI may ask for; each level adds up to `10 / min_fraction` blocks.
-const MAX_TREEMAP_DEPTH: u32 = 4;
-
-/// The pruned subtree of `id` for the treemap (blocks below `min_fraction` become "outros").
-#[tauri::command]
-pub fn get_treemap(
+pub fn rescan(
     id: NodeId,
-    depth: u32,
-    min_fraction: f64,
+    on_event: Channel<ScanEvent>,
+    app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<TreemapNode, String> {
-    current_tree(&state)?
-        .get_treemap(id, depth.min(MAX_TREEMAP_DEPTH), min_fraction)
-        .map_err(|e| e.to_string())
+) -> Result<ScanId, String> {
+    let (path, generation, with_allocated) = {
+        let guard = read(&state.tree);
+        let loaded = guard.as_ref().ok_or(AppError::NoScan.to_string())?;
+        let node = loaded.tree.require_alive(id).map_err(|e| e.to_string())?;
+        let path = loaded
+            .tree
+            .full_path(id)
+            .ok_or(AppError::NodeNotFound(id).to_string())?;
+        if node.kind != NodeKind::Dir {
+            return Err(AppError::NotADirectory(path.display().to_string()).to_string());
+        }
+        (path, loaded.generation, loaded.tree.has_allocated)
+    };
+    let (scan_id, cancel) = begin_scan(&state);
+    spawn_scan(
+        app,
+        scan_id,
+        path,
+        with_allocated,
+        cancel,
+        on_event,
+        Target::Rescan {
+            node: id,
+            generation,
+        },
+    )
 }
 
 /// Asks the scan to stop. Ignored if `scan_id` is not the running scan.
@@ -130,15 +203,121 @@ pub fn cancel_scan(scan_id: ScanId, state: State<'_, AppState>) {
     }
 }
 
+#[tauri::command]
+pub fn get_node(id: NodeId, state: State<'_, AppState>) -> Result<NodeDetails, String> {
+    with_tree(&state, |tree| tree.get_node(id)).map_err(|e| e.to_string())
+}
+
+/// The `limit` largest children of `id`, plus the rest added together as "outros".
+#[tauri::command]
+pub fn get_children(
+    id: NodeId,
+    limit: u32,
+    state: State<'_, AppState>,
+) -> Result<Children, String> {
+    with_tree(&state, |tree| tree.get_children(id, limit)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_breadcrumb(id: NodeId, state: State<'_, AppState>) -> Result<Vec<Crumb>, String> {
+    with_tree(&state, |tree| tree.get_breadcrumb(id)).map_err(|e| e.to_string())
+}
+
+/// The pruned subtree of `id` for the treemap (blocks below `min_fraction` become "outros").
+#[tauri::command]
+pub fn get_treemap(
+    id: NodeId,
+    depth: u32,
+    min_fraction: f64,
+    state: State<'_, AppState>,
+) -> Result<TreemapNode, String> {
+    with_tree(&state, |tree| {
+        tree.get_treemap(id, depth.min(MAX_TREEMAP_DEPTH), min_fraction)
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// The `limit` largest files anywhere below `id`.
+#[tauri::command]
+pub async fn top_files(id: NodeId, limit: u32, app: AppHandle) -> Result<Vec<FileEntry>, String> {
+    with_tree_blocking(app, move |tree| tree.top_files(id, limit)).await
+}
+
+/// Space per file extension below `id`.
+#[tauri::command]
+pub async fn top_extensions(
+    id: NodeId,
+    limit: u32,
+    app: AppHandle,
+) -> Result<ExtensionStats, String> {
+    with_tree_blocking(app, move |tree| tree.top_extensions(id, limit)).await
+}
+
+/// Opens Explorer with the item selected.
+#[tauri::command]
+pub fn reveal_in_explorer(id: NodeId, state: State<'_, AppState>) -> Result<(), String> {
+    let path = with_tree(&state, |tree| {
+        tree.require_alive(id)?;
+        tree.full_path(id).ok_or(AppError::NodeNotFound(id))
+    })
+    .map_err(|e| e.to_string())?;
+    tauri_plugin_opener::reveal_item_in_dir(&path)
+        .map_err(|e| AppError::Reveal(e.to_string()).to_string())
+}
+
+/// Moves `id` to the Recycle Bin (never deletes for good) and updates the sizes above it.
+#[tauri::command]
+pub async fn move_to_trash(id: NodeId, app: AppHandle) -> Result<TrashOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || trash_node(&app.state::<AppState>(), id))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
+    // The read lock is released while the file is moved, which may take a while.
+    let (generation, path) = {
+        let guard = read(&state.tree);
+        let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
+        let node = loaded.tree.require_alive(id)?;
+        if node.parent.is_none() {
+            return Err(AppError::RootNotAllowed);
+        }
+        if !matches!(node.kind, NodeKind::File | NodeKind::Dir) {
+            return Err(AppError::NotTrashable);
+        }
+        let path = loaded
+            .tree
+            .full_path(id)
+            .ok_or(AppError::NodeNotFound(id))?;
+        (loaded.generation, path)
+    };
+
+    trash::delete(&path)?;
+
+    let mut guard = write(&state.tree);
+    let loaded = guard
+        .as_mut()
+        .filter(|l| l.generation == generation)
+        .ok_or(AppError::TreeChanged)?;
+    let removed = loaded.tree.detach(id)?;
+    Ok(TrashOutcome {
+        freed_bytes: removed.size,
+        freed_files: removed.files,
+    })
+}
+
 fn run_scan(
     app: &AppHandle,
     id: ScanId,
-    path: &std::path::Path,
+    path: &Path,
+    with_allocated: bool,
     cancel: &AtomicBool,
     channel: &Channel<ScanEvent>,
+    target: Target,
 ) {
     let started = Instant::now();
-    let result = scanner::scan(path, cancel, |event| {
+    let result = scanner::scan(path, with_allocated, cancel, |event| {
         // The window may be gone; there is nothing useful to do with a send error.
         let _ = channel.send(event);
     });
@@ -150,20 +329,52 @@ fn run_scan(
         if still_active {
             *active = None;
         }
+        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        // The tree is stored while `active` is still locked, so a newer scan cannot be
+        // overwritten by this one.
         match result {
-            Ok(out) if still_active => {
-                let event = ScanEvent::Done {
-                    root_id: out.tree.root,
-                    elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-                    total_bytes: out.tree.root_node().size,
-                    files: out.files,
-                    dirs: out.dirs,
-                    skipped: out.skipped,
-                };
-                // Stored while `active` is still locked, so a newer scan cannot be overwritten.
-                *lock(&state.tree) = Some(Arc::new(out.tree));
-                event
-            }
+            Ok(out) if still_active => match target {
+                Target::Full => {
+                    let event = ScanEvent::Done {
+                        root_id: out.tree.root,
+                        elapsed_ms,
+                        total_bytes: out.tree.root_node().size,
+                        files: out.files,
+                        dirs: out.dirs,
+                        skipped: out.skipped,
+                    };
+                    let generation = state.next_generation.fetch_add(1, Relaxed) + 1;
+                    *write(&state.tree) = Some(Loaded {
+                        generation,
+                        tree: out.tree,
+                    });
+                    event
+                }
+                Target::Rescan { node, generation } => {
+                    let mut guard = write(&state.tree);
+                    let grafted = guard
+                        .as_mut()
+                        .filter(|l| l.generation == generation)
+                        .ok_or(AppError::TreeChanged)
+                        .and_then(|loaded| {
+                            loaded.tree.graft(node, out.tree)?;
+                            Ok(loaded.tree.nodes[node as usize].size)
+                        });
+                    match grafted {
+                        Ok(total_bytes) => ScanEvent::Done {
+                            root_id: node,
+                            elapsed_ms,
+                            total_bytes,
+                            files: out.files,
+                            dirs: out.dirs,
+                            skipped: out.skipped,
+                        },
+                        Err(err) => ScanEvent::Error {
+                            message: err.to_string(),
+                        },
+                    }
+                }
+            },
             // Finished, but a newer scan replaced it in the meantime.
             Ok(_) | Err(AppError::Cancelled) => ScanEvent::Cancelled,
             Err(err) => ScanEvent::Error {

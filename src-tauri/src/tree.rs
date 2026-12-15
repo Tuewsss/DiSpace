@@ -37,6 +37,9 @@ pub struct Node {
     pub kind: NodeKind,
     /// Logical size for files; sum of the children for folders; 0 for skipped entries.
     pub size: u64,
+    /// Size on disk (clusters, compression, cloud files), summed like `size`.
+    /// 0 everywhere when the scan did not measure it (see [`ScanTree::has_allocated`]).
+    pub allocated: u64,
     /// Number of files inside (recursive). 0 for files and skipped entries.
     pub file_count: u32,
     /// Sorted by size, largest first.
@@ -53,6 +56,8 @@ pub struct ScanTree {
     pub nodes: Vec<Node>,
     pub root: NodeId,
     pub root_path: PathBuf,
+    /// Whether `Node::allocated` was measured by the scan.
+    pub has_allocated: bool,
 }
 
 /// What a node is, as the UI sees it. The skip reason travels in [`NodeInfo::skip_reason`].
@@ -74,6 +79,8 @@ pub struct NodeInfo {
     pub kind: EntryKind,
     pub skip_reason: Option<SkipReason>,
     pub size: u64,
+    /// Size on disk; `None` when the scan did not measure it.
+    pub allocated: Option<u64>,
     pub file_count: u32,
     /// Number of direct children; a folder can only be entered when this is not 0.
     pub child_count: u32,
@@ -140,11 +147,38 @@ impl ScanTree {
         self.nodes.get(id as usize)
     }
 
-    fn require(&self, id: NodeId) -> AppResult<&Node> {
+    pub(crate) fn require(&self, id: NodeId) -> AppResult<&Node> {
         self.node(id).ok_or(AppError::NodeNotFound(id))
     }
 
-    fn info(&self, id: NodeId, node: &Node) -> NodeInfo {
+    /// Whether `id` is still part of the tree: entries moved to the trash or replaced by a
+    /// rescan stay in the arena (IDs never move) but are cut from their parent.
+    pub fn is_alive(&self, id: NodeId) -> bool {
+        let mut current = id;
+        // Parent links always point to a smaller index, so this walk ends.
+        for _ in 0..self.nodes.len() {
+            if current == self.root {
+                return true;
+            }
+            match self.node(current).and_then(|n| n.parent) {
+                Some(parent) => current = parent,
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// Like [`Self::require`], but entries cut from the tree are reported as missing.
+    pub(crate) fn require_alive(&self, id: NodeId) -> AppResult<&Node> {
+        let node = self.require(id)?;
+        if self.is_alive(id) {
+            Ok(node)
+        } else {
+            Err(AppError::NodeNotFound(id))
+        }
+    }
+
+    pub(crate) fn info(&self, id: NodeId, node: &Node) -> NodeInfo {
         let (kind, skip_reason) = match node.kind {
             NodeKind::File => (EntryKind::File, None),
             NodeKind::Dir => (EntryKind::Dir, None),
@@ -157,6 +191,7 @@ impl ScanTree {
             kind,
             skip_reason,
             size: node.size,
+            allocated: self.has_allocated.then_some(node.allocated),
             file_count: node.file_count,
             child_count: u32::try_from(node.children.len()).unwrap_or(u32::MAX),
             modified: node.modified,
@@ -170,7 +205,7 @@ impl ScanTree {
     ///   which bounds the answer to about `10 / min_fraction` blocks per level below the first;
     /// - empty entries (size 0) are left out, since they would have no area.
     pub fn get_treemap(&self, id: NodeId, depth: u32, min_fraction: f64) -> AppResult<TreemapNode> {
-        let root = self.require(id)?;
+        let root = self.require_alive(id)?;
         let min_fraction = if min_fraction.is_finite() {
             min_fraction.clamp(0.0, 1.0)
         } else {
@@ -248,7 +283,7 @@ impl ScanTree {
 
     /// The node `id` and its full path.
     pub fn get_node(&self, id: NodeId) -> AppResult<NodeDetails> {
-        let node = self.require(id)?;
+        let node = self.require_alive(id)?;
         let path = self.full_path(id).ok_or(AppError::NodeNotFound(id))?;
         Ok(NodeDetails {
             node: self.info(id, node),
@@ -259,7 +294,7 @@ impl ScanTree {
     /// The `limit` largest children of `id` (children are already sorted by size);
     /// the remaining ones are added together in [`Children::others`].
     pub fn get_children(&self, id: NodeId, limit: u32) -> AppResult<Children> {
-        let node = self.require(id)?;
+        let node = self.require_alive(id)?;
         let limit = usize::try_from(limit).unwrap_or(usize::MAX);
         let (shown, rest) = node.children.split_at(limit.min(node.children.len()));
 
@@ -290,6 +325,7 @@ impl ScanTree {
 
     /// The chain from the root down to `id` (both included).
     pub fn get_breadcrumb(&self, id: NodeId) -> AppResult<Vec<Crumb>> {
+        self.require_alive(id)?;
         let mut crumbs = Vec::new();
         let mut current = Some(id);
         while let Some(id) = current {
@@ -344,7 +380,7 @@ mod tests {
     }
 
     fn scan(root: &Path) -> ScanTree {
-        scanner::scan(root, &AtomicBool::new(false), |_| {})
+        scanner::scan(root, false, &AtomicBool::new(false), |_| {})
             .expect("scan should succeed")
             .tree
     }
@@ -458,6 +494,7 @@ mod tests {
             kind: EntryKind::Skipped,
             skip_reason: Some(SkipReason::ReparsePoint),
             size: 0,
+            allocated: None,
             file_count: 0,
             child_count: 0,
             modified: None,

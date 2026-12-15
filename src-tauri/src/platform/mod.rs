@@ -1,0 +1,59 @@
+use serde::Serialize;
+
+use crate::error::AppResult;
+
+#[cfg(windows)]
+mod windows;
+
+/// Information about a mounted volume, shown on the start screen.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveInfo {
+    /// Root path, e.g. `C:\`.
+    pub path: String,
+    /// Volume label, e.g. `Windows`. Empty when the volume has none.
+    pub label: String,
+    /// File system name, e.g. `NTFS`.
+    pub file_system: String,
+    pub kind: DriveKind,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DriveKind {
+    Fixed,
+    Removable,
+    Network,
+    Optical,
+    RamDisk,
+    Unknown,
+}
+
+/// Used bytes (total − free) of the volume when `path` is a drive root such as `C:\`.
+/// This is the denominator of the progress bar; `None` for any other folder.
+pub fn volume_used_bytes(path: &std::path::Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows::volume_used_bytes(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// Lists the volumes available on this machine.
+pub fn list_drives() -> AppResult<Vec<DriveInfo>> {
+    #[cfg(windows)]
+    {
+        windows::list_drives()
+    }
+    #[cfg(not(windows))]
+    {
+        // Windows is the target platform; other OSes compile but report nothing yet.
+        Ok(Vec::new())
+    }
+}

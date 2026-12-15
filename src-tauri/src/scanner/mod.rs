@@ -1,0 +1,382 @@
+//! Disk scanner: parallel walk → finalize → [`ScanTree`].
+//!
+//! Independent of Tauri: progress goes to a plain callback, so it can be tested directly.
+
+mod finalize;
+mod progress;
+mod walker;
+
+use std::fs;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::mpsc;
+use std::thread;
+
+use serde::Serialize;
+
+use crate::error::{AppError, AppResult};
+use crate::platform;
+use crate::tree::{NodeId, ScanTree};
+use progress::Progress;
+use walker::Walker;
+
+/// Stack for walker threads: recursion follows folder depth, and rayon may stack stolen jobs.
+const WALKER_STACK: usize = 8 * 1024 * 1024;
+
+/// Progress events sent to the UI. Mirrored by `ScanEvent` in `src/lib/api.ts`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "phase",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ScanEvent {
+    Scanning {
+        bytes_seen: u64,
+        /// Used bytes of the volume when scanning a drive root; `None` for a folder.
+        bytes_total: Option<u64>,
+        files: u64,
+        dirs: u64,
+        skipped: u64,
+        current_path: String,
+    },
+    Finalizing {
+        done: u64,
+        total: u64,
+    },
+    Done {
+        root_id: NodeId,
+        elapsed_ms: u64,
+        total_bytes: u64,
+        files: u64,
+        dirs: u64,
+        skipped: u64,
+    },
+    Error {
+        message: String,
+    },
+    Cancelled,
+}
+
+/// The finished tree plus the final counters.
+#[derive(Debug)]
+pub struct ScanOutput {
+    pub tree: ScanTree,
+    pub files: u64,
+    pub dirs: u64,
+    pub skipped: u64,
+}
+
+/// Scans `root`, sending `Scanning`/`Finalizing` events to `emit` about every 100 ms.
+/// The caller sends `Done`, `Error` or `Cancelled` itself.
+///
+/// Returns [`AppError::Cancelled`] if `cancel` is set before the scan finishes.
+pub fn scan<F>(root: &Path, cancel: &AtomicBool, emit: F) -> AppResult<ScanOutput>
+where
+    F: Fn(ScanEvent) + Sync,
+{
+    let metadata = fs::metadata(root)?;
+    if !metadata.is_dir() {
+        return Err(AppError::NotADirectory(root.display().to_string()));
+    }
+    let root_modified = walker::modified_secs(&metadata);
+    let bytes_total = platform::volume_used_bytes(root);
+
+    let progress = Progress::default();
+    progress.set_path(root);
+    let (stop_tx, stop_rx) = mpsc::channel::<()>();
+
+    thread::scope(|scope| {
+        let (progress, emit) = (&progress, &emit);
+        scope.spawn(move || progress::report(progress, bytes_total, stop_rx, emit));
+
+        let result = (|| {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .stack_size(WALKER_STACK)
+                .thread_name(|i| format!("dispace-scan-{i}"))
+                .build()?;
+            let walker = Walker { cancel, progress };
+            let entries = pool.install(|| walker.read_dir(root))?;
+            if cancel.load(Relaxed) {
+                return Err(AppError::Cancelled);
+            }
+
+            progress.start_finalizing();
+            let tree = finalize::build_tree(root, root_modified, entries, progress);
+            if cancel.load(Relaxed) {
+                return Err(AppError::Cancelled);
+            }
+            Ok(ScanOutput {
+                tree,
+                files: progress.files.load(Relaxed),
+                dirs: progress.dirs.load(Relaxed),
+                skipped: progress.skipped.load(Relaxed),
+            })
+        })();
+
+        // Dropping the sender stops the reporter after one last snapshot.
+        drop(stop_tx);
+        result
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::tree::{NodeKind, SkipReason};
+
+    fn write_file(path: &Path, size: usize) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("create parent");
+        }
+        fs::write(path, vec![0u8; size]).expect("write file");
+    }
+
+    fn scan_quiet(root: &Path) -> ScanOutput {
+        scan(root, &AtomicBool::new(false), |_| {}).expect("scan should succeed")
+    }
+
+    fn child_named<'a>(tree: &'a ScanTree, parent: NodeId, name: &str) -> &'a crate::tree::Node {
+        tree.nodes[parent as usize]
+            .children
+            .iter()
+            .map(|&c| &tree.nodes[c as usize])
+            .find(|n| &*n.name == name)
+            .unwrap_or_else(|| panic!("child {name} not found"))
+    }
+
+    /// Every folder's size equals the sum of its children, and parent links are consistent.
+    fn assert_consistent(tree: &ScanTree) {
+        for (id, node) in tree.nodes.iter().enumerate() {
+            let sum: u64 = node
+                .children
+                .iter()
+                .map(|&c| tree.nodes[c as usize].size)
+                .sum();
+            if node.kind == NodeKind::Dir {
+                assert_eq!(node.size, sum, "size of {}", node.name);
+            }
+            for &c in &node.children {
+                assert_eq!(tree.nodes[c as usize].parent, Some(id as NodeId));
+            }
+            let sizes: Vec<u64> = node
+                .children
+                .iter()
+                .map(|&c| tree.nodes[c as usize].size)
+                .collect();
+            assert!(
+                sizes.windows(2).all(|w| w[0] >= w[1]),
+                "children of {} not sorted",
+                node.name
+            );
+        }
+    }
+
+    #[test]
+    fn sums_sizes_and_sorts_children() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("a.bin"), 100);
+        write_file(&root.join("big/b.bin"), 5_000);
+        write_file(&root.join("big/deep/c.bin"), 3_000);
+        write_file(&root.join("small/d.bin"), 10);
+        fs::create_dir(root.join("empty")).expect("mkdir");
+
+        let out = scan_quiet(root);
+        let tree = &out.tree;
+        let r = tree.root_node();
+
+        assert_eq!(r.size, 8_110);
+        assert_eq!(r.file_count, 4);
+        assert_eq!((out.files, out.dirs, out.skipped), (4, 5, 0));
+        assert_eq!(tree.nodes.len(), 4 + 5);
+
+        let names: Vec<&str> = r
+            .children
+            .iter()
+            .map(|&c| &*tree.nodes[c as usize].name)
+            .collect();
+        assert_eq!(names, ["big", "a.bin", "small", "empty"]);
+
+        let big = child_named(tree, tree.root, "big");
+        assert_eq!((big.size, big.file_count), (8_000, 2));
+        assert_consistent(tree);
+    }
+
+    #[test]
+    fn rebuilds_full_paths() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_file(&dir.path().join("x/y/z.txt"), 1);
+        let out = scan_quiet(dir.path());
+        let tree = &out.tree;
+        let z = tree
+            .nodes
+            .iter()
+            .position(|n| &*n.name == "z.txt")
+            .expect("z.txt node") as NodeId;
+        assert_eq!(
+            tree.full_path(z),
+            Some(dir.path().join("x").join("y").join("z.txt"))
+        );
+        assert_eq!(tree.full_path(tree.root), Some(PathBuf::from(dir.path())));
+    }
+
+    #[test]
+    fn rejects_a_file_as_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("f.txt");
+        write_file(&file, 1);
+        let err = scan(&file, &AtomicBool::new(false), |_| {}).expect_err("should fail");
+        assert!(matches!(err, AppError::NotADirectory(_)));
+    }
+
+    #[test]
+    fn honours_cancellation() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_file(&dir.path().join("a/b.bin"), 1);
+        let err = scan(dir.path(), &AtomicBool::new(true), |_| {}).expect_err("should cancel");
+        assert!(matches!(err, AppError::Cancelled));
+    }
+
+    #[test]
+    fn reports_scanning_then_finalizing() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_file(&dir.path().join("a/b.bin"), 42);
+        let events = Mutex::new(Vec::new());
+        scan(dir.path(), &AtomicBool::new(false), |e| {
+            events.lock().expect("lock").push(e);
+        })
+        .expect("scan");
+
+        let events = events.into_inner().expect("lock");
+        let last = events.last().expect("at least one event");
+        // A temp folder is not a drive root: progress is indeterminate (no bytesTotal).
+        assert!(events.iter().all(|e| !matches!(
+            e,
+            ScanEvent::Scanning {
+                bytes_total: Some(_),
+                ..
+            }
+        )));
+        assert_eq!(last, &ScanEvent::Finalizing { done: 2, total: 2 });
+    }
+
+    #[test]
+    fn serializes_events_in_camel_case() {
+        let event = ScanEvent::Finalizing { done: 1, total: 2 };
+        let json = serde_json::to_string(&event).expect("json");
+        assert_eq!(json, r#"{"phase":"finalizing","done":1,"total":2}"#);
+
+        let event = ScanEvent::Done {
+            root_id: 0,
+            elapsed_ms: 5,
+            total_bytes: 9,
+            files: 1,
+            dirs: 1,
+            skipped: 0,
+        };
+        let json = serde_json::to_string(&event).expect("json");
+        assert!(json.contains(r#""phase":"done""#) && json.contains(r#""rootId":0"#));
+        assert!(json.contains(r#""elapsedMs":5"#) && json.contains(r#""totalBytes":9"#));
+    }
+
+    /// Manual benchmark of the whole system drive (not run by default):
+    /// `cargo test --release -- --ignored --nocapture scan_system_drive`
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "slow: scans the whole system drive"]
+    fn scan_system_drive() {
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        let root = PathBuf::from(format!("{system}\\"));
+        let started = std::time::Instant::now();
+        let out = scan_quiet(&root);
+        let elapsed = started.elapsed();
+        let tree = &out.tree;
+        println!(
+            "{}: {:.1} s, {} files, {} dirs, {} skipped, {:.1} GiB, {} nodes",
+            root.display(),
+            elapsed.as_secs_f64(),
+            out.files,
+            out.dirs,
+            out.skipped,
+            tree.root_node().size as f64 / (1u64 << 30) as f64,
+            tree.nodes.len(),
+        );
+        assert_consistent(tree);
+    }
+
+    /// A junction pointing at its own parent must not cause a loop.
+    #[cfg(windows)]
+    #[test]
+    fn junction_to_parent_is_not_followed() {
+        use std::process::Command;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("data/file.bin"), 1_000);
+        let link = root.join("data").join("loop");
+        let status = Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(root)
+            .output()
+            .expect("run mklink");
+        assert!(status.status.success(), "mklink failed: {status:?}");
+
+        let out = scan_quiet(root);
+        let tree = &out.tree;
+        let data = tree
+            .nodes
+            .iter()
+            .position(|n| &*n.name == "data")
+            .expect("data") as NodeId;
+        let junction = child_named(tree, data, "loop");
+        assert_eq!(junction.kind, NodeKind::Skipped(SkipReason::ReparsePoint));
+        assert_eq!(junction.size, 0);
+        assert_eq!(tree.root_node().size, 1_000);
+        assert_eq!(out.skipped, 1);
+        assert_consistent(tree);
+    }
+
+    /// A folder that cannot be listed becomes `Skipped(AccessDenied)` and the scan goes on.
+    #[cfg(windows)]
+    #[test]
+    fn folder_without_permission_is_skipped() {
+        use std::process::Command;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("ok/a.bin"), 10);
+        write_file(&root.join("locked/secret.bin"), 99);
+        let locked = root.join("locked");
+
+        // Deny "list folder" to Everyone (S-1-1-0), which includes the current user.
+        let icacls = |args: &[&str]| {
+            Command::new("icacls")
+                .arg(&locked)
+                .args(args)
+                .output()
+                .expect("run icacls")
+        };
+        let denied = icacls(&["/deny", "*S-1-1-0:(RD)"]);
+        assert!(denied.status.success(), "icacls failed: {denied:?}");
+
+        let out = scan_quiet(root);
+        // Restore before any assertion so the temp dir can always be deleted.
+        let restored = icacls(&["/remove:d", "*S-1-1-0"]);
+        assert!(
+            restored.status.success(),
+            "icacls restore failed: {restored:?}"
+        );
+
+        let tree = &out.tree;
+        let node = child_named(tree, tree.root, "locked");
+        assert_eq!(node.kind, NodeKind::Skipped(SkipReason::AccessDenied));
+        assert_eq!(tree.root_node().size, 10);
+        assert_eq!(out.skipped, 1);
+        assert_consistent(tree);
+    }
+}

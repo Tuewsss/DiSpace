@@ -1,0 +1,126 @@
+//! Tauri command boundary: the only place where `AppError` becomes a `String`.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Instant;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+
+use crate::error::AppError;
+use crate::platform::{self, DriveInfo};
+use crate::scanner::{self, ScanEvent};
+use crate::tree::ScanTree;
+
+pub type ScanId = u32;
+
+/// Stack for the scan thread: the finalize phase recurses once per folder level.
+const SCAN_STACK: usize = 16 * 1024 * 1024;
+
+/// Global state managed by Tauri.
+#[derive(Default)]
+pub struct AppState {
+    next_scan_id: AtomicU32,
+    /// At most one scan runs at a time; starting a new one cancels the previous one.
+    active: Mutex<Option<ActiveScan>>,
+    /// The tree of the last finished scan. Queried by the navigation commands (Marco 2).
+    pub tree: Mutex<Option<Arc<ScanTree>>>,
+}
+
+struct ActiveScan {
+    id: ScanId,
+    cancel: Arc<AtomicBool>,
+}
+
+/// A poisoned lock only means another thread panicked; the data is still usable.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[tauri::command]
+pub fn list_drives() -> Result<Vec<DriveInfo>, String> {
+    platform::list_drives().map_err(|e| e.to_string())
+}
+
+/// Starts scanning `path` in the background and returns at once with the scan id.
+/// Progress, then `done` / `error` / `cancelled`, arrive through `on_event`.
+#[tauri::command]
+pub fn start_scan(
+    path: String,
+    on_event: Channel<ScanEvent>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ScanId, String> {
+    let id = state.next_scan_id.fetch_add(1, Relaxed) + 1;
+    let cancel = Arc::new(AtomicBool::new(false));
+    let previous = lock(&state.active).replace(ActiveScan {
+        id,
+        cancel: Arc::clone(&cancel),
+    });
+    if let Some(previous) = previous {
+        previous.cancel.store(true, Relaxed);
+    }
+    // Free the previous tree now instead of holding two trees in memory.
+    *lock(&state.tree) = None;
+
+    thread::Builder::new()
+        .name(format!("dispace-scan-{id}"))
+        .stack_size(SCAN_STACK)
+        .spawn(move || run_scan(&app, id, &PathBuf::from(path), &cancel, &on_event))
+        .map_err(|e| AppError::from(e).to_string())?;
+    Ok(id)
+}
+
+/// Asks the scan to stop. Ignored if `scan_id` is not the running scan.
+#[tauri::command]
+pub fn cancel_scan(scan_id: ScanId, state: State<'_, AppState>) {
+    if let Some(active) = lock(&state.active).as_ref().filter(|a| a.id == scan_id) {
+        active.cancel.store(true, Relaxed);
+    }
+}
+
+fn run_scan(
+    app: &AppHandle,
+    id: ScanId,
+    path: &std::path::Path,
+    cancel: &AtomicBool,
+    channel: &Channel<ScanEvent>,
+) {
+    let started = Instant::now();
+    let result = scanner::scan(path, cancel, |event| {
+        // The window may be gone; there is nothing useful to do with a send error.
+        let _ = channel.send(event);
+    });
+
+    let state = app.state::<AppState>();
+    let event = {
+        let mut active = lock(&state.active);
+        let still_active = active.as_ref().is_some_and(|a| a.id == id);
+        if still_active {
+            *active = None;
+        }
+        match result {
+            Ok(out) if still_active => {
+                let event = ScanEvent::Done {
+                    root_id: out.tree.root,
+                    elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                    total_bytes: out.tree.root_node().size,
+                    files: out.files,
+                    dirs: out.dirs,
+                    skipped: out.skipped,
+                };
+                // Stored while `active` is still locked, so a newer scan cannot be overwritten.
+                *lock(&state.tree) = Some(Arc::new(out.tree));
+                event
+            }
+            // Finished, but a newer scan replaced it in the meantime.
+            Ok(_) | Err(AppError::Cancelled) => ScanEvent::Cancelled,
+            Err(err) => ScanEvent::Error {
+                message: err.to_string(),
+            },
+        }
+    };
+    let _ = channel.send(event);
+}

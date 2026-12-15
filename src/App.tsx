@@ -1,20 +1,23 @@
 import { useEffect } from "react";
 import { Browser } from "./components/Browser";
-import { DriveSelector } from "./components/DriveSelector";
+import { driveLetter } from "./components/DriveSelector";
+import { Home } from "./components/Home";
 import { ProgressBar } from "./components/ProgressBar";
+import { SettingsMenu } from "./components/SettingsMenu";
+import { DrivePill, TopBar } from "./components/TopBar";
 import { formatBytes } from "./lib/format";
 import { useScanStore } from "./store/scanStore";
+
+/** Footer hint of each screen. */
+const HINT = {
+  home: "Dica: rodar como administrador permite ler pastas protegidas do sistema.",
+  scanning: "Atalhos e junctions do Windows são pulados para evitar loops.",
+} as const;
 
 export default function App() {
   const {
     drives,
-    drivesLoading,
-    drivesError,
-    selectedDrive,
     loadDrives,
-    selectDrive,
-    withAllocated,
-    setWithAllocated,
     scanRunning,
     scanId,
     scanPath,
@@ -23,6 +26,7 @@ export default function App() {
     lastScanning,
     startScan,
     cancelScan,
+    goHome,
     result,
     notice,
   } = useScanStore();
@@ -31,112 +35,81 @@ export default function App() {
     void loadDrives();
   }, [loadDrives]);
 
-  const browsing = result !== null && !scanRunning;
+  const screen = scanRunning ? "scanning" : result !== null ? "result" : "home";
+
+  // "C: 476 GB" for a drive, the folder name for a folder scan.
+  const drive = drives.find((d) => d.path === scanPath);
+  const pill =
+    scanPath === null
+      ? null
+      : drive !== undefined
+        ? `${driveLetter(drive.path)} ${formatBytes(drive.totalBytes)}`
+        : (scanPath.split(/[\\/]/).filter(Boolean).pop() ?? scanPath);
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-4 border-b border-slate-800 px-5 py-3">
-        <h1 className="text-lg font-semibold tracking-wide">DiSpace</h1>
-        <span className="text-sm text-slate-500">Analisador de disco</span>
-        <div className="ml-auto flex items-center gap-2">
-          {browsing && drives.length > 0 && (
-            <select
-              value={selectedDrive ?? ""}
-              onChange={(e) => selectDrive(e.target.value)}
-              title="Unidade a escanear"
-              className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-            >
-              {drives.map((d) => (
-                <option key={d.path} value={d.path}>
-                  {d.path.replace(/\\$/, "")} {d.label} — {formatBytes(d.totalBytes)}
-                </option>
-              ))}
-            </select>
-          )}
-          <label
-            className={`flex items-center gap-1.5 text-sm text-slate-400 ${scanRunning ? "opacity-40" : ""}`}
-            title="Mede o espaço real ocupado no disco (compressão, arquivos só na nuvem, clusters). Deixa a varredura mais lenta."
-          >
-            <input
-              type="checkbox"
-              checked={withAllocated}
-              disabled={scanRunning}
-              onChange={(e) => setWithAllocated(e.target.checked)}
-              className="accent-sky-500"
-            />
-            Tamanho em disco
-          </label>
-          <button
-            type="button"
-            onClick={() => void loadDrives()}
-            disabled={scanRunning}
-            className="rounded border border-slate-700 px-3 py-1 text-sm hover:bg-slate-800 disabled:opacity-40"
-          >
-            Atualizar
-          </button>
-          {scanRunning ? (
+      {screen === "home" && <TopBar right={<SettingsMenu />} />}
+      {screen === "scanning" && (
+        <TopBar
+          left={pill !== null && <DrivePill>{pill}</DrivePill>}
+          right={
             <button
               type="button"
               onClick={() => void cancelScan()}
               disabled={scanId === null}
-              className="rounded border border-rose-700 px-3 py-1 text-sm text-rose-300 hover:bg-rose-950/60 disabled:opacity-40"
+              className="btn btn-aviso rounded-xl px-4 py-1.5 text-sm"
             >
-              ✕ Cancelar
+              Cancelar
             </button>
-          ) : (
+          }
+        />
+      )}
+      {screen === "result" && (
+        <TopBar
+          left={
+            pill !== null && (
+              <DrivePill onClick={goHome} title="Voltar ao início para escolher outro disco ou pasta">
+                {pill}
+              </DrivePill>
+            )
+          }
+          right={
             <button
               type="button"
-              onClick={() => selectedDrive !== null && void startScan(selectedDrive)}
-              disabled={selectedDrive === null}
-              className="rounded bg-sky-600 px-3 py-1 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-40"
+              onClick={() => scanPath !== null && void startScan(scanPath)}
+              disabled={scanPath === null}
+              className="btn btn-primario rounded-xl px-4 py-2 text-sm"
             >
-              Escanear {selectedDrive?.replace(/\\$/, "") ?? ""}
+              Escanear de novo
             </button>
-          )}
-        </div>
-      </header>
+          }
+        />
+      )}
 
-      {browsing ? (
-        <Browser />
-      ) : (
-        <main className="flex-1 space-y-6 overflow-auto p-5">
-          {scanPath !== null && (
-            <ProgressBar
-              path={scanPath}
-              running={scanRunning}
-              startedAt={scanStartedAt}
-              event={scanEvent}
-              lastScanning={lastScanning}
-            />
-          )}
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-wider text-slate-400">
-              Unidades
-            </h2>
-            {drivesError !== null ? (
-              <p className="rounded border border-rose-800 bg-rose-950/40 p-3 text-sm text-rose-300">
-                Não foi possível listar as unidades: {drivesError}
-              </p>
-            ) : drivesLoading && drives.length === 0 ? (
-              <p className="text-sm text-slate-500">Carregando unidades…</p>
-            ) : drives.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhuma unidade encontrada.</p>
-            ) : (
-              <DriveSelector
-                drives={drives}
-                selected={selectedDrive}
-                onSelect={(path) => !scanRunning && selectDrive(path)}
-              />
-            )}
-          </section>
+      {screen === "home" && <Home />}
+      {screen === "scanning" && scanPath !== null && (
+        <main className="flex-1 overflow-auto p-5">
+          <ProgressBar
+            path={scanPath}
+            running={scanRunning}
+            startedAt={scanStartedAt}
+            event={scanEvent}
+            lastScanning={lastScanning}
+          />
         </main>
+      )}
+      {screen === "result" && <Browser />}
+
+      {screen !== "result" && (
+        <footer className="flex h-9 shrink-0 items-center justify-center border-t border-areia-borda text-xs text-argila-suave">
+          {HINT[screen]}
+        </footer>
       )}
 
       {notice !== null && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 shadow-lg"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-argila px-4 py-2 text-sm text-creme-logo shadow-flutuante"
         >
           {notice}
         </div>

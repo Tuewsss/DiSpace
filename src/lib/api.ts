@@ -1,5 +1,6 @@
 // Typed wrappers around Tauri `invoke`. Types mirror the Rust structs (serde camelCase).
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 
 export type DriveKind =
   | "fixed"
@@ -15,12 +16,23 @@ export interface DriveInfo {
   label: string;
   fileSystem: string;
   kind: DriveKind;
+  media: DriveMedia;
+  isSystem: boolean;
   totalBytes: number;
   freeBytes: number;
 }
 
+/** Mirrors `platform::DriveMedia`. */
+export type DriveMedia = "ssd" | "hdd" | "unknown";
+
 export function listDrives(): Promise<DriveInfo[]> {
   return invoke<DriveInfo[]>("list_drives");
+}
+
+/** Opens the system folder picker; `null` when the user closes it. */
+export async function pickFolder(): Promise<string | null> {
+  const picked = await open({ directory: true, multiple: false, title: "Escolha uma pasta para analisar" });
+  return typeof picked === "string" ? picked : null;
 }
 
 export type ScanId = number;

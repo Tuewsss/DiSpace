@@ -16,8 +16,20 @@ pub struct DriveInfo {
     /// File system name, e.g. `NTFS`.
     pub file_system: String,
     pub kind: DriveKind,
+    /// Solid-state or spinning disk, when Windows can tell.
+    pub media: DriveMedia,
+    /// The volume Windows runs from (`%SystemDrive%`).
+    pub is_system: bool,
     pub total_bytes: u64,
     pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DriveMedia {
+    Ssd,
+    Hdd,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]

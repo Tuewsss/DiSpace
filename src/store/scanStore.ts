@@ -92,6 +92,8 @@ interface ScanState extends NavState {
   lastScanning: ScanningEvent | null;
   startScan: (path: string) => Promise<void>;
   cancelScan: () => Promise<void>;
+  /** Leaves the result (or a failed scan) and shows the start screen again. */
+  goHome: () => void;
 
   /** Opens folder `id`, keeping the current one in the history; `selectId` is selected in it. */
   navigate: (id: NodeId, selectId?: NodeId | null) => Promise<void>;
@@ -271,6 +273,14 @@ export const useScanStore = create<ScanState>((set, get) => {
     cancelScan: async () => {
       const { scanId } = get();
       if (scanId !== null) await cancelScan(scanId);
+    },
+
+    goHome: () => {
+      if (get().scanRunning) return;
+      navToken++;
+      rescanToken++;
+      set({ ...emptyNav, scanPath: null, scanStartedAt: null, scanEvent: null, lastScanning: null });
+      void get().loadDrives(); // free space may have changed
     },
 
     navigate: async (id, selectId = null) => {

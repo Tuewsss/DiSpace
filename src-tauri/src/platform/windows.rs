@@ -1,13 +1,20 @@
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Storage::FileSystem::{
+    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
     GetCompressedFileSizeW, GetDiskFreeSpaceExW, GetDiskFreeSpaceW, GetDriveTypeW,
-    GetLogicalDrives, GetVolumeInformationW, GetVolumePathNameW, INVALID_FILE_SIZE,
+    GetLogicalDrives, GetVolumeInformationW, GetVolumePathNameW, INVALID_FILE_SIZE, OPEN_EXISTING,
+};
+use windows::Win32::System::IO::DeviceIoControl;
+use windows::Win32::System::Ioctl::{
+    DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
+    STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
 };
 
 use windows::core::PCWSTR;
 
-use super::{DriveInfo, DriveKind};
+use super::{DriveInfo, DriveKind, DriveMedia};
 use crate::error::AppResult;
 
 // Return values of GetDriveTypeW (winbase.h).
@@ -57,14 +64,87 @@ fn query_drive(letter: char) -> Option<DriveInfo> {
     // SAFETY: the out pointers refer to live, properly aligned u64 locals.
     unsafe { GetDiskFreeSpaceExW(root, None, Some(&mut total), Some(&mut free)) }.ok()?;
 
+    let kind = drive_kind(drive_type);
+    let media = match kind {
+        DriveKind::Fixed => drive_media(letter),
+        _ => DriveMedia::Unknown,
+    };
+    let is_system = std::env::var("SystemDrive")
+        .is_ok_and(|system| system.eq_ignore_ascii_case(&format!("{letter}:")));
+
     Some(DriveInfo {
         path,
         label: from_wide(&label),
         file_system: from_wide(&fs_name),
-        kind: drive_kind(drive_type),
+        kind,
+        media,
+        is_system,
         total_bytes: total,
         free_bytes: free,
     })
+}
+
+/// SSD or HD, from the "seek penalty" Windows reports for the volume's disk (no seek
+/// penalty means solid state). Needs no admin rights: the volume is opened without access.
+fn drive_media(letter: char) -> DriveMedia {
+    let device: Vec<u16> = format!(r"\\.\{letter}:")
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: `device` is NUL-terminated and outlives the call; no security attributes or
+    // template are passed. Access 0 only queries device metadata.
+    let handle = unsafe {
+        CreateFileW(
+            PCWSTR(device.as_ptr()),
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
+    };
+    let Ok(handle) = handle else {
+        return DriveMedia::Unknown;
+    };
+    let media = seek_penalty(handle).map_or(DriveMedia::Unknown, |penalty| {
+        if penalty {
+            DriveMedia::Hdd
+        } else {
+            DriveMedia::Ssd
+        }
+    });
+    // SAFETY: `handle` was opened above and is closed exactly once. A failed close leaves
+    // nothing to recover.
+    let _ = unsafe { CloseHandle(handle) };
+    media
+}
+
+fn seek_penalty(handle: HANDLE) -> Option<bool> {
+    let query = STORAGE_PROPERTY_QUERY {
+        PropertyId: StorageDeviceSeekPenaltyProperty,
+        QueryType: PropertyStandardQuery,
+        AdditionalParameters: [0],
+    };
+    let mut out = DEVICE_SEEK_PENALTY_DESCRIPTOR::default();
+    let mut returned = 0u32;
+    // SAFETY: input and output point to live structs whose sizes are passed alongside;
+    // the call is synchronous (no OVERLAPPED).
+    unsafe {
+        DeviceIoControl(
+            handle,
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            Some(std::ptr::from_ref(&query).cast()),
+            size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+            Some(std::ptr::from_mut(&mut out).cast()),
+            size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() as u32,
+            Some(&mut returned),
+            None,
+        )
+    }
+    .ok()?;
+    (returned as usize >= size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>())
+        .then_some(out.IncursSeekPenalty)
 }
 
 pub fn volume_used_bytes(path: &Path) -> Option<u64> {
@@ -174,6 +254,7 @@ mod tests {
             "system drive {system} missing from {drives:?}"
         );
         assert!(drives.iter().all(|d| d.free_bytes <= d.total_bytes));
+        assert_eq!(drives.iter().filter(|d| d.is_system).count(), 1);
     }
 
     #[test]

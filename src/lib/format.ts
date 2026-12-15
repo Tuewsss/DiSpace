@@ -20,6 +20,17 @@ export function formatBytes(bytes: number): string {
   return `${oneDecimal.format(value)} ${UNITS[unit]}`;
 }
 
+/**
+ * Shorter `formatBytes` for tight spots: three significant digits, e.g. `"456 GB"`,
+ * `"48,2 GB"`, `"9,4 MB"`.
+ */
+export function formatBytesShort(bytes: number): string {
+  const full = formatBytes(bytes);
+  const [number, unit] = full.split(" ");
+  const value = Number(number.replace(",", "."));
+  return value >= 100 ? `${integer.format(Math.round(value))} ${unit}` : full;
+}
+
 /** Formats a duration in pt-BR, e.g. `23400` → `"23,4 s"`, `65000` → `"1 min 05 s"`. */
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, ms) / 1000;

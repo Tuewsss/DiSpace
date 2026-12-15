@@ -31,6 +31,7 @@
   --color-selo-texto: var(--selo-texto);
   --color-ocre-fundo: var(--ocre-fundo);
   --color-ocre-texto: var(--ocre-texto);
+  --color-ocre: var(--ocre);
   --color-creme-logo: var(--creme-logo);
   --color-botao-claro: var(--botao-claro);
   --color-botao-claro-texto: var(--botao-claro-texto);
@@ -42,6 +43,51 @@
   --font-mono: var(--fonte-mono);
 
   --shadow-flutuante: var(--sombra-flutuante);
+}
+
+/* Buttons of the design guide (section 5). */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 14px;
+    font-weight: 600;
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .btn:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+  }
+  .btn-primario {
+    background: var(--destaque);
+    color: var(--papel-claro);
+  }
+  .btn-primario:not(:disabled):hover {
+    background: var(--destaque-texto);
+  }
+  .btn-secundario {
+    border: 2px solid var(--borda-botao);
+    color: var(--argila);
+  }
+  .btn-secundario:not(:disabled):hover {
+    background: var(--areia);
+  }
+  .btn-aviso {
+    border: 2px solid var(--aviso-borda);
+    color: var(--selo-texto);
+  }
+  .btn-aviso:not(:disabled):hover {
+    background: var(--selo-fundo);
+  }
 }
 
 :root {

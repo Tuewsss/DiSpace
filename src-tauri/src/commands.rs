@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::error::AppError;
 use crate::platform::{self, DriveInfo};
 use crate::scanner::{self, ScanEvent};
-use crate::tree::ScanTree;
+use crate::tree::{Children, Crumb, NodeDetails, NodeId, ScanTree};
 
 pub type ScanId = u32;
 
@@ -25,7 +25,7 @@ pub struct AppState {
     next_scan_id: AtomicU32,
     /// At most one scan runs at a time; starting a new one cancels the previous one.
     active: Mutex<Option<ActiveScan>>,
-    /// The tree of the last finished scan. Queried by the navigation commands (Marco 2).
+    /// The tree of the last finished scan, queried by the navigation commands.
     pub tree: Mutex<Option<Arc<ScanTree>>>,
 }
 
@@ -71,6 +71,39 @@ pub fn start_scan(
         .spawn(move || run_scan(&app, id, &PathBuf::from(path), &cancel, &on_event))
         .map_err(|e| AppError::from(e).to_string())?;
     Ok(id)
+}
+
+/// The tree of the last finished scan. The `Arc` is cloned so the lock is released at once.
+fn current_tree(state: &AppState) -> Result<Arc<ScanTree>, String> {
+    lock(&state.tree)
+        .clone()
+        .ok_or_else(|| AppError::NoScan.to_string())
+}
+
+#[tauri::command]
+pub fn get_node(id: NodeId, state: State<'_, AppState>) -> Result<NodeDetails, String> {
+    current_tree(&state)?
+        .get_node(id)
+        .map_err(|e| e.to_string())
+}
+
+/// The `limit` largest children of `id`, plus the rest added together as "outros".
+#[tauri::command]
+pub fn get_children(
+    id: NodeId,
+    limit: u32,
+    state: State<'_, AppState>,
+) -> Result<Children, String> {
+    current_tree(&state)?
+        .get_children(id, limit)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_breadcrumb(id: NodeId, state: State<'_, AppState>) -> Result<Vec<Crumb>, String> {
+    current_tree(&state)?
+        .get_breadcrumb(id)
+        .map_err(|e| e.to_string())
 }
 
 /// Asks the scan to stop. Ignored if `scan_id` is not the running scan.

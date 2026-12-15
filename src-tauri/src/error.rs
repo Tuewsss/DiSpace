@@ -18,6 +18,12 @@ pub enum AppError {
 
     #[error("não foi possível criar as threads da varredura: {0}")]
     ThreadPool(#[from] rayon::ThreadPoolBuildError),
+
+    #[error("nenhuma varredura concluída")]
+    NoScan,
+
+    #[error("item {0} não existe na varredura atual")]
+    NodeNotFound(crate::tree::NodeId),
 }
 
 pub type AppResult<T> = Result<T, AppError>;

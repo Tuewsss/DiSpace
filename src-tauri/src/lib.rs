@@ -13,6 +13,9 @@ pub fn run() {
             commands::list_drives,
             commands::start_scan,
             commands::cancel_scan,
+            commands::get_node,
+            commands::get_children,
+            commands::get_breadcrumb,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

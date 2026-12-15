@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Copy, FolderOpen, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
 import type { EntryKind, NodeId } from "../lib/api";
 
 /** The item a context menu or a trash confirmation is about. */
@@ -70,43 +71,50 @@ export function ContextMenu({ x, y, item, onReveal, onCopyPath, onRescan, onTras
       role="menu"
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-50 min-w-52 rounded-md border border-slate-700 bg-slate-900 py-1 text-sm shadow-xl"
+      className="fixed z-50 flex min-w-56 max-w-80 flex-col rounded-xl border border-areia-borda bg-papel-claro p-1.5 text-sm shadow-flutuante"
     >
-      <div className="truncate px-3 py-1 text-xs text-slate-500" title={item.name}>
+      <div className="truncate px-2.5 pb-1.5 pt-1 text-xs font-semibold text-argila-suave" title={item.name}>
         {item.name}
       </div>
-      <MenuItem label="Abrir no Explorer" onClick={run(onReveal)} />
-      <MenuItem label="Copiar caminho" onClick={run(onCopyPath)} />
+      <MenuItem icon={FolderOpen} label="Abrir no Explorer" onClick={run(onReveal)} />
+      <MenuItem icon={Copy} label="Copiar caminho" onClick={run(onCopyPath)} />
       <MenuItem
+        icon={RefreshCw}
         label="Re-escanear esta pasta"
         onClick={run(onRescan)}
         disabled={!isDir}
         hint={isDir ? undefined : "Só para pastas"}
       />
-      <div className="my-1 border-t border-slate-800" />
+      <div className="mx-1 my-1 border-t border-areia" />
       <MenuItem
+        icon={Trash2}
         label="Mover para a lixeira…"
+        shortcut={trashable ? "Del" : undefined}
         onClick={run(onTrash)}
         disabled={!trashable}
         danger
-        hint={trashable ? "Delete" : "Atalhos de pasta e itens ignorados não são removidos"}
+        hint={trashable ? undefined : "Atalhos de pasta e itens não lidos não são removidos"}
       />
     </div>
   );
 }
 
 function MenuItem({
+  icon: Icon,
   label,
   onClick,
   disabled = false,
   danger = false,
   hint,
+  shortcut,
 }: {
+  icon: LucideIcon;
   label: string;
   onClick: () => void;
   disabled?: boolean;
   danger?: boolean;
   hint?: string;
+  shortcut?: string;
 }) {
   return (
     <button
@@ -115,11 +123,13 @@ function MenuItem({
       onClick={onClick}
       disabled={disabled}
       title={hint}
-      className={`block w-full px-3 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-40 ${
-        danger ? "text-rose-300 hover:bg-rose-950/60" : "hover:bg-slate-800"
+      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+        danger ? "text-selo-texto enabled:hover:bg-selo-fundo" : "text-argila enabled:hover:bg-areia"
       }`}
     >
-      {label}
+      <Icon size={15} strokeWidth={2} aria-hidden className="shrink-0" />
+      <span className="flex-1">{label}</span>
+      {shortcut !== undefined && <kbd className="font-mono text-[11px] text-argila-suave">{shortcut}</kbd>}
     </button>
   );
 }

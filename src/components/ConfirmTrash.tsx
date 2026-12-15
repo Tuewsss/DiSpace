@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { getNode, type NodeDetails, type TrashOutcome } from "../lib/api";
 import { formatBytes, formatCount } from "../lib/format";
 import type { ItemRef } from "./ContextMenu";
@@ -50,56 +51,52 @@ export function ConfirmTrash({ item, onConfirm, onDone, onCancel }: Props) {
   };
 
   const node = details?.node;
-  const isDir = item.kind === "dir";
+  const facts = [
+    details?.path ?? item.name,
+    formatBytes(node?.size ?? item.size),
+    item.kind === "dir" && node !== undefined ? `${formatCount(node.fileCount)} arquivos` : null,
+  ].filter((fact) => fact !== null);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-argila/40 p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="trash-title"
-        className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl"
+        aria-describedby="trash-note"
+        className="flex w-full max-w-[560px] flex-col gap-[18px] rounded-[20px] border border-areia-borda bg-papel-claro p-7 text-[15px] shadow-flutuante"
       >
-        <h2 id="trash-title" className="text-base font-semibold">
-          Mover para a lixeira?
-        </h2>
-        <p className="mt-1 text-sm text-slate-400">
-          {isDir ? "A pasta e tudo o que há dentro dela" : "O arquivo"} vai para a Lixeira do
-          Windows. Dá para restaurar de lá enquanto ela não for esvaziada.
+        <div className="flex items-center gap-3.5">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-selo-fundo text-selo-texto">
+            <Trash2 size={22} strokeWidth={2} aria-hidden />
+          </div>
+          <h2 id="trash-title" className="font-display text-2xl font-extrabold tracking-[-0.02em]">
+            Mover para a lixeira?
+          </h2>
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-xl bg-papel px-4 py-3.5">
+          <span className="break-words font-semibold">{item.name}</span>
+          <span className="break-all font-mono text-[13px] text-argila-media">{facts.join(" · ")}</span>
+        </div>
+
+        <p id="trash-note" className="text-argila-media">
+          Nada é apagado de vez: você pode restaurar tudo pela Lixeira do Windows.
         </p>
 
-        <dl className="mt-4 space-y-2 rounded border border-slate-800 bg-slate-950/60 p-3 text-sm">
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-slate-500">Caminho</dt>
-            <dd className="break-all text-slate-200">{details?.path ?? item.name}</dd>
-          </div>
-          <div className="flex gap-6">
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-slate-500">Tamanho</dt>
-              <dd className="tabular-nums text-slate-200">{formatBytes(node?.size ?? item.size)}</dd>
-            </div>
-            {isDir && node !== undefined && (
-              <div>
-                <dt className="text-xs uppercase tracking-wider text-slate-500">Arquivos</dt>
-                <dd className="tabular-nums text-slate-200">{formatCount(node.fileCount)}</dd>
-              </div>
-            )}
-          </div>
-        </dl>
-
         {error !== null && (
-          <p className="mt-3 rounded border border-rose-800 bg-rose-950/40 p-2 text-sm text-rose-300">
-            {error}
+          <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-2.5 text-sm text-selo-texto">
+            Não deu para mover: {error}
           </p>
         )}
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-2 flex justify-end gap-3">
           <button
             ref={cancelRef}
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-40"
+            className="btn btn-secundario rounded-xl px-[22px] py-[11px]"
           >
             Cancelar
           </button>
@@ -107,7 +104,7 @@ export function ConfirmTrash({ item, onConfirm, onDone, onCancel }: Props) {
             type="button"
             onClick={() => void confirm()}
             disabled={busy || details === null}
-            className="rounded bg-rose-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-600 disabled:opacity-40"
+            className="btn btn-primario rounded-xl px-[22px] py-[13px]"
           >
             {busy ? "Movendo…" : "Mover para a lixeira"}
           </button>

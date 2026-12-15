@@ -1,3 +1,4 @@
+import { Check, TriangleAlert, X } from "lucide-react";
 import { formatBytes, formatCount, formatDuration } from "../lib/format";
 import { useScanStore, type RescanJob } from "../store/scanStore";
 
@@ -9,7 +10,6 @@ export function RescanBanner({ job }: { job: RescanJob }) {
   const running = event === null || event.phase === "scanning" || event.phase === "finalizing";
 
   let text: string;
-  let tone = "border-sky-800 bg-sky-950/40 text-sky-200";
   switch (event?.phase) {
     case undefined:
       text = `Re-escaneando ${job.name}…`;
@@ -18,25 +18,31 @@ export function RescanBanner({ job }: { job: RescanJob }) {
       text = `Re-escaneando ${job.name}: ${formatCount(event.files)} arquivos · ${formatBytes(event.bytesSeen)} lidos`;
       break;
     case "finalizing":
-      text = `Re-escaneando ${job.name}: organizando ${formatCount(event.done)} / ${formatCount(event.total)} pastas`;
+      text = `Re-escaneando ${job.name}: organizando ${formatCount(event.done)} de ${formatCount(event.total)} pastas`;
       break;
     case "done":
       text = `${job.name} re-escaneado em ${formatDuration(event.elapsedMs)}: ${formatBytes(event.totalBytes)} em ${formatCount(event.files)} arquivos`;
-      tone = "border-emerald-800 bg-emerald-950/40 text-emerald-200";
       break;
     case "cancelled":
-      text = `Re-escaneamento de ${job.name} cancelado; nada mudou`;
-      tone = "border-slate-700 bg-slate-900 text-slate-300";
+      text = `Re-escaneamento de ${job.name} cancelado. Nada mudou.`;
       break;
     case "error":
-      text = `Não foi possível re-escanear ${job.name}: ${event.message}`;
-      tone = "border-rose-800 bg-rose-950/40 text-rose-300";
+      text = `Não deu para re-escanear ${job.name}: ${event.message}`;
       break;
   }
 
+  const failed = event?.phase === "error";
+
   return (
-    <div className={`flex items-center gap-3 rounded border px-3 py-2 text-sm ${tone}`}>
-      {running && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-sky-400" />}
+    <div
+      role="status"
+      className={`flex items-center gap-3 rounded-xl border px-3.5 py-2 text-sm ${
+        failed ? "border-aviso-borda bg-selo-fundo text-selo-texto" : "border-areia-borda bg-papel-claro text-argila"
+      }`}
+    >
+      {running && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-destaque motion-safe:animate-pulse" />}
+      {event?.phase === "done" && <Check size={16} strokeWidth={2.5} aria-hidden className="shrink-0 text-destaque" />}
+      {failed && <TriangleAlert size={16} strokeWidth={2} aria-hidden className="shrink-0" />}
       <span className="min-w-0 flex-1 truncate" title={text}>
         {text}
       </span>
@@ -45,7 +51,7 @@ export function RescanBanner({ job }: { job: RescanJob }) {
           type="button"
           onClick={() => void cancelRescan()}
           disabled={job.scanId === null}
-          className="shrink-0 rounded border border-current px-2 py-0.5 text-xs opacity-80 hover:opacity-100 disabled:opacity-40"
+          className="btn btn-aviso shrink-0 rounded-[9px] px-3 py-1 text-xs"
         >
           Cancelar
         </button>
@@ -53,10 +59,11 @@ export function RescanBanner({ job }: { job: RescanJob }) {
         <button
           type="button"
           onClick={dismissRescan}
-          className="shrink-0 rounded px-2 py-0.5 text-xs opacity-80 hover:opacity-100"
+          aria-label="Fechar aviso"
           title="Fechar"
+          className="btn grid h-7 w-7 shrink-0 place-items-center rounded-lg text-argila-suave hover:bg-areia"
         >
-          ✕
+          <X size={15} strokeWidth={2} aria-hidden />
         </button>
       )}
     </div>

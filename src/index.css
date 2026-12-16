@@ -37,6 +37,9 @@
   --color-botao-claro-texto: var(--botao-claro-texto);
   --color-aviso-borda: var(--aviso-borda);
   --color-linha-hover: var(--linha-hover);
+  --color-sobre-destaque: var(--sobre-destaque);
+  --color-dica-fundo: var(--dica-fundo);
+  --color-veu: var(--veu);
 
   --font-display: var(--fonte-titulo);
   --font-sans: var(--fonte-texto);
@@ -69,7 +72,7 @@
   }
   .btn-primario {
     background: var(--destaque);
-    color: var(--papel-claro);
+    color: var(--sobre-destaque);
   }
   .btn-primario:not(:disabled):hover {
     background: var(--destaque-texto);
@@ -93,6 +96,11 @@
 :root {
   color-scheme: light;
   font-family: var(--fonte-texto);
+}
+
+/* Native controls (the drive <select> list, checkboxes) follow the theme too. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 html,

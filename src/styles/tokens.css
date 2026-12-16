@@ -61,6 +61,72 @@
   --fonte-texto: "Instrument Sans", system-ui, sans-serif;
   --fonte-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
 
+  /* Roles that differ between the light and dark themes */
+  --sobre-destaque: #fbf6ee; /* text on --destaque (primary button) */
+  --dica-fundo: #4a3528; /* tooltip and toast background (text: --creme-logo) */
+  --veu: rgba(74, 53, 40, 0.4); /* backdrop behind dialogs */
+
+  /* Treemap canvas */
+  --treemap-tinta: #4a3528; /* text on the blocks */
+  --treemap-netos: #fbf6ee; /* grandchildren are mixed a little with this color (a lighter tone here) */
+  --treemap-hover: #8a4a24;
+  --treemap-selecionado: var(--destaque);
+
   /* Shape */
   --sombra-flutuante: 0 30px 60px -30px rgba(94, 60, 40, 0.35);
+}
+
+/*
+ * Dark theme "Argila" (app only; the site does not set data-theme). Base colors from the design
+ * guide's proposal (background, surface, borders, text, secondary text, accent); the other tones
+ * were derived from them, with every text pair at 4.5:1 or more. No pure black, no blue.
+ * The token names describe the light theme; here they keep their role (--papel = background,
+ * --argila = main text).
+ */
+:root[data-theme="dark"] {
+  --papel: #2e231c;
+  --papel-claro: #3a2c23;
+  --areia: #45352a;
+  --areia-borda: #4e3b2f;
+  --areia-forte: #5e483a;
+  --borda-botao: #7a6150;
+
+  --argila: #f5ecdf;
+  --argila-media: #d9c7af;
+  --argila-suave: #bba792;
+  --argila-escura: #241b15;
+
+  --destaque: #e3a36f;
+  --destaque-texto: #edbb8e;
+  --destaque-hover: #f0c9a0;
+
+  --terracota: #d98c6c;
+  --damasco: #5a3f2e;
+  --pessego: #43322a;
+  --selo-fundo: #5c3b27;
+  --selo-texto: #f4cfae;
+  --ocre-fundo: #4f3f22;
+  --ocre-texto: #ebcb90;
+  --ocre: #d0a050;
+  --aviso-borda: #c9824f;
+  --linha-hover: #4a362a;
+
+  --sobre-destaque: #2e231c;
+  --dica-fundo: #5a4232;
+  --veu: rgba(18, 12, 9, 0.6);
+
+  /* Deeper tones of the same category hues, with cream text (4.6:1 or more) */
+  --cat-video: #9a5a45;
+  --cat-app-data: #985b30;
+  --cat-system: #7f6537;
+  --cat-document: #8e5f55;
+  --cat-image: #85634f;
+  --cat-archive: #6f5c47;
+  --cat-other: #65554a;
+
+  --treemap-tinta: #f5ecdf;
+  --treemap-netos: #3a2c23; /* a deeper tone here, so the cream text gets more contrast */
+  --treemap-hover: #f5ecdf;
+
+  --sombra-flutuante: 0 30px 60px -30px rgba(18, 10, 6, 0.7);
 }

@@ -58,7 +58,7 @@ export function ConfirmTrash({ item, onConfirm, onDone, onCancel }: Props) {
   ].filter((fact) => fact !== null);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-argila/40 p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-veu p-6">
       <div
         role="dialog"
         aria-modal="true"

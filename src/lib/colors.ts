@@ -59,3 +59,8 @@ export function resolveColor(color: string): string {
   }
   return value;
 }
+
+/** Forgets the resolved colors; called when the theme changes. */
+export function clearResolvedColors() {
+  resolved.clear();
+}

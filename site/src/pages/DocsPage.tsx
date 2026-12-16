@@ -9,6 +9,7 @@ const TOC: { id: string; label: string }[] = [
   { id: "resultado", label: "Entendendo o resultado" },
   { id: "acoes", label: "Ações sobre um item" },
   { id: "tamanho-em-disco", label: "Tamanho em disco" },
+  { id: "tema", label: "Tema claro e escuro" },
   { id: "atualizacoes", label: "Atualizações" },
   { id: "atalhos", label: "Atalhos de teclado" },
   { id: "problemas", label: "Solução de problemas" },
@@ -244,8 +245,19 @@ export function DocsPage() {
               nuvem quase não ocupam nada.
             </p>
             <p className="m-0">
-              Para ver os dois, abra a engrenagem de <Ui>Configurações</Ui> na tela inicial e ligue{" "}
+              Para ver os dois, abra a engrenagem de <Ui>Configurações</Ui>, no topo da tela, e ligue{" "}
               <Ui>Medir tamanho em disco</Ui>. Vale a partir do próximo escaneamento, que fica um pouco mais lento.
+            </p>
+          </DocSection>
+
+          <DocSection id="tema" title="Tema claro e escuro">
+            <p className="m-0">
+              O DiSpace tem um tema claro e um escuro, nos mesmos tons de terra. Na engrenagem de{" "}
+              <Ui>Configurações</Ui>, em <Ui>Tema</Ui>, escolha <Ui>Sistema</Ui>, <Ui>Claro</Ui> ou <Ui>Escuro</Ui>.
+            </p>
+            <p className="m-0">
+              Com <Ui>Sistema</Ui>, que é o padrão, o app acompanha o modo claro ou escuro do Windows, inclusive se
+              ele mudar com o app aberto. A escolha fica guardada para as próximas vezes.
             </p>
           </DocSection>
 

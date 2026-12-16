@@ -9,14 +9,16 @@ import type { NodeId, TreemapNode } from "../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR, resolveColor } from "../lib/colors";
 import { formatBytes, formatCount, formatPercent, joinPath } from "../lib/format";
 import { canEnter } from "../store/scanStore";
+import { useThemeStore } from "../store/themeStore";
 
 type Block = HierarchyRectangularNode<TreemapNode>;
 
-// Canvas colors come from the design tokens (resolved once, the canvas ignores CSS variables).
+// Canvas colors come from the design tokens (resolved once per theme, the canvas ignores CSS variables).
 const SURFACE = "--papel-claro";
-const INK = "--argila";
-const SELECTED = "--destaque";
-const HOVER = "--selo-texto";
+const INK = "--treemap-tinta";
+const TINT = "--treemap-netos";
+const SELECTED = "--treemap-selecionado";
+const HOVER = "--treemap-hover";
 const NAME_FONT = '600 13px "Instrument Sans", system-ui, sans-serif';
 const SIZE_FONT = '500 12px "JetBrains Mono", ui-monospace, monospace';
 /** Height of the label strip on top of a folder that shows its children. */
@@ -123,6 +125,7 @@ function drawLabel(ctx: CanvasRenderingContext2D, b: Block, x: number, y: number
 function drawBase(ctx: CanvasRenderingContext2D, blocks: Block[], width: number, height: number) {
   const ink = resolveColor(INK);
   const surface = resolveColor(SURFACE);
+  const tint = resolveColor(TINT);
   ctx.fillStyle = surface;
   ctx.fillRect(0, 0, width, height);
   ctx.textBaseline = "top";
@@ -134,9 +137,9 @@ function drawBase(ctx: CanvasRenderingContext2D, blocks: Block[], width: number,
     ctx.fillStyle = resolveColor(blockColor(b.data));
     ctx.fill();
     if (b.depth > 1) {
-      // Grandchildren are drawn a step lighter than the frame that holds them.
+      // Grandchildren are drawn a step apart from the frame that holds them (lighter, or deeper in the dark theme).
       ctx.globalAlpha = INNER_TINT;
-      ctx.fillStyle = surface;
+      ctx.fillStyle = tint;
       ctx.fill();
       ctx.globalAlpha = 1;
     }
@@ -243,6 +246,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const { width, height } = useSize(containerRef);
   const [hovered, setHovered] = useState<Block | null>(null);
+  const theme = useThemeStore((s) => s.theme); // redraw with the new colors when it changes
 
   const blocks = useMemo(() => {
     const started = performance.now();
@@ -282,7 +286,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
     if (import.meta.env.DEV) {
       console.debug(`treemap: desenho em ${(performance.now() - started).toFixed(1)} ms`);
     }
-  }, [blocks, width, height, fontsReady]);
+  }, [blocks, width, height, fontsReady, theme]);
 
   // Hover and selection live on their own canvas: redrawing them costs one or two rectangles.
   useEffect(() => {
@@ -295,7 +299,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
       if (hovered.depth > 1) strokeBlock(ctx, topBlock(hovered), resolveColor(HOVER), 1);
       strokeBlock(ctx, hovered, resolveColor(HOVER), 3);
     }
-  }, [blocks, hovered, selectedId, width, height]);
+  }, [blocks, hovered, selectedId, width, height, theme]);
 
   // Mouse moves are handled once per animation frame; React re-renders only when the
   // hovered block changes, and the tooltip follows the mouse by direct style updates.
@@ -375,7 +379,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
       )}
       <div
         ref={tooltipRef}
-        className={`pointer-events-none absolute left-0 top-0 z-10 flex max-w-xs flex-col gap-1 rounded-xl bg-argila px-3.5 py-3 text-sm text-creme-logo shadow-flutuante ${
+        className={`pointer-events-none absolute left-0 top-0 z-10 flex max-w-xs flex-col gap-1 rounded-xl bg-dica-fundo px-3.5 py-3 text-sm text-creme-logo shadow-flutuante ${
           hovered === null ? "invisible" : ""
         }`}
       >

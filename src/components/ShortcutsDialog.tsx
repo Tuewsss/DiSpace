@@ -60,7 +60,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-argila/40 p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-veu p-6" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"

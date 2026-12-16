@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
-import logo from "../assets/logo-terracota.png";
+import logoCreme from "../assets/logo-creme.png";
+import logoTerracota from "../assets/logo-terracota.png";
+import { useThemeStore } from "../store/themeStore";
 
 interface Props {
   /** Shown right after the name (drive pill, status). */
@@ -17,6 +19,8 @@ interface Props {
  * drag the window (not their children), so the empty parts carry the mark.
  */
 export function TopBar({ left, right }: Props) {
+  // Design guide: terracotta logo on light backgrounds, cream logo on dark ones.
+  const logo = useThemeStore((s) => (s.theme === "dark" ? logoCreme : logoTerracota));
   return (
     <header
       data-tauri-drag-region
@@ -79,7 +83,7 @@ function WindowButtons() {
         aria-label="Fechar"
         title="Fechar"
         onClick={() => void getCurrentWindow().close()}
-        className={`${button} hover:bg-destaque hover:text-papel-claro`}
+        className={`${button} hover:bg-destaque hover:text-sobre-destaque`}
       >
         <X size={17} strokeWidth={1.75} aria-hidden />
       </button>

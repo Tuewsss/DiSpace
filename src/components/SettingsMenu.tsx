@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { Keyboard, RefreshCw, Settings } from "lucide-react";
+import { Keyboard, Monitor, Moon, RefreshCw, Settings, Sun } from "lucide-react";
 import { useScanStore } from "../store/scanStore";
+import { useThemeStore, type ThemePreference } from "../store/themeStore";
 import { useUpdateStore, type UpdateStatus } from "../store/updateStore";
 
 /** Result of the last update check, under the "Procurar atualizações" button. */
@@ -20,6 +21,45 @@ function updateLine(status: UpdateStatus, version: string | null): string | null
     case "idle":
       return version !== null ? `Versão instalada: ${version}.` : null;
   }
+}
+
+const THEME_OPTIONS: { value: ThemePreference; label: string; Icon: typeof Monitor }[] = [
+  { value: "system", label: "Sistema", Icon: Monitor },
+  { value: "light", label: "Claro", Icon: Sun },
+  { value: "dark", label: "Escuro", Icon: Moon },
+];
+
+/** Three-way switch: follow Windows, light ("Terra") or dark ("Argila"). Remembered between runs. */
+function ThemePicker() {
+  const preference = useThemeStore((s) => s.preference);
+  const setPreference = useThemeStore((s) => s.setPreference);
+  return (
+    <div className="mt-2 px-2">
+      <div role="radiogroup" aria-labelledby="theme-label" className="flex gap-1 rounded-xl bg-papel p-1">
+        {THEME_OPTIONS.map(({ value, label, Icon }) => {
+          const checked = preference === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              onClick={() => setPreference(value)}
+              className={`btn flex-1 gap-1.5 rounded-[9px] border px-2 py-1.5 text-[13px] ${
+                checked ? "border-areia-forte bg-papel-claro text-argila" : "border-transparent text-argila-suave hover:text-argila"
+              }`}
+            >
+              <Icon size={14} strokeWidth={2} aria-hidden />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="m-0 pt-1.5 text-[13px] leading-snug text-argila-suave">
+        {preference === "system" ? "Segue o modo claro ou escuro do Windows." : "Fica assim mesmo se o Windows mudar."}
+      </p>
+    </div>
+  );
 }
 
 /** Gear button with the scan options. */
@@ -109,6 +149,11 @@ export function SettingsMenu() {
             <span className="flex-1">Atalhos de teclado</span>
             <kbd className="font-mono text-xs font-medium text-argila-suave">?</kbd>
           </button>
+
+          <h3 id="theme-label" className="mt-3 border-t border-areia-borda pt-3 text-sm font-bold">
+            Tema
+          </h3>
+          <ThemePicker />
 
           <h3 className="mt-3 border-t border-areia-borda pt-3 text-sm font-bold">Atualizações</h3>
           <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-xl p-2 transition-colors hover:bg-papel">

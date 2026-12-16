@@ -14,13 +14,16 @@ if (next === undefined || !/^\d+\.\d+\.\d+$/.test(next)) {
 /** Replaces the first `count` matches of `pattern` in a file, failing if there are fewer. */
 function replaceIn(file, pattern, replacement, count = 1) {
   const path = root + file;
-  let text = readFileSync(path, "utf8");
-  for (let i = 0; i < count; i++) {
-    if (!pattern.test(text)) {
-      console.error(`Version not found in ${file}.`);
-      process.exit(1);
-    }
-    text = text.replace(pattern, replacement);
+  const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g");
+  let found = 0;
+  const text = readFileSync(path, "utf8").replace(global, (...match) => {
+    found += 1;
+    // Only the first `count` matches change; later ones (e.g. dependency versions) stay as they are.
+    return found <= count ? match[0].replace(pattern, replacement) : match[0];
+  });
+  if (found < count) {
+    console.error(`Version not found in ${file}.`);
+    process.exit(1);
   }
   writeFileSync(path, text);
   console.log(`  ${file}`);

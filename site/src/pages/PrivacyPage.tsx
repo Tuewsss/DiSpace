@@ -14,12 +14,19 @@ export function PrivacyPage() {
           <Bullets>
             <li>O escaneamento acontece inteiro no seu computador e funciona sem internet.</li>
             <li>
+              A única conexão que o app faz é procurar versão nova: ao abrir, ele baixa do GitHub um arquivo pequeno
+              que diz qual é a versão mais recente. Nada sobre você ou os seus arquivos vai junto. Nessa consulta, o
+              GitHub recebe o seu endereço IP, como em qualquer visita a um site dele. Dá para desligar em{" "}
+              <strong>Configurações</strong> › <strong>Procurar atualizações ao abrir</strong>. A versão nova só é
+              baixada e instalada quando você clicar em <strong>Atualizar agora</strong>.
+            </li>
+            <li>
               O app não coleta nem envia dados: nada de estatísticas de uso, relatórios de erro automáticos, anúncios
               ou conta.
             </li>
             <li>
               Os resultados ficam só na memória enquanto o app está aberto. Ao fechar, eles somem: nada é gravado no
-              disco.
+              disco. O app só guarda a sua escolha sobre procurar atualizações ao abrir.
             </li>
             <li>
               O app só mexe nos seus arquivos quando você pede, e só para mover para a Lixeira do Windows, depois de

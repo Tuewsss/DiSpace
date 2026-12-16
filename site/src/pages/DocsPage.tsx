@@ -9,6 +9,7 @@ const TOC: { id: string; label: string }[] = [
   { id: "resultado", label: "Entendendo o resultado" },
   { id: "acoes", label: "Ações sobre um item" },
   { id: "tamanho-em-disco", label: "Tamanho em disco" },
+  { id: "atualizacoes", label: "Atualizações" },
   { id: "atalhos", label: "Atalhos de teclado" },
   { id: "problemas", label: "Solução de problemas" },
   { id: "desinstalar", label: "Desinstalar" },
@@ -246,6 +247,34 @@ export function DocsPage() {
               Para ver os dois, abra a engrenagem de <Ui>Configurações</Ui> na tela inicial e ligue{" "}
               <Ui>Medir tamanho em disco</Ui>. Vale a partir do próximo escaneamento, que fica um pouco mais lento.
             </p>
+          </DocSection>
+
+          <DocSection id="atualizacoes" title="Atualizações">
+            <p className="m-0">
+              Ao abrir, o DiSpace procura no GitHub se existe versão nova. Se existir, aparece um aviso no topo com{" "}
+              <Ui>Atualizar agora</Ui> e <Ui>Depois</Ui>. Nada é instalado sem você pedir.
+            </p>
+            <Steps>
+              <li>
+                Clique em <Ui>Atualizar agora</Ui>. O app baixa a versão nova e mostra o progresso.
+              </li>
+              <li>
+                O DiSpace fecha, o instalador roda sozinho e o app abre de novo, já atualizado. Se estiver no meio de
+                um resultado, ele se perde: é só escanear de novo.
+              </li>
+            </Steps>
+            <p className="m-0">
+              Na engrenagem de <Ui>Configurações</Ui> dá para procurar na hora, em <Ui>Procurar atualizações</Ui>, ou
+              desligar a busca automática, em <Ui>Procurar atualizações ao abrir</Ui>. A busca não envia nada sobre
+              os seus arquivos; veja a página de <a href={PAGES.privacy}>privacidade</a>.
+            </p>
+            <Note title="Tem a versão 0.1.0?">
+              <p className="m-0">
+                Ela ainda não sabia se atualizar. Baixe a versão nova uma vez pela{" "}
+                <a href={PAGES.download}>página inicial</a> e instale por cima, sem desinstalar. Daí em diante, as
+                atualizações aparecem no próprio app.
+              </p>
+            </Note>
           </DocSection>
 
           <DocSection id="atalhos" title="Atalhos de teclado">

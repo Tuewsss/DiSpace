@@ -31,6 +31,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "publisher": "Mateus Monteiro Mendes",
     "copyright": "© 2026 Mateus Monteiro Mendes",
     "category": "Utility",
@@ -49,6 +50,15 @@
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE5ODc2ODQzNUVCNDczQjEKUldTeGM3UmVRMmlIR1J3Uk0vdk02YU53QkVCN1JxYjJxNEh6RjJIdlBXdlZreHpNSndiMnFUQVcK",
+      "endpoints": ["https://github.com/Tuewsss/DiSpace/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

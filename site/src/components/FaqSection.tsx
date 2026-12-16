@@ -44,7 +44,8 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     a: (
       <>
         Não. O escaneamento acontece todo no seu computador e funciona sem internet. Não há conta, anúncios nem
-        telemetria. <a href={PAGES.privacy}>Leia a página de privacidade</a>.
+        telemetria. A única conexão é ao GitHub, para saber se existe versão nova, e dá para desligar.{" "}
+        <a href={PAGES.privacy}>Leia a página de privacidade</a>.
       </>
     ),
   },

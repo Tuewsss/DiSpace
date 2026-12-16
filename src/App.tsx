@@ -5,10 +5,15 @@ import { Home } from "./components/Home";
 import { ScanActions, ScanProgress } from "./components/ScanProgress";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { isBrowserShortcut, isTyping, overlayOpen } from "./lib/keys";
 import { DrivePill, TopBar } from "./components/TopBar";
 import { formatBytesShort, formatCount, formatDuration } from "./lib/format";
 import { useScanStore } from "./store/scanStore";
+import { useUpdateStore } from "./store/updateStore";
+
+/** Delay before the automatic update check, so it never competes with the app opening. */
+const UPDATE_CHECK_DELAY_MS = 3000;
 
 /** Footer hint of each screen. */
 const HINT = {
@@ -26,6 +31,14 @@ export default function App() {
   useEffect(() => {
     void loadDrives();
   }, [loadDrives]);
+
+  // Look for a new version once, shortly after opening (unless turned off in the settings).
+  useEffect(() => {
+    const { checkOnStart, checkForUpdate } = useUpdateStore.getState();
+    if (!checkOnStart) return;
+    const timer = window.setTimeout(() => void checkForUpdate(false), UPDATE_CHECK_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Shortcuts of every screen; each screen handles its own keys (F5 included) on top of these.
   useEffect(() => {
@@ -89,6 +102,9 @@ export default function App() {
           }
         />
       )}
+
+      {/* Hidden while scanning: installing closes the app. */}
+      {screen !== "scanning" && <UpdateBanner />}
 
       {screen === "home" && <Home />}
       {screen === "scanning" && scanPath !== null && (

@@ -1,6 +1,6 @@
 # Builds the Windows installer when a version tag (v1.2.3) is pushed and attaches it to a draft
 # GitHub release, together with its updater signature (.sig) and latest.json for the in-app updater.
-# The draft is reviewed and published by hand.
+# The release text comes from .github/release-notes/<tag>.md. The draft is reviewed and published by hand.
 name: release
 
 on:
@@ -34,6 +34,20 @@ jobs:
             exit 1
           }
 
+      # The release text comes from .github/release-notes/<tag>.md, committed with the version bump.
+      - name: Read the release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $file = ".github/release-notes/${{ github.ref_name }}.md"
+          if (-not (Test-Path $file)) {
+            Write-Error "Missing $file. Write the release notes and commit them before pushing the tag."
+            exit 1
+          }
+          $body = (Get-Content $file -Raw -Encoding utf8).Trim()
+          $delimiter = "NOTES_$([guid]::NewGuid().ToString('N'))"
+          "body<<$delimiter`n$body`n$delimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - uses: actions/setup-node@v6
         with:
           node-version: lts/*
@@ -56,6 +70,6 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "DiSpace __VERSION__"
-          releaseBody: "Escreva aqui as novidades desta versão antes de publicar."
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false

@@ -1,0 +1,61 @@
+# Builds the Windows installer when a version tag (v1.2.3) is pushed and attaches it to a draft
+# GitHub release, together with its updater signature (.sig) and latest.json for the in-app updater.
+# The draft is reviewed and published by hand.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # The tag must match the version in the three files, or the release and the updater disagree.
+      - name: Check that the tag matches the app version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargo = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          Write-Host "tag $tag | package.json $pkg | tauri.conf.json $conf | Cargo.toml $cargo"
+          if ($tag -ne $pkg -or $tag -ne $conf -or $tag -ne $cargo) {
+            Write-Error "The tag does not match the version in package.json, tauri.conf.json and Cargo.toml."
+            exit 1
+          }
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install front-end dependencies
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "DiSpace __VERSION__"
+          releaseBody: "Escreva aqui as novidades desta versão antes de publicar."
+          releaseDraft: true
+          prerelease: false

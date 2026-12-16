@@ -91,14 +91,17 @@ export default function App() {
             </>
           }
           right={
-            <button
-              type="button"
-              onClick={() => scanPath !== null && void startScan(scanPath)}
-              disabled={scanPath === null}
-              className="btn btn-primario rounded-xl px-4 py-2 text-sm"
-            >
-              Escanear de novo
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => scanPath !== null && void startScan(scanPath)}
+                disabled={scanPath === null}
+                className="btn btn-primario rounded-xl px-4 py-2 text-sm"
+              >
+                Escanear de novo
+              </button>
+              <SettingsMenu />
+            </>
           }
         />
       )}
@@ -123,7 +126,7 @@ export default function App() {
       {notice !== null && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-argila px-4 py-2 text-sm text-creme-logo shadow-flutuante"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-dica-fundo px-4 py-2 text-sm text-creme-logo shadow-flutuante"
         >
           {notice}
         </div>

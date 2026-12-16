@@ -25,15 +25,19 @@ function UpdateBannerContent() {
 
   const installFailed = status.kind === "error" && status.during === "install";
   if (status.kind === "installing") {
+    const downloadDone = status.total !== null && status.total > 0 && status.downloaded >= status.total;
     const progress =
       status.total !== null && status.total > 0
         ? `${Math.min(100, Math.round((status.downloaded / status.total) * 100))}%`
         : formatBytes(status.downloaded);
+    // The installer runs in quiet mode (no window): warn that the app disappears for a few seconds.
     return (
       <div role="status" className="flex items-center gap-3 rounded-xl border border-areia-borda bg-papel-claro px-3.5 py-2 text-sm text-argila">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-destaque motion-safe:animate-pulse" />
         <span className="min-w-0 flex-1 truncate">
-          Baixando o DiSpace {status.version} ({progress}). O app vai fechar e abrir de novo sozinho.
+          {downloadDone
+            ? `Instalando o DiSpace ${status.version}. O app vai sumir por alguns segundos e abrir de novo sozinho.`
+            : `Baixando o DiSpace ${status.version} (${progress}). Depois, o app some por alguns segundos e abre de novo sozinho.`}
         </span>
       </div>
     );
@@ -56,7 +60,7 @@ function UpdateBannerContent() {
         {status.kind === "available" ? (
           <>
             <strong className="font-semibold">Nova versão disponível: {status.version}.</strong> Para instalar, o
-            DiSpace fecha e abre de novo sozinho.
+            DiSpace fecha por alguns segundos, sem mostrar nenhuma janela, e abre de novo sozinho.
           </>
         ) : (
           status.kind === "error" && status.message

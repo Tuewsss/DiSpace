@@ -259,8 +259,8 @@ export function DocsPage() {
                 Clique em <Ui>Atualizar agora</Ui>. O app baixa a versão nova e mostra o progresso.
               </li>
               <li>
-                O DiSpace fecha, o instalador roda sozinho e o app abre de novo, já atualizado. Se estiver no meio de
-                um resultado, ele se perde: é só escanear de novo.
+                O DiSpace fecha e a instalação roda sem mostrar nenhuma janela. Em alguns segundos o app abre de
+                novo, já atualizado. Se estiver no meio de um resultado, ele se perde: é só escanear de novo.
               </li>
             </Steps>
             <p className="m-0">

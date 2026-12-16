@@ -1,6 +1,6 @@
 [package]
 name = "dispace"
-version = "0.1.0"
+version = "0.1.1"
 description = "DiSpace — analisador de disco"
 authors = ["Mateus Monteiro Mendes"]
 license = "MIT"

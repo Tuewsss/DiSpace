@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 // Smaller copies of the app's logos (src/assets), sized for how big they appear here.
 import logoTerracota from "../assets/logo-terracota.png";
 import logoCreme from "../assets/logo-creme.png";
@@ -10,13 +11,15 @@ interface LogoProps {
   /** Empty when a visible "DiSpace" name sits right next to it. */
   alt?: string;
   className?: string;
+  style?: CSSProperties;
 }
 
 const RATIO = 512 / 468; // height / width of the artwork
 
-export function Logo({ tone = "terracota", width, alt = "", className }: LogoProps) {
+export function Logo({ tone = "terracota", width, alt = "", className, style }: LogoProps) {
   return (
     <img
+      style={style}
       src={tone === "creme" ? logoCreme : logoTerracota}
       alt={alt}
       width={width}

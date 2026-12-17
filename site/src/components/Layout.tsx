@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { PageKey } from "../lib/links";
+import { stagger, useReveal } from "../lib/reveal";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 
@@ -22,13 +23,23 @@ export function Layout({ current, children }: { current: PageKey; children: Reac
 
 /** Top of an inner page (docs, versions, privacy): eyebrow, title and lead paragraph. */
 export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+  const ref = useReveal<HTMLDivElement>();
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-5 pt-8 pb-12 sm:px-8 sm:pt-12">
-      <span className="text-[15px] font-semibold text-destaque-texto">{eyebrow}</span>
-      <h1 className="m-0 max-w-[820px] text-[clamp(38px,5vw,56px)] leading-[1.05] font-extrabold tracking-[-0.03em]">
+    <div ref={ref} className="mx-auto flex max-w-[1200px] flex-col gap-4 px-5 pt-6 pb-10 sm:px-8 sm:pt-12 sm:pb-12">
+      <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>
+        {eyebrow}
+      </span>
+      <h1
+        className="reveal-item m-0 max-w-[820px] text-[clamp(34px,5vw,56px)] leading-[1.08] font-extrabold tracking-[-0.03em] text-balance"
+        style={stagger(1)}
+      >
         {title}
       </h1>
-      {children && <div className="max-w-[680px] text-lg text-argila-media">{children}</div>}
+      {children && (
+        <div className="reveal-item max-w-[680px] text-lg text-argila-media" style={stagger(2)}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }

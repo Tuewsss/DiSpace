@@ -3,14 +3,17 @@ import { Download } from "lucide-react";
 import { Layout, PageIntro } from "../components/Layout";
 import { ReleaseNotes } from "../components/ReleaseNotes";
 import { GITHUB_RELEASES_URL, PAGES, REPO_URL } from "../lib/links";
+import { useReveal } from "../lib/reveal";
 import { formatDate, formatSize, useReleases, type Release } from "../lib/release";
 
 function ReleaseCard({ release, latest }: { release: Release; latest: boolean }) {
   const date = formatDate(release.publishedAt);
+  const ref = useReveal<HTMLElement>();
   return (
     <article
+      ref={ref}
       aria-labelledby={`v-${release.version}`}
-      className="flex flex-col gap-5 rounded-[20px] border border-areia-borda bg-papel-claro p-7"
+      className="reveal-item flex min-w-0 flex-col gap-5 rounded-[20px] border border-areia-borda bg-papel-claro p-5 sm:p-7"
     >
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 id={`v-${release.version}`} className="m-0 text-2xl font-bold tracking-[-0.02em]">
@@ -35,7 +38,7 @@ function ReleaseCard({ release, latest }: { release: Release; latest: boolean })
         <p className="m-0 text-argila-suave">Esta versão não tem notas.</p>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-areia-borda pt-5">
+      <div className="flex flex-col gap-x-5 gap-y-3 border-t border-areia-borda pt-5 sm:flex-row sm:flex-wrap sm:items-center">
         {release.installer && (
           <a href={release.installer.url} className="btn btn-primario px-5 py-2.5">
             <Download size={18} strokeWidth={2} aria-hidden="true" />
@@ -53,7 +56,7 @@ function ReleaseCard({ release, latest }: { release: Release; latest: boolean })
 
 function Message({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-[20px] border border-areia-borda bg-papel-claro p-7 text-argila-media">{children}</div>
+    <div className="rounded-[20px] border border-areia-borda bg-papel-claro p-5 text-argila-media sm:p-7">{children}</div>
   );
 }
 

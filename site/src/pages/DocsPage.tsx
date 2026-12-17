@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { Bullets, DocSection, Kbd, Note, Path, Steps, SubTitle, Ui } from "../components/Doc";
 import { Layout, PageIntro } from "../components/Layout";
 import { NEW_ISSUE_URL, PAGES } from "../lib/links";
@@ -65,6 +67,24 @@ const CATEGORIES: { color: string; name: string; examples: string }[] = [
   { color: "bg-cat-other", name: "Outros", examples: "o que não se encaixa acima, como músicas e código" },
 ];
 
+function TocList({ onPick }: { onPick?: (e: MouseEvent<HTMLAnchorElement>) => void }) {
+  return (
+    <ol className="m-0 flex list-none flex-col gap-1 p-0 text-[15px]">
+      {TOC.map(({ id, label }) => (
+        <li key={id}>
+          <a
+            href={`#${id}`}
+            onClick={onPick}
+            className="inline-block py-1.5 text-argila-media no-underline hover:text-destaque-hover lg:py-1"
+          >
+            {label}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function DocsPage() {
   return (
     <Layout current="docs">
@@ -73,21 +93,29 @@ export function DocsPage() {
         <a href={NEW_ISSUE_URL}>abra um chamado no GitHub</a>.
       </PageIntro>
 
-      <div className="mx-auto grid max-w-[1200px] gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-[220px_1fr]">
-        <nav aria-label="Nesta página" className="lg:sticky lg:top-6 lg:self-start">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 pb-24 sm:px-8 lg:grid-cols-[220px_1fr] lg:gap-12">
+        {/* Phone and tablet: the table of contents folds, so the text starts right away. */}
+        <details className="faq group rounded-[18px] border border-areia-borda bg-papel-claro lg:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold [&::-webkit-details-marker]:hidden">
+            Nesta página
+            <ChevronDown
+              size={20}
+              strokeWidth={2.25}
+              aria-hidden="true"
+              className="text-destaque-texto transition-[rotate] duration-300 group-open:rotate-180"
+            />
+          </summary>
+          <nav aria-label="Nesta página" className="px-5 pb-4">
+            <TocList onPick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")} />
+          </nav>
+        </details>
+
+        <nav aria-label="Nesta página" className="hidden lg:sticky lg:top-6 lg:block lg:self-start">
           <p className="m-0 mb-3 text-sm font-semibold text-argila">Nesta página</p>
-          <ol className="m-0 flex list-none flex-col gap-1 p-0 text-[15px]">
-            {TOC.map(({ id, label }) => (
-              <li key={id}>
-                <a href={`#${id}`} className="inline-block py-1 text-argila-media no-underline hover:text-destaque-hover">
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ol>
+          <TocList />
         </nav>
 
-        <div className="flex max-w-[760px] min-w-0 flex-col gap-12">
+        <div className="flex max-w-[760px] min-w-0 flex-col gap-10 sm:gap-12">
           <DocSection id="requisitos" title="Requisitos">
             <Bullets>
               <li>Windows 10 ou Windows 11, 64 bits.</li>

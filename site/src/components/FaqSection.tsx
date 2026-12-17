@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PAGES } from "../lib/links";
+import { stagger, useReveal } from "../lib/reveal";
 
 const QUESTIONS: { q: string; a: ReactNode }[] = [
   {
@@ -61,24 +62,31 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
 ];
 
 export function FaqSection() {
+  const head = useReveal<HTMLDivElement>();
+  const list = useReveal<HTMLDivElement>();
   return (
     <section
       id="perguntas"
       aria-labelledby="perguntas-titulo"
-      className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 pt-24 sm:px-8"
+      className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pt-20 sm:gap-10 sm:px-8 sm:pt-24"
     >
-      <div className="flex max-w-[640px] flex-col gap-3">
-        <span className="text-[15px] font-semibold text-destaque-texto">Perguntas frequentes</span>
-        <h2 id="perguntas-titulo" className="titulo-secao">
+      <div ref={head} className="flex max-w-[640px] flex-col gap-3">
+        <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>
+          Perguntas frequentes
+        </span>
+        <h2 id="perguntas-titulo" className="reveal-item titulo-secao" style={stagger(1)}>
           Antes de baixar.
         </h2>
       </div>
-      <div className="flex max-w-[860px] flex-col">
-        {QUESTIONS.map(({ q, a }) => (
-          <details key={q} className="group border-b border-areia-forte">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+      <div ref={list} className="flex max-w-[860px] flex-col">
+        {QUESTIONS.map(({ q, a }, i) => (
+          <details key={q} className="reveal-item faq group border-b border-areia-forte" style={stagger(i)}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[17px] leading-snug font-semibold transition-colors hover:text-destaque-texto sm:text-lg [&::-webkit-details-marker]:hidden">
               {q}
-              <span aria-hidden="true" className="font-mono text-xl text-destaque-texto group-open:rotate-45">
+              <span
+                aria-hidden="true"
+                className="flex size-8 flex-none items-center justify-center rounded-full font-mono text-xl text-destaque-texto transition-[rotate,background-color] duration-300 group-open:rotate-45 group-open:bg-selo-rosa-fundo group-hover:bg-selo-rosa-fundo"
+              >
                 +
               </span>
             </summary>

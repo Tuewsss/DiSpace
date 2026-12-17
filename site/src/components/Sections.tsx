@@ -1,10 +1,16 @@
 import { Activity, FolderCheck, Zap, type LucideIcon } from "lucide-react";
+import { stagger, useReveal } from "../lib/reveal";
 
 function SectionTitle({ eyebrow, title, id }: { eyebrow?: string; title: string; id: string }) {
+  const ref = useReveal<HTMLDivElement>();
   return (
-    <div className="flex max-w-[640px] flex-col gap-3">
-      {eyebrow && <span className="text-[15px] font-semibold text-destaque-texto">{eyebrow}</span>}
-      <h2 id={id} className="titulo-secao">
+    <div ref={ref} className="flex max-w-[640px] flex-col gap-3">
+      {eyebrow && (
+        <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>
+          {eyebrow}
+        </span>
+      )}
+      <h2 id={id} className="reveal-item titulo-secao text-balance" style={stagger(1)}>
         {title}
       </h2>
     </div>
@@ -33,17 +39,24 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
 ];
 
 export function WhySection() {
+  const cards = useReveal<HTMLDivElement>();
   return (
-    <section aria-labelledby="por-que" className="bg-areia px-5 py-[88px] sm:px-8">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-10">
+    <section aria-labelledby="por-que" className="bg-areia px-5 py-20 sm:px-8 sm:py-[88px]">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-9 sm:gap-10">
         <SectionTitle id="por-que" eyebrow="Por que mais um analisador?" title="Porque os outros travam, se perdem e confundem." />
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-5">
-          {REASONS.map(({ icon: Icon, iconColors, title, text }) => (
-            <article key={title} className="flex flex-col gap-3 rounded-[20px] bg-papel-claro p-7">
-              <div className={`flex size-12 items-center justify-center rounded-[14px] ${iconColors}`}>
+        <div ref={cards} className="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-4 sm:gap-5">
+          {REASONS.map(({ icon: Icon, iconColors, title, text }, i) => (
+            <article
+              key={title}
+              className="reveal-item cartao-vivo group flex flex-col gap-3 rounded-[20px] bg-papel-claro p-6 sm:p-7"
+              style={stagger(i)}
+            >
+              <div
+                className={`flex size-12 items-center justify-center rounded-[14px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 ${iconColors}`}
+              >
                 <Icon size={24} strokeWidth={2} aria-hidden="true" />
               </div>
-              <h3 className="m-0 text-[22px] font-bold">{title}</h3>
+              <h3 className="m-0 text-[22px] leading-tight font-bold">{title}</h3>
               <p className="m-0 text-argila-media">{text}</p>
             </article>
           ))}
@@ -87,17 +100,24 @@ const FEATURES: { color: string; title: string; text: string }[] = [
 ];
 
 export function FeaturesSection() {
+  const list = useReveal<HTMLUListElement>();
   return (
     <section
       id="recursos"
       aria-labelledby="recursos-titulo"
-      className="mx-auto flex max-w-[1200px] flex-col gap-11 px-5 py-24 sm:px-8"
+      className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 py-20 sm:gap-11 sm:px-8 sm:py-24"
     >
       <SectionTitle id="recursos-titulo" eyebrow="Recursos" title="Tudo pra achar o que dá pra apagar." />
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-x-10 gap-y-9 p-0">
-        {FEATURES.map(({ color, title, text }) => (
-          <li key={title} className="flex gap-4">
-            <span aria-hidden="true" className={`mt-2 size-3 flex-none rounded ${color}`} />
+      <ul
+        ref={list}
+        className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-x-10 gap-y-8 p-0 sm:gap-y-9"
+      >
+        {FEATURES.map(({ color, title, text }, i) => (
+          <li key={title} className="reveal-item group flex gap-4" style={stagger(i)}>
+            <span
+              aria-hidden="true"
+              className={`mt-2 size-3 flex-none rounded transition-transform duration-300 group-hover:scale-150 group-hover:rotate-45 ${color}`}
+            />
             <div>
               <h3 className="m-0 mb-1 font-sans text-[19px] font-semibold">{title}</h3>
               <p className="m-0 text-argila-media">{text}</p>
@@ -116,19 +136,28 @@ const STEPS: { title: string; text: string }[] = [
 ];
 
 export function StepsSection() {
+  const head = useReveal<HTMLHeadingElement>();
+  const list = useReveal<HTMLOListElement>();
   return (
-    <section id="como" aria-labelledby="como-titulo" className="bg-damasco px-5 py-24 sm:px-8">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-11">
-        <h2 id="como-titulo" className="titulo-secao text-botao-claro-texto">
+    <section id="como" aria-labelledby="como-titulo" className="bg-damasco px-5 py-20 sm:px-8 sm:py-24">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 sm:gap-11">
+        <h2 ref={head} id="como-titulo" className="reveal-item titulo-secao text-balance text-botao-claro-texto">
           Três passos. Nenhum mistério.
         </h2>
-        <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-5 p-0">
+        <ol ref={list} className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-4 p-0 sm:gap-5">
           {STEPS.map(({ title, text }, i) => (
-            <li key={title} className="flex flex-col gap-2.5 rounded-[20px] bg-pessego p-7">
-              <span aria-hidden="true" className="font-mono text-[15px] text-passo-numero">
+            <li
+              key={title}
+              className="reveal-item cartao-vivo group flex flex-col gap-2.5 rounded-[20px] bg-pessego p-6 sm:p-7"
+              style={stagger(i)}
+            >
+              <span
+                aria-hidden="true"
+                className="font-mono text-[15px] text-passo-numero transition-transform duration-300 group-hover:translate-x-1"
+              >
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <h3 className="m-0 text-[22px] font-bold text-botao-claro-texto">{title}</h3>
+              <h3 className="m-0 text-[22px] leading-tight font-bold text-botao-claro-texto">{title}</h3>
               <p className="m-0 text-passo-texto">{text}</p>
             </li>
           ))}

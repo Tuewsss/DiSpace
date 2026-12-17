@@ -302,6 +302,8 @@ mod tests {
 
     /// Manual benchmark of the whole system drive (not run by default):
     /// `cargo test --release -- --ignored --nocapture scan_system_drive`
+    /// With `DISPACE_BENCH_STD=1` it lists folders with `std::fs::read_dir` instead of
+    /// `FindFirstFileExW`, to compare both (on a cold disk, right after a restart).
     #[cfg(windows)]
     #[test]
     #[ignore = "slow: scans the whole system drive"]
@@ -312,8 +314,13 @@ mod tests {
         let out = scan_quiet(&root);
         let elapsed = started.elapsed();
         let tree = &out.tree;
+        let listing = if std::env::var_os("DISPACE_BENCH_STD").is_some_and(|v| v == "1") {
+            "std::fs::read_dir"
+        } else {
+            "FindFirstFileExW"
+        };
         println!(
-            "{}: {:.1} s, {} files, {} dirs, {} skipped, {:.1} GiB, {} nodes",
+            "{} ({listing}): {:.1} s, {} files, {} dirs, {} skipped, {:.1} GiB, {} nodes",
             root.display(),
             elapsed.as_secs_f64(),
             out.files,

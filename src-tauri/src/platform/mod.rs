@@ -83,6 +83,64 @@ pub fn allocated_size(path: &std::path::Path, cluster: u64) -> Option<u64> {
     }
 }
 
+/// One item of a folder, with what the folder listing already says about it (no extra I/O).
+pub struct DirItem {
+    pub name: Box<str>,
+    pub is_dir: bool,
+    /// Junction, symbolic link or mount point: never followed, so the walk cannot loop.
+    pub is_link: bool,
+    pub size: u64,
+    /// Last write time as unix seconds (negative before 1970).
+    pub modified: Option<i64>,
+}
+
+/// Calls `each` for every item of the folder `path` (not `.` and `..`). Fails only when the
+/// folder itself cannot be listed.
+pub fn list_dir(path: &std::path::Path, each: impl FnMut(DirItem)) -> std::io::Result<()> {
+    #[cfg(all(windows, test))]
+    if std_listing_for_benchmark() {
+        return list_dir_std(path, each);
+    }
+    #[cfg(windows)]
+    {
+        windows::list_dir(path, each)
+    }
+    #[cfg(not(windows))]
+    {
+        list_dir_std(path, each)
+    }
+}
+
+/// `DISPACE_BENCH_STD=1` makes the scan benchmark use `std::fs::read_dir`, to compare both.
+#[cfg(all(windows, test))]
+fn std_listing_for_benchmark() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("DISPACE_BENCH_STD").is_some_and(|v| v == "1"))
+}
+
+/// Portable listing with `std::fs::read_dir`; items that cannot be read are left out.
+#[cfg(any(not(windows), test))]
+fn list_dir_std(path: &std::path::Path, mut each: impl FnMut(DirItem)) -> std::io::Result<()> {
+    for item in std::fs::read_dir(path)?.flatten() {
+        let (Ok(file_type), Ok(metadata)) = (item.file_type(), item.metadata()) else {
+            continue;
+        };
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .and_then(|d| i64::try_from(d.as_secs()).ok());
+        each(DirItem {
+            name: item.file_name().to_string_lossy().into(),
+            is_dir: file_type.is_dir(),
+            is_link: file_type.is_symlink(),
+            size: metadata.len(),
+            modified,
+        });
+    }
+    Ok(())
+}
+
 /// Whether Windows Defender's "Controlled folder access" is blocking unknown apps from
 /// changing protected folders (Documents, Pictures, Videos, Desktop...).
 pub fn controlled_folder_access_on() -> bool {

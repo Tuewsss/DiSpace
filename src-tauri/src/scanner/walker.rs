@@ -58,41 +58,30 @@ impl Walker<'_> {
         let mut subdirs: Vec<(Box<str>, Option<i64>, PathBuf)> = Vec::new();
         let (mut files, mut bytes, mut skipped) = (0u64, 0u64, 0u64);
 
-        for item in fs::read_dir(path)? {
-            let Ok(item) = item else {
-                skipped += 1;
-                continue;
-            };
-            let name: Box<str> = item.file_name().to_string_lossy().into();
-            // On Windows both calls use the data FindNextFileW already returned: no extra I/O.
-            let metadata = item.metadata().ok();
-            let modified = metadata.as_ref().and_then(modified_secs);
-            let Ok(file_type) = item.file_type() else {
-                skipped += 1;
-                entries.push(Entry::Skipped {
-                    name,
-                    reason: SkipReason::Error,
-                    modified,
-                });
-                continue;
-            };
-
-            // `is_symlink` is true for junctions, symbolic links and mount points (Windows
-            // "name surrogate" reparse points). They are never followed, so they cannot loop.
-            // Other reparse points (e.g. OneDrive placeholders) are regular files/folders.
-            if file_type.is_symlink() {
+        platform::list_dir(path, |item| {
+            let platform::DirItem {
+                name,
+                is_dir,
+                is_link,
+                size,
+                modified,
+            } = item;
+            // Junctions, symbolic links and mount points (Windows "name surrogate" reparse
+            // points) are never followed, so they cannot loop. Other reparse points (e.g.
+            // OneDrive placeholders) are regular files/folders.
+            if is_link {
                 skipped += 1;
                 entries.push(Entry::Skipped {
                     name,
                     reason: SkipReason::ReparsePoint,
                     modified,
                 });
-            } else if file_type.is_dir() {
-                subdirs.push((name, modified, item.path()));
+            } else if is_dir {
+                let child = path.join(&*name);
+                subdirs.push((name, modified, child));
             } else {
-                let size = metadata.map_or(0, |m| m.len());
                 let allocated = self.cluster.map_or(0, |cluster| {
-                    platform::allocated_size(&item.path(), cluster).unwrap_or(size)
+                    platform::allocated_size(&path.join(&*name), cluster).unwrap_or(size)
                 });
                 files += 1;
                 bytes += size;
@@ -103,7 +92,7 @@ impl Walker<'_> {
                     modified,
                 });
             }
-        }
+        })?;
 
         let progress = self.progress;
         progress.dirs.fetch_add(1, Relaxed);

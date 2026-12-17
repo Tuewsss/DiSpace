@@ -1,10 +1,14 @@
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE,
+};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    GetCompressedFileSizeW, GetDiskFreeSpaceExW, GetDiskFreeSpaceW, GetDriveTypeW,
-    GetLogicalDrives, GetVolumeInformationW, GetVolumePathNameW, INVALID_FILE_SIZE, OPEN_EXISTING,
+    CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
+    FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetCompressedFileSizeW,
+    GetDiskFreeSpaceExW, GetDiskFreeSpaceW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    GetVolumePathNameW, INVALID_FILE_SIZE, OPEN_EXISTING, WIN32_FIND_DATAW,
 };
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::{
@@ -15,7 +19,7 @@ use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, Reg
 
 use windows::core::PCWSTR;
 
-use super::{DriveInfo, DriveKind, DriveMedia};
+use super::{DirItem, DriveInfo, DriveKind, DriveMedia};
 use crate::error::AppResult;
 
 // Return values of GetDriveTypeW (winbase.h).
@@ -218,6 +222,121 @@ pub fn allocated_size(path: &Path, cluster: u64) -> Option<u64> {
     }
     let size = (u64::from(high) << 32) | u64::from(low);
     Some(size.div_ceil(cluster) * cluster)
+}
+
+/// `\\?\` form of `path`, so folders deeper than MAX_PATH (260 characters) can be listed.
+fn extended_path(path: &Path) -> Vec<u16> {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    let backslash = u16::from(b'\\');
+    let starts = |prefix: &str| {
+        let p: Vec<u16> = prefix.encode_utf16().collect();
+        wide.starts_with(&p)
+    };
+    let mut out: Vec<u16> = if starts(r"\\?\") || starts(r"\\.\") {
+        wide.clone()
+    } else if starts(r"\\") {
+        // UNC path: \\server\share → \\?\UNC\server\share
+        r"\\?\UNC\"
+            .encode_utf16()
+            .chain(wide[2..].iter().copied())
+            .collect()
+    } else if wide.len() >= 2 && wide[1] == u16::from(b':') {
+        // `\\?\` turns off path normalization, so forward slashes must become backslashes.
+        r"\\?\"
+            .encode_utf16()
+            .chain(
+                wide.iter()
+                    .map(|&c| if c == u16::from(b'/') { backslash } else { c }),
+            )
+            .collect()
+    } else {
+        wide.clone() // relative path: left to Windows as it is
+    };
+    if out.last() != Some(&backslash) {
+        out.push(backslash);
+    }
+    out
+}
+
+/// FILETIME (100 ns ticks since 1601) to unix seconds.
+fn filetime_secs(ft: FILETIME) -> Option<i64> {
+    const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+    let ticks = (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
+    let ticks = i64::try_from(ticks).ok()?;
+    Some((ticks - UNIX_EPOCH_TICKS) / 10_000_000)
+}
+
+/// Lists a folder with `FindFirstFileExW`, calling `each` for every item but `.` and `..`.
+///
+/// Faster than `std::fs::read_dir` on a cold disk: `FindExInfoBasic` skips the 8.3 short
+/// names and `FIND_FIRST_EX_LARGE_FETCH` asks the file system for bigger batches per call.
+/// Returns an error only when the folder itself cannot be opened.
+pub fn list_dir(path: &Path, mut each: impl FnMut(DirItem)) -> std::io::Result<()> {
+    let mut pattern = extended_path(path);
+    pattern.extend([u16::from(b'*'), 0]);
+    let mut data = WIN32_FIND_DATAW::default();
+    // SAFETY: `pattern` is NUL-terminated and outlives the call; `data` is a live
+    // WIN32_FIND_DATAW, which is what FindExInfoBasic writes. No search filter is passed.
+    let handle = unsafe {
+        FindFirstFileExW(
+            PCWSTR(pattern.as_ptr()),
+            FindExInfoBasic,
+            std::ptr::from_mut(&mut data).cast(),
+            FindExSearchNameMatch,
+            None,
+            FIND_FIRST_EX_LARGE_FETCH,
+        )
+    };
+    let handle = match handle {
+        Ok(handle) => handle,
+        // An empty folder (only possible for a drive root) has nothing to list.
+        Err(err) if err.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Ok(()),
+        Err(err) => return Err(std::io::Error::from_raw_os_error(win32_code(&err))),
+    };
+
+    let result = loop {
+        let len = data
+            .cFileName
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(data.cFileName.len());
+        let name = &data.cFileName[..len];
+        let dot = u16::from(b'.');
+        if name != [dot] && name != [dot, dot] {
+            let attributes = data.dwFileAttributes;
+            let is_reparse = attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0;
+            // dwReserved0 holds the reparse tag; bit 29 marks "name surrogate" tags (links).
+            let is_link = is_reparse && data.dwReserved0 & 0x2000_0000 != 0;
+            each(DirItem {
+                name: String::from_utf16_lossy(name).into(),
+                is_dir: attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
+                is_link,
+                size: (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow),
+                modified: filetime_secs(data.ftLastWriteTime),
+            });
+        }
+        // SAFETY: `handle` is the open search handle; `data` is a live WIN32_FIND_DATAW.
+        if let Err(err) = unsafe { FindNextFileW(handle, &mut data) } {
+            break if err.code() == ERROR_NO_MORE_FILES.to_hresult() {
+                Ok(())
+            } else {
+                Err(std::io::Error::from_raw_os_error(win32_code(&err)))
+            };
+        }
+    };
+    // SAFETY: `handle` came from FindFirstFileExW and is closed exactly once.
+    let _ = unsafe { FindClose(handle) };
+    result
+}
+
+/// The Win32 error code inside a `windows` error (HRESULT 0x8007xxxx), for `io::Error`.
+fn win32_code(err: &windows::core::Error) -> i32 {
+    let hresult = err.code().0;
+    if (hresult as u32) & 0xFFFF_0000 == 0x8007_0000 {
+        hresult & 0xFFFF
+    } else {
+        hresult
+    }
 }
 
 /// Whether Windows Defender's "Controlled folder access" (ransomware protection) is on, in

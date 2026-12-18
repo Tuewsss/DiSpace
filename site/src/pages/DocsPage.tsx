@@ -243,7 +243,9 @@ export function DocsPage() {
               arquivo de paginação e a pasta WinSxS) e caches conhecidos (navegadores, shaders da placa de vídeo,
               Windows Update). No mapa e na lista, eles aparecem com o nome real e um selo com a loja, como{" "}
               <Ui>Counter-Strike 2 · Steam</Ui> ou <Ui>Fortnite · Epic</Ui>; quando a pasta no disco tem outro
-              nome, ele aparece logo abaixo. Tudo é lido no próprio computador, sem internet.
+              nome, ele aparece logo abaixo. Na lista, cada item mostra o ícone do próprio programa ou jogo, tirado
+              do arquivo instalado; partes do Windows e caches sem programa ganham um desenho simples. Tudo é lido
+              no próprio computador, sem internet.
             </p>
             <p className="m-0">
               Alguns caches de launchers também são reconhecidos: as atualizações já baixadas do Ubisoft Connect e

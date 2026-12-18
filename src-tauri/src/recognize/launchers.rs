@@ -71,6 +71,7 @@ fn xbox() -> Vec<Candidate> {
 /// GOG Galaxy's games: `gameName` and `path` of each `GOG.com\Games\<id>` key.
 #[cfg(windows)]
 fn gog() -> Vec<Candidate> {
+    use super::icon;
     use super::registry::{Hive, Key};
 
     let Some(games) = Key::open(Hive::LocalMachine, r"SOFTWARE\WOW6432Node\GOG.com\Games") else {
@@ -85,7 +86,11 @@ fn gog() -> Vec<Candidate> {
             let path = key.string("path")?;
             let path = path.trim().trim_end_matches('\\');
             (!name.trim().is_empty() && !path.is_empty()).then(|| {
-                Candidate::new(path.into(), name.trim(), KnownKind::Game, Source::Gog).external()
+                let mut game =
+                    Candidate::new(path.into(), name.trim(), KnownKind::Game, Source::Gog)
+                        .external();
+                game.icon = key.string("exe").and_then(|exe| icon::parse_location(&exe));
+                game
             })
         })
         .collect()
@@ -95,6 +100,7 @@ fn gog() -> Vec<Candidate> {
 /// the updates it has downloaded.
 #[cfg(windows)]
 fn ubisoft() -> Vec<Candidate> {
+    use super::IconRef;
     use super::registry::{Hive, Key};
 
     const UNINSTALL: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
@@ -123,31 +129,32 @@ fn ubisoft() -> Vec<Candidate> {
             }
         }
     }
-    if let Some(dir) = launcher.string("InstallDir") {
-        out.push(
-            Candidate::new(
-                PathBuf::from(dir.trim().trim_end_matches('\\')),
-                "Ubisoft Connect",
-                KnownKind::Launcher,
-                Source::Ubisoft,
-            )
+    let launcher_dir = launcher
+        .string("InstallDir")
+        .map(|dir| PathBuf::from(dir.trim().trim_end_matches('\\')));
+    let launcher_icon = launcher_dir
+        .as_ref()
+        .map(|dir| IconRef::new(dir.join("UbisoftConnect.exe")));
+    if let Some(dir) = launcher_dir {
+        let mut app = Candidate::new(dir, "Ubisoft Connect", KnownKind::Launcher, Source::Ubisoft)
             .publisher("Ubisoft")
-            .external(),
-        );
+            .external();
+        app.icon = launcher_icon.clone();
+        out.push(app);
     }
     if let Some(data) = std::env::var_os("ProgramData") {
-        out.push(
-            Candidate::new(
-                Path::new(&data).join(r"Ubisoft\Ubisoft Game Launcher\patch"),
-                "Atualizações baixadas do Ubisoft Connect",
-                KnownKind::Cache,
-                Source::Ubisoft,
-            )
-            .safety(
-                Safety::Safe,
-                "Arquivos de atualização já baixados. Feche o Ubisoft Connect antes de limpar; o que faltar ele baixa de novo.",
-            ),
+        let mut patch = Candidate::new(
+            Path::new(&data).join(r"Ubisoft\Ubisoft Game Launcher\patch"),
+            "Atualizações baixadas do Ubisoft Connect",
+            KnownKind::Cache,
+            Source::Ubisoft,
+        )
+        .safety(
+            Safety::Safe,
+            "Arquivos de atualização já baixados. Feche o Ubisoft Connect antes de limpar; o que faltar ele baixa de novo.",
         );
+        patch.icon = launcher_icon;
+        out.push(patch);
     }
     out
 }

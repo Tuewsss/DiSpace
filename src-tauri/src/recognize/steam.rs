@@ -64,6 +64,7 @@ pub fn parse_manifest(text: &str, library: &Path) -> Option<SteamGame> {
 
 /// Steam, its libraries and its games, starting from the Steam folder.
 pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
+    let steam_exe = steam_root.join("steam.exe");
     let mut out = vec![
         Candidate::new(
             steam_root.to_path_buf(),
@@ -71,7 +72,8 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
             KnownKind::Launcher,
             Source::Steam,
         )
-        .publisher("Valve"),
+        .publisher("Valve")
+        .icon(steam_exe.clone()),
     ];
 
     let vdf_path = steam_root.join("steamapps").join("libraryfolders.vdf");
@@ -96,7 +98,8 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
             .safety(
                 Safety::Safe,
                 "A Steam recria esses arquivos quando o jogo precisa deles.",
-            ),
+            )
+            .icon(steam_exe.clone()),
         );
         let Ok(entries) = fs::read_dir(&steamapps) else {
             continue;

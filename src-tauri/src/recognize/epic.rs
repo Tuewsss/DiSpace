@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::{Candidate, KnownKind, Source};
+use super::{Candidate, IconRef, KnownKind, Source};
 
 /// The fields of a manifest that recognition uses.
 #[derive(Debug, Deserialize)]
@@ -15,6 +15,7 @@ struct Manifest {
     install_location: Option<String>,
     app_name: Option<String>,
     main_game_app_name: Option<String>,
+    launch_executable: Option<String>,
 }
 
 /// One installed game, as its manifest describes it.
@@ -22,6 +23,8 @@ struct Manifest {
 pub struct EpicGame {
     pub name: String,
     pub dir: PathBuf,
+    /// The program the launcher starts, when the manifest names it.
+    pub exe: Option<PathBuf>,
 }
 
 /// Reads one manifest. `None` for add-ons (their folder is the main game's) and for manifests
@@ -39,10 +42,13 @@ pub fn parse_manifest(text: &str) -> Option<EpicGame> {
     if name.is_empty() || dir.is_empty() {
         return None;
     }
-    Some(EpicGame {
-        name,
-        dir: PathBuf::from(dir.replace('/', "\\")),
-    })
+    let dir = PathBuf::from(dir.replace('/', "\\"));
+    let exe = manifest
+        .launch_executable
+        .map(|exe| exe.trim().replace('/', "\\"))
+        .filter(|exe| exe.to_lowercase().ends_with(".exe"))
+        .map(|exe| dir.join(exe));
+    Some(EpicGame { name, dir, exe })
 }
 
 /// The games of every manifest in `manifests`.
@@ -59,7 +65,12 @@ pub fn candidates_in(manifests: &Path) -> Vec<Candidate> {
         })
         .filter_map(|path| fs::read_to_string(path).ok())
         .filter_map(|text| parse_manifest(&text))
-        .map(|game| Candidate::new(game.dir, &game.name, KnownKind::Game, Source::Epic).external())
+        .map(|game| {
+            let mut candidate =
+                Candidate::new(game.dir, &game.name, KnownKind::Game, Source::Epic).external();
+            candidate.icon = game.exe.map(IconRef::new);
+            candidate
+        })
         .collect()
 }
 
@@ -99,6 +110,12 @@ mod tests {
         assert_eq!(
             game.dir,
             PathBuf::from(r"C:\Program Files\Epic Games\Fortnite")
+        );
+        assert_eq!(
+            game.exe,
+            Some(PathBuf::from(
+                r"C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteLauncher.exe"
+            ))
         );
     }
 

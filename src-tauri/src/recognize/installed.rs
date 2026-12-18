@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use super::{Candidate, KnownKind, Source, Uninstall};
+use super::{Candidate, KnownKind, Source, Uninstall, icon};
 
 /// The fields of one `...\Uninstall\<key>` entry that recognition uses.
 #[derive(Debug, Clone, Default)]
@@ -12,6 +12,7 @@ pub struct UninstallEntry {
     pub publisher: Option<String>,
     pub install_location: Option<String>,
     pub uninstall_string: Option<String>,
+    pub display_icon: Option<String>,
     /// `SystemComponent = 1`: hidden from the list of apps.
     pub system_component: bool,
     /// Has `ParentKeyName`: an update or add-on of another entry.
@@ -44,6 +45,7 @@ pub fn candidate(entry: &UninstallEntry) -> Option<Candidate> {
     let (kind, source) = classify(&entry.key_name, name, publisher);
     let mut candidate = Candidate::new(location, name, kind, source).external();
     candidate.publisher = publisher.map(String::from);
+    candidate.icon = entry.display_icon.as_deref().and_then(icon::parse_location);
     candidate.uninstall = entry
         .uninstall_string
         .as_deref()
@@ -139,6 +141,7 @@ pub fn candidates() -> Vec<Candidate> {
                 uninstall_string: key
                     .string("UninstallString")
                     .or_else(|| key.string("QuietUninstallString")),
+                display_icon: key.string("DisplayIcon"),
                 system_component: key.dword("SystemComponent") == Some(1),
                 has_parent: key.string("ParentKeyName").is_some(),
                 release_type: key.string("ReleaseType"),
@@ -168,7 +171,12 @@ mod tests {
         let mut e = entry("Discord", r#""C:\Users\ana\AppData\Local\Discord\""#);
         e.publisher = Some("Discord Inc.".into());
         e.uninstall_string = Some(r#""C:\...\Update.exe" --uninstall"#.into());
+        e.display_icon = Some(r"C:\Users\ana\AppData\Local\Discord\app.ico".into());
         let c = candidate(&e).expect("candidate");
+        assert_eq!(
+            c.icon.map(|i| i.path),
+            Some(PathBuf::from(r"C:\Users\ana\AppData\Local\Discord\app.ico"))
+        );
         assert_eq!(c.path, PathBuf::from(r"C:\Users\ana\AppData\Local\Discord"));
         assert_eq!(c.name, "Discord");
         assert_eq!(c.kind, KnownKind::App);

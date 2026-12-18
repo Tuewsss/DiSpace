@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use super::{Candidate, KnownKind, Safety, Source};
+use super::{Candidate, IconRef, KnownKind, Safety, Source};
 
 /// Folder a rule starts from, resolved from the environment when recognition runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub enum Base {
     AppData,
     ProgramData,
     Temp,
+    ProgramFiles,
+    ProgramFilesX86,
 }
 
 impl Base {
@@ -25,6 +27,8 @@ impl Base {
             Base::AppData => "APPDATA",
             Base::ProgramData => "ProgramData",
             Base::Temp => "TEMP",
+            Base::ProgramFiles => "ProgramFiles",
+            Base::ProgramFilesX86 => "ProgramFiles(x86)",
         };
         let value = std::env::var_os(var)?;
         let mut path = PathBuf::from(value);
@@ -44,6 +48,15 @@ struct Rule {
     kind: KnownKind,
     safety: Safety,
     note: &'static str,
+    /// The program whose icon the item shows (the browser of a browser cache).
+    icon: Option<(Base, &'static str)>,
+}
+
+impl Rule {
+    const fn icon(mut self, base: Base, rel: &'static str) -> Rule {
+        self.icon = Some((base, rel));
+        self
+    }
 }
 
 const fn rule(
@@ -61,14 +74,20 @@ const fn rule(
         kind,
         safety,
         note,
+        icon: None,
     }
 }
 
-use Base::{AppData, LocalAppData, ProgramData, SystemDrive, SystemRoot, Temp};
+use Base::{
+    AppData, LocalAppData, ProgramData, ProgramFiles, ProgramFilesX86, SystemDrive, SystemRoot,
+    Temp,
+};
 use KnownKind::{Cache, System};
 use Safety::{Caution, Keep, Safe};
 
 const BROWSER_CACHE: &str = "O navegador recria o cache. Feche o navegador antes de limpar.";
+const CHROME: &str = r"Google\Chrome\Application\chrome.exe";
+const EDGE: &str = r"Microsoft\Edge\Application\msedge.exe";
 const SHADER_CACHE: &str = "O driver de vídeo recria esses arquivos; os jogos podem demorar um pouco mais para abrir na primeira vez.";
 
 /// More specific paths first: when two rules hit the same folder, the first one wins.
@@ -112,15 +131,23 @@ const RULES: &[Rule] = &[
         "Arquivos temporários; o que estiver em uso o Windows não deixa apagar."),
     rule(LocalAppData, r"Microsoft\Windows\INetCache", "Cache da internet", Cache, Safe,
         "Cache de páginas e downloads do Windows."),
-    rule(LocalAppData, r"Google\Chrome\User Data\*\Cache", "Cache do Chrome", Cache, Safe, BROWSER_CACHE),
-    rule(LocalAppData, r"Google\Chrome\User Data\*\Code Cache", "Cache de código do Chrome", Cache, Safe, BROWSER_CACHE),
-    rule(LocalAppData, r"Google\Chrome\User Data\*\GPUCache", "Cache de GPU do Chrome", Cache, Safe, BROWSER_CACHE),
-    rule(LocalAppData, r"Microsoft\Edge\User Data\*\Cache", "Cache do Edge", Cache, Safe, BROWSER_CACHE),
-    rule(LocalAppData, r"Microsoft\Edge\User Data\*\Code Cache", "Cache de código do Edge", Cache, Safe, BROWSER_CACHE),
-    rule(LocalAppData, r"Microsoft\Edge\User Data\*\GPUCache", "Cache de GPU do Edge", Cache, Safe, BROWSER_CACHE),
-    rule(LocalAppData, r"Mozilla\Firefox\Profiles\*\cache2", "Cache do Firefox", Cache, Safe, BROWSER_CACHE),
+    rule(LocalAppData, r"Google\Chrome\User Data\*\Cache", "Cache do Chrome", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFiles, CHROME),
+    rule(LocalAppData, r"Google\Chrome\User Data\*\Code Cache", "Cache de código do Chrome", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFiles, CHROME),
+    rule(LocalAppData, r"Google\Chrome\User Data\*\GPUCache", "Cache de GPU do Chrome", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFiles, CHROME),
+    rule(LocalAppData, r"Microsoft\Edge\User Data\*\Cache", "Cache do Edge", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFilesX86, EDGE),
+    rule(LocalAppData, r"Microsoft\Edge\User Data\*\Code Cache", "Cache de código do Edge", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFilesX86, EDGE),
+    rule(LocalAppData, r"Microsoft\Edge\User Data\*\GPUCache", "Cache de GPU do Edge", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFilesX86, EDGE),
+    rule(LocalAppData, r"Mozilla\Firefox\Profiles\*\cache2", "Cache do Firefox", Cache, Safe, BROWSER_CACHE)
+        .icon(ProgramFiles, r"Mozilla Firefox\firefox.exe"),
     rule(AppData, r"discord\Cache", "Cache do Discord", Cache, Safe,
-        "O Discord recria o cache. Feche o Discord antes de limpar."),
+        "O Discord recria o cache. Feche o Discord antes de limpar.")
+        .icon(LocalAppData, r"Discord\app.ico"),
     rule(LocalAppData, r"NVIDIA\DXCache", "Cache de shaders da NVIDIA", Cache, Safe, SHADER_CACHE),
     rule(LocalAppData, r"NVIDIA\GLCache", "Cache de shaders da NVIDIA", Cache, Safe, SHADER_CACHE),
     rule(LocalAppData, r"AMD\DxCache", "Cache de shaders da AMD", Cache, Safe, SHADER_CACHE),
@@ -134,10 +161,12 @@ pub fn candidates_with(base: impl Fn(Base) -> Option<PathBuf>) -> Vec<Candidate>
         .filter_map(|rule| {
             let mut path = base(rule.base)?;
             path.extend(rule.rel.split('\\').filter(|c| !c.is_empty()));
-            Some(
-                Candidate::new(path, rule.name, rule.kind, Source::Rule)
-                    .safety(rule.safety, rule.note),
-            )
+            let mut candidate = Candidate::new(path, rule.name, rule.kind, Source::Rule)
+                .safety(rule.safety, rule.note);
+            candidate.icon = rule
+                .icon
+                .and_then(|(icon_base, rel)| Some(IconRef::new(base(icon_base)?.join(rel))));
+            Some(candidate)
         })
         .collect()
 }

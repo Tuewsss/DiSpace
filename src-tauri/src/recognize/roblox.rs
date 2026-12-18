@@ -5,17 +5,31 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Candidate, KnownKind, Safety, Source};
+use super::{Candidate, IconRef, KnownKind, Safety, Source};
 
 const PUBLISHER: &str = "Roblox Corporation";
 
-/// Roblox, its versions in use (`current`: folder and name) and the old ones. Without
-/// `current` no folder is called old, since it is then unknown which one is in use.
-pub fn candidates_in(root: &Path, current: &[(PathBuf, &str)]) -> Vec<Candidate> {
+/// A version folder in use: where it is, its name and its program.
+pub struct InUse {
+    pub dir: PathBuf,
+    pub name: &'static str,
+    pub exe: &'static str,
+}
+
+/// Roblox, its versions in use and the old ones. Without `current` no folder is called old,
+/// since it is then unknown which one is in use. Every item shows the first program's icon.
+pub fn candidates_in(root: &Path, current: &[InUse]) -> Vec<Candidate> {
+    let main_icon = current.first().map(|v| v.dir.join(v.exe));
+    let with_icon = |mut candidate: Candidate| {
+        candidate.icon = main_icon.clone().map(IconRef::new);
+        candidate
+    };
     let mut out: Vec<Candidate> = current
         .iter()
-        .map(|(dir, name)| {
-            Candidate::new(dir.clone(), name, KnownKind::App, Source::Roblox).publisher(PUBLISHER)
+        .map(|v| {
+            Candidate::new(v.dir.clone(), v.name, KnownKind::App, Source::Roblox)
+                .publisher(PUBLISHER)
+                .icon(v.dir.join(v.exe))
         })
         .collect();
     if !current.is_empty()
@@ -23,7 +37,7 @@ pub fn candidates_in(root: &Path, current: &[(PathBuf, &str)]) -> Vec<Candidate>
     {
         let in_use: Vec<String> = current
             .iter()
-            .filter_map(|(dir, _)| dir.file_name())
+            .filter_map(|v| v.dir.file_name())
             .map(|name| name.to_string_lossy().to_lowercase())
             .collect();
         for entry in entries.flatten() {
@@ -32,7 +46,7 @@ pub fn candidates_in(root: &Path, current: &[(PathBuf, &str)]) -> Vec<Candidate>
                 && !in_use.contains(&name)
                 && entry.file_type().is_ok_and(|t| t.is_dir())
             {
-                out.push(
+                out.push(with_icon(
                     Candidate::new(
                         entry.path(),
                         "Versão antiga do Roblox",
@@ -43,14 +57,14 @@ pub fn candidates_in(root: &Path, current: &[(PathBuf, &str)]) -> Vec<Candidate>
                         Safety::Safe,
                         "Sobrou de uma atualização; o Roblox usa só a versão mais nova.",
                     ),
-                );
+                ));
             }
         }
     }
-    out.push(
+    out.push(with_icon(
         Candidate::new(root.to_path_buf(), "Roblox", KnownKind::App, Source::Roblox)
             .publisher(PUBLISHER),
-    );
+    ));
     out
 }
 
@@ -67,16 +81,16 @@ pub fn candidates() -> Vec<Candidate> {
         return Vec::new();
     }
     const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
-    let current: Vec<(PathBuf, &str)> = [
-        ("roblox-player", "Roblox Player"),
-        ("roblox-studio", "Roblox Studio"),
+    let current: Vec<InUse> = [
+        ("roblox-player", "Roblox Player", "RobloxPlayerBeta.exe"),
+        ("roblox-studio", "Roblox Studio", "RobloxStudioBeta.exe"),
     ]
     .into_iter()
-    .filter_map(|(key, name)| {
+    .filter_map(|(key, name, exe)| {
         let location = Key::open(Hive::CurrentUser, &format!(r"{UNINSTALL}\{key}"))?
             .string("InstallLocation")?;
         let dir = PathBuf::from(location.trim().trim_end_matches('\\'));
-        dir.is_dir().then_some((dir, name))
+        dir.is_dir().then_some(InUse { dir, name, exe })
     })
     .collect();
     candidates_in(&root, &current)
@@ -95,7 +109,21 @@ mod tests {
         }
         fs::write(root.join("Versions/RobloxStudioInstaller.exe"), b"x").expect("write");
         let player = root.join("Versions").join("Version-AAA");
-        let found = candidates_in(root, &[(player.clone(), "Roblox Player")]);
+        let found = candidates_in(
+            root,
+            &[InUse {
+                dir: player.clone(),
+                name: "Roblox Player",
+                exe: "RobloxPlayerBeta.exe",
+            }],
+        );
+        // Every item shows the player's icon.
+        let icon = player.join("RobloxPlayerBeta.exe");
+        assert!(
+            found
+                .iter()
+                .all(|c| c.icon.as_ref().map(|i| &i.path) == Some(&icon))
+        );
 
         let names: Vec<(&str, KnownKind)> =
             found.iter().map(|c| (c.name.as_str(), c.kind)).collect();

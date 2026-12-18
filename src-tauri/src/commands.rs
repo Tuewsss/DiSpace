@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
@@ -266,6 +266,23 @@ pub fn get_known_items(
     state: State<'_, AppState>,
 ) -> Result<Vec<KnownEntry>, String> {
     with_tree(&state, |tree| Ok(tree.known_items(kind))).map_err(|e| e.to_string())
+}
+
+/// The icon of a recognized item as PNG bytes, read from the program on disk; empty when it
+/// has none (the UI then draws its own). Off the main thread: a sleeping disk can be slow.
+#[tauri::command]
+pub async fn get_icon(key: String, size: u32, app: AppHandle) -> Result<Response, String> {
+    let size = size.clamp(16, 256);
+    let icon = with_tree(&app.state::<AppState>(), |tree| {
+        Ok(tree.known.icon(&key).cloned())
+    })
+    .map_err(|e| e.to_string())?;
+    let png = tauri::async_runtime::spawn_blocking(move || {
+        icon.and_then(|icon| recognize::load_png(&icon, size))
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(Response::new(png.unwrap_or_default()))
 }
 
 /// Opens the Windows Security page where DiSpace can be allowed through "Controlled folder access".

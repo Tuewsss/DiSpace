@@ -395,14 +395,38 @@ mod tests {
             *rank < 15 || !matches!(item.source, Source::Registry | Source::Rule)
         });
         for (_, (size, item)) in shown {
+            let icon = item
+                .icon
+                .as_deref()
+                .and_then(|key| known.icon(key))
+                .and_then(|icon| icon.path.file_name())
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
             println!(
-                "  {:>7.1} GiB  {:?}/{:?}  {}",
+                "  {:>7.1} GiB  {:?}/{:?}  {}  [{icon}]",
                 *size as f64 / (1u64 << 30) as f64,
                 item.kind,
                 item.source,
                 item.name
             );
         }
+
+        // Every icon, as the UI would ask for them.
+        let started = std::time::Instant::now();
+        let keys: Vec<&str> = items.iter().filter_map(|i| i.icon.as_deref()).collect();
+        let loaded = keys
+            .iter()
+            .filter_map(|key| known.icon(key))
+            .filter_map(|icon| crate::recognize::load_png(icon, 32))
+            .collect::<Vec<_>>();
+        println!(
+            "icons: {} of {} items have one, {} loaded ({} KiB) in {:.1} ms",
+            keys.len(),
+            items.len(),
+            loaded.len(),
+            loaded.iter().map(Vec::len).sum::<usize>() / 1024,
+            started.elapsed().as_secs_f64() * 1000.0
+        );
 
         fn count(node: &crate::tree::TreemapNode) -> usize {
             1 + node.children.iter().map(count).sum::<usize>()

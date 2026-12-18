@@ -40,6 +40,7 @@ pub fn run() {
             commands::top_files,
             commands::top_extensions,
             commands::get_known_items,
+            commands::get_icon,
             commands::reveal_in_explorer,
             commands::move_to_trash,
             commands::open_ransomware_settings,

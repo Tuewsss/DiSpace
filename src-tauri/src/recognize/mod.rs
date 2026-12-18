@@ -6,8 +6,10 @@
 //! scan and rescan.
 
 mod epic;
+mod icon;
 mod installed;
 mod launchers;
+mod png;
 #[cfg(windows)]
 mod registry;
 mod roblox;
@@ -21,6 +23,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::tree::{NodeId, ScanTree};
+
+pub use icon::{IconRef, load_png};
 
 /// Mirrored by `KnownKind` in `src/lib/api.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +98,8 @@ pub struct Candidate {
     /// The path came from another program's data (the registry, a manifest): dropped when it
     /// points at a shared folder, since one broken entry would otherwise label a huge folder.
     pub external: bool,
+    /// Where its icon is, when the source knows it; otherwise a program inside the folder.
+    pub icon: Option<IconRef>,
 }
 
 impl Candidate {
@@ -114,11 +120,18 @@ impl Candidate {
             uninstall: None,
             last_used: None,
             external: false,
+            icon: None,
         }
     }
 
     pub fn external(mut self) -> Candidate {
         self.external = true;
+        self
+    }
+
+    /// The icon of the program at `path`.
+    pub fn icon(mut self, path: PathBuf) -> Candidate {
+        self.icon = Some(IconRef::new(path));
         self
     }
 
@@ -148,6 +161,8 @@ pub struct KnownItem {
     pub uninstall: Option<Uninstall>,
     /// Unix seconds, when the source knows it (Steam's last played).
     pub last_used: Option<i64>,
+    /// Key for `get_icon`; `None` when no program icon was found.
+    pub icon: Option<String>,
 }
 
 /// What a list row or treemap block shows of a recognized item. Mirrored by `KnownBadge`
@@ -158,6 +173,7 @@ pub struct KnownBadge {
     pub name: String,
     pub kind: KnownKind,
     pub source: Source,
+    pub icon: Option<String>,
 }
 
 /// The recognized items of one tree, looked up by node.
@@ -165,6 +181,8 @@ pub struct KnownBadge {
 pub struct Known {
     items: Vec<KnownItem>,
     by_node: HashMap<NodeId, usize>,
+    /// Where each icon key of `items` points.
+    icons: HashMap<String, IconRef>,
 }
 
 impl Known {
@@ -177,11 +195,17 @@ impl Known {
             name: item.name.clone(),
             kind: item.kind,
             source: item.source,
+            icon: item.icon.clone(),
         })
     }
 
     pub fn items(&self) -> &[KnownItem] {
         &self.items
+    }
+
+    /// The file behind an icon key.
+    pub fn icon(&self, key: &str) -> Option<&IconRef> {
+        self.icons.get(key)
     }
 }
 
@@ -286,6 +310,20 @@ pub fn index(tree: &ScanTree, candidates: Vec<Candidate>) -> Known {
                 Some(part) => format!("{} ({part})", candidate.name),
                 None => candidate.name.clone(),
             };
+            let has_programs = matches!(
+                candidate.kind,
+                KnownKind::Game | KnownKind::App | KnownKind::Launcher
+            );
+            let icon = candidate.icon.clone().or_else(|| {
+                has_programs
+                    .then(|| icon::best_exe(tree, node_id, &name))
+                    .flatten()
+            });
+            let icon = icon.map(|icon| {
+                let key = icon.key();
+                known.icons.insert(key.clone(), icon);
+                key
+            });
             known.by_node.insert(node_id, known.items.len());
             known.items.push(KnownItem {
                 node_id,
@@ -297,6 +335,7 @@ pub fn index(tree: &ScanTree, candidates: Vec<Candidate>) -> Known {
                 note: candidate.note.clone(),
                 uninstall: candidate.uninstall.clone(),
                 last_used: candidate.last_used,
+                icon,
             });
         }
     }
@@ -503,10 +542,12 @@ mod tests {
             note: None,
             uninstall: Some(Uninstall::SteamUri { app_id: 730 }),
             last_used: Some(1),
+            icon: Some("00ff".into()),
         };
         let json = serde_json::to_string(&item).expect("json");
         assert!(json.contains(r#""nodeId":4"#) && json.contains(r#""lastUsed":1"#));
         assert!(json.contains(r#""uninstall":{"kind":"steamUri","appId":730}"#));
         assert!(json.contains(r#""kind":"game""#) && json.contains(r#""source":"steam""#));
+        assert!(json.contains(r#""icon":"00ff""#));
     }
 }

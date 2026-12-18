@@ -27,7 +27,15 @@ Medido no build de release (v0.1.0), varrendo o `C:\` inteiro de um SSD NVMe, se
 | `C:\`, 436 GiB usados | 1,53 milhão | 344 mil | 82,6 s | 7,7 s |
 
 A primeira varredura depende quase só da leitura do disco; a seguinte aproveita o cache do Windows.
-Para medir no seu PC:
+
+Memória (mesmo `C:\`, 1,9 milhão de itens, medida pelo teste abaixo):
+
+| Versão | Pico durante a varredura | Depois da varredura (só a árvore) |
+|---|---|---|
+| 0.2.0 | 330 MiB | 277 MiB |
+| árvore compacta (nomes num bloco só, 40 bytes por item) | 263 MiB | 144 MiB |
+
+Para medir no seu PC (o teste mostra tempo e memória):
 
 ```sh
 cd src-tauri

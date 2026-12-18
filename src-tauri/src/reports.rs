@@ -66,9 +66,9 @@ impl ScanTree {
             let Some(node) = self.node(current) else {
                 continue;
             };
-            match node.kind {
+            match node.kind() {
                 NodeKind::File => visit(current, node),
-                NodeKind::Dir => stack.extend_from_slice(&node.children),
+                NodeKind::Dir => stack.extend_from_slice(self.children_of(node)),
                 NodeKind::Skipped(_) => {}
             }
         }
@@ -101,7 +101,7 @@ impl ScanTree {
         for (_, file) in best {
             let node = self.require(file)?;
             let folder = node
-                .parent
+                .parent()
                 .and_then(|parent| self.full_path(parent))
                 .map(|p| p.display().to_string())
                 .unwrap_or_default();
@@ -118,11 +118,11 @@ impl ScanTree {
         self.require_alive(id)?;
         let mut tallies: HashMap<Box<str>, Tally> = HashMap::new();
         let mut buf = [0u8; MAX_EXTENSION];
-        self.for_each_file(id, |_, node| {
-            let ext = category::lower_extension(&node.name, &mut buf).unwrap_or("");
+        self.for_each_file(id, |file, node| {
+            let ext = category::lower_extension(self.name_of(node), &mut buf).unwrap_or("");
             let add = |tally: &mut Tally| {
                 tally.size += node.size;
-                tally.allocated += node.allocated;
+                tally.allocated += self.allocated_of(file);
                 tally.files = tally.files.saturating_add(1);
             };
             // Look up by &str first: a key is allocated only for a new extension.
@@ -220,11 +220,10 @@ mod tests {
     fn top_files_stays_inside_the_folder() {
         let (_dir, tree) = sample();
         let x = tree
-            .root_node()
-            .children
+            .children_of(tree.root_node())
             .iter()
             .copied()
-            .find(|&c| tree.node(c).is_some_and(|n| &*n.name == "x"));
+            .find(|&c| tree.node(c).is_some_and(|n| tree.name_of(n) == "x"));
         let top = tree.top_files(x.expect("x"), 10).expect("top files");
         let names: Vec<&str> = top.iter().map(|f| f.node.name.as_str()).collect();
         assert_eq!(names, ["old.jpg"]);

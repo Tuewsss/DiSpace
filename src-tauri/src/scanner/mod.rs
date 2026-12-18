@@ -118,7 +118,7 @@ where
 
             progress.start_finalizing();
             let tree =
-                finalize::build_tree(root, root_modified, entries, progress, cluster.is_some());
+                finalize::build_tree(root, root_modified, entries, progress, cluster.is_some())?;
             if cancel.load(Relaxed) {
                 return Err(AppError::Cancelled);
             }
@@ -156,37 +156,38 @@ mod tests {
     }
 
     fn child_named<'a>(tree: &'a ScanTree, parent: NodeId, name: &str) -> &'a crate::tree::Node {
-        tree.nodes[parent as usize]
-            .children
+        tree.children_of(&tree.nodes[parent as usize])
             .iter()
             .map(|&c| &tree.nodes[c as usize])
-            .find(|n| &*n.name == name)
+            .find(|n| tree.name_of(n) == name)
             .unwrap_or_else(|| panic!("child {name} not found"))
+    }
+
+    fn id_named(tree: &ScanTree, name: &str) -> NodeId {
+        tree.nodes
+            .iter()
+            .position(|n| tree.name_of(n) == name)
+            .unwrap_or_else(|| panic!("{name} not found")) as NodeId
     }
 
     /// Every folder's size equals the sum of its children, and parent links are consistent.
     fn assert_consistent(tree: &ScanTree) {
         for (id, node) in tree.nodes.iter().enumerate() {
-            let sum: u64 = node
-                .children
-                .iter()
-                .map(|&c| tree.nodes[c as usize].size)
-                .sum();
-            if node.kind == NodeKind::Dir {
-                assert_eq!(node.size, sum, "size of {}", node.name);
-            }
-            for &c in &node.children {
-                assert_eq!(tree.nodes[c as usize].parent, Some(id as NodeId));
-            }
-            let sizes: Vec<u64> = node
-                .children
+            let children = tree.children_of(node);
+            let name = tree.name_of(node);
+            let sizes: Vec<u64> = children
                 .iter()
                 .map(|&c| tree.nodes[c as usize].size)
                 .collect();
+            if node.kind() == NodeKind::Dir {
+                assert_eq!(node.size, sizes.iter().sum::<u64>(), "size of {name}");
+            }
+            for &c in children {
+                assert_eq!(tree.nodes[c as usize].parent(), Some(id as NodeId));
+            }
             assert!(
                 sizes.windows(2).all(|w| w[0] >= w[1]),
-                "children of {} not sorted",
-                node.name
+                "children of {name} not sorted"
             );
         }
     }
@@ -210,10 +211,10 @@ mod tests {
         assert_eq!((out.files, out.dirs, out.skipped), (4, 5, 0));
         assert_eq!(tree.nodes.len(), 4 + 5);
 
-        let names: Vec<&str> = r
-            .children
+        let names: Vec<&str> = tree
+            .children_of(r)
             .iter()
-            .map(|&c| &*tree.nodes[c as usize].name)
+            .map(|&c| tree.name_of(&tree.nodes[c as usize]))
             .collect();
         assert_eq!(names, ["big", "a.bin", "small", "empty"]);
 
@@ -228,11 +229,7 @@ mod tests {
         write_file(&dir.path().join("x/y/z.txt"), 1);
         let out = scan_quiet(dir.path());
         let tree = &out.tree;
-        let z = tree
-            .nodes
-            .iter()
-            .position(|n| &*n.name == "z.txt")
-            .expect("z.txt node") as NodeId;
+        let z = id_named(tree, "z.txt");
         assert_eq!(
             tree.full_path(z),
             Some(dir.path().join("x").join("y").join("z.txt"))
@@ -300,20 +297,61 @@ mod tests {
         assert!(json.contains(r#""elapsedMs":5"#) && json.contains(r#""totalBytes":9"#));
     }
 
+    /// Memory of this process in MiB: (peak working set, current working set, private bytes).
+    #[cfg(windows)]
+    fn memory_mib() -> (f64, f64, f64) {
+        use windows::Win32::System::ProcessStatus::{
+            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+        };
+        use windows::Win32::System::Threading::GetCurrentProcess;
+
+        let mut counters = PROCESS_MEMORY_COUNTERS::default();
+        let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        // SAFETY: `counters` is a valid, writable struct of `size` bytes; the pseudo handle
+        // of the current process needs no closing.
+        unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, size) }
+            .expect("GetProcessMemoryInfo");
+        let mib = |bytes: usize| bytes as f64 / (1u64 << 20) as f64;
+        (
+            mib(counters.PeakWorkingSetSize),
+            mib(counters.WorkingSetSize),
+            mib(counters.PagefileUsage),
+        )
+    }
+
     /// Manual benchmark of the whole system drive (not run by default):
     /// `cargo test --release -- --ignored --nocapture scan_system_drive`
     /// With `DISPACE_BENCH_STD=1` it lists folders with `std::fs::read_dir` instead of
     /// `FindFirstFileExW`, to compare both (on a cold disk, right after a restart).
+    /// It also prints the memory of the test process: peak during the scan, and what is
+    /// left afterwards while only the finished tree is alive.
     #[cfg(windows)]
     #[test]
     #[ignore = "slow: scans the whole system drive"]
     fn scan_system_drive() {
         let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
         let root = PathBuf::from(format!("{system}\\"));
+        let (_, _, private_before) = memory_mib();
         let started = std::time::Instant::now();
         let out = scan_quiet(&root);
         let elapsed = started.elapsed();
+        let (peak, working, private) = memory_mib();
+        println!(
+            "memory: peak working set {peak:.0} MiB; after the scan {working:.0} MiB working set, \
+             {private:.0} MiB private ({:.0} MiB more than before the scan)",
+            private - private_before,
+        );
+        let mib = |bytes: usize| bytes as f64 / (1u64 << 20) as f64;
         let tree = &out.tree;
+        println!(
+            "tree: Node {} bytes each; nodes {:.0} MiB, names {:.0} MiB, children {:.0} MiB, \
+             allocated {:.0} MiB",
+            std::mem::size_of::<crate::tree::Node>(),
+            mib(tree.nodes.capacity() * std::mem::size_of::<crate::tree::Node>()),
+            mib(tree.names.capacity()),
+            mib(tree.children.capacity() * std::mem::size_of::<NodeId>()),
+            mib(tree.allocated.capacity() * 8),
+        );
         let listing = if std::env::var_os("DISPACE_BENCH_STD").is_some_and(|v| v == "1") {
             "std::fs::read_dir"
         } else {
@@ -357,11 +395,13 @@ mod tests {
         let out = scan(dir.path(), true, &AtomicBool::new(false), |_| {}).expect("scan");
         let tree = &out.tree;
         assert!(tree.has_allocated);
-        let root = tree.root_node();
-        assert_eq!(root.allocated % cluster, 0);
-        assert!(root.allocated >= root.size);
+        let allocated = tree.allocated_of(tree.root);
+        assert_eq!(allocated % cluster, 0);
+        assert!(allocated >= tree.root_node().size);
         let info = tree.get_node(tree.root).expect("root").node;
-        assert_eq!(info.allocated, Some(root.allocated));
+        assert_eq!(info.allocated, Some(allocated));
+        let one = id_named(tree, "one.bin");
+        assert!(tree.allocated_of(one) >= 10_000);
 
         let plain = scan_quiet(dir.path());
         assert!(!plain.tree.has_allocated);
@@ -396,13 +436,9 @@ mod tests {
 
         let out = scan_quiet(root);
         let tree = &out.tree;
-        let data = tree
-            .nodes
-            .iter()
-            .position(|n| &*n.name == "data")
-            .expect("data") as NodeId;
+        let data = id_named(tree, "data");
         let junction = child_named(tree, data, "loop");
-        assert_eq!(junction.kind, NodeKind::Skipped(SkipReason::ReparsePoint));
+        assert_eq!(junction.kind(), NodeKind::Skipped(SkipReason::ReparsePoint));
         assert_eq!(junction.size, 0);
         assert_eq!(tree.root_node().size, 1_000);
         assert_eq!(out.skipped, 1);
@@ -442,7 +478,7 @@ mod tests {
 
         let tree = &out.tree;
         let node = child_named(tree, tree.root, "locked");
-        assert_eq!(node.kind, NodeKind::Skipped(SkipReason::AccessDenied));
+        assert_eq!(node.kind(), NodeKind::Skipped(SkipReason::AccessDenied));
         assert_eq!(tree.root_node().size, 10);
         assert_eq!(out.skipped, 1);
         assert_consistent(tree);

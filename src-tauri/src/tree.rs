@@ -29,34 +29,124 @@ pub enum NodeKind {
     Skipped(SkipReason),
 }
 
-#[derive(Debug, Clone)]
+impl NodeKind {
+    fn pack(self) -> u8 {
+        match self {
+            NodeKind::File => 0,
+            NodeKind::Dir => 1,
+            NodeKind::Skipped(SkipReason::AccessDenied) => 2,
+            NodeKind::Skipped(SkipReason::ReparsePoint) => 3,
+            NodeKind::Skipped(SkipReason::Error) => 4,
+        }
+    }
+
+    fn unpack(code: u8) -> NodeKind {
+        match code {
+            0 => NodeKind::File,
+            1 => NodeKind::Dir,
+            2 => NodeKind::Skipped(SkipReason::AccessDenied),
+            3 => NodeKind::Skipped(SkipReason::ReparsePoint),
+            _ => NodeKind::Skipped(SkipReason::Error),
+        }
+    }
+}
+
+/// Marks "no parent" in [`Node`] (the root, or an entry cut from the tree).
+const NO_PARENT: NodeId = NodeId::MAX;
+
+/// Packs a last write time into 4 bytes: unix seconds, 0 when unknown (times before 1970
+/// count as unknown; `u32` lasts until 2106).
+pub(crate) fn pack_time(time: Option<i64>) -> u32 {
+    match time {
+        Some(secs) if secs > 0 => u32::try_from(secs).unwrap_or(u32::MAX),
+        _ => 0,
+    }
+}
+
+/// One entry of the arena: 40 bytes and no heap allocation of its own. The name lives in
+/// [`ScanTree::names`] and the list of children in [`ScanTree::children`]; read them through
+/// [`ScanTree::name_of`] and [`ScanTree::children_of`].
+#[derive(Debug, Clone, Copy)]
 pub struct Node {
-    /// Only the entry name, not the full path (saves memory). The root holds the scanned path.
-    pub name: Box<str>,
-    pub parent: Option<NodeId>,
-    pub kind: NodeKind,
     /// Logical size for files; sum of the children for folders; 0 for skipped entries.
     pub size: u64,
-    /// Size on disk (clusters, compression, cloud files), summed like `size`.
-    /// 0 everywhere when the scan did not measure it (see [`ScanTree::has_allocated`]).
-    pub allocated: u64,
+    /// Byte range of the name in [`ScanTree::names`]. Only the entry name, not the full
+    /// path; the root holds the scanned path.
+    pub(crate) name_off: u32,
+    pub(crate) name_len: u32,
+    /// [`NO_PARENT`] for the root and for entries cut from the tree.
+    pub(crate) parent: NodeId,
+    /// Range in [`ScanTree::children`], sorted by size, largest first.
+    pub(crate) first_child: u32,
+    pub(crate) child_count: u32,
     /// Number of files inside (recursive). 0 for files and skipped entries.
     pub file_count: u32,
-    /// Sorted by size, largest first.
-    pub children: Vec<NodeId>,
-    /// Last write time, as a unix timestamp in seconds.
-    pub modified: Option<i64>,
+    /// See [`pack_time`].
+    pub(crate) modified: u32,
+    /// See [`NodeKind::pack`].
+    kind: u8,
     /// By extension for files; the category holding most bytes for folders.
     pub category: Category,
+}
+
+impl Node {
+    pub(crate) fn new(kind: NodeKind, parent: Option<NodeId>, modified: Option<i64>) -> Node {
+        Node {
+            size: 0,
+            name_off: 0,
+            name_len: 0,
+            parent: parent.unwrap_or(NO_PARENT),
+            first_child: 0,
+            child_count: 0,
+            file_count: 0,
+            modified: pack_time(modified),
+            kind: kind.pack(),
+            category: Category::Other,
+        }
+    }
+
+    pub fn kind(&self) -> NodeKind {
+        NodeKind::unpack(self.kind)
+    }
+
+    pub fn parent(&self) -> Option<NodeId> {
+        (self.parent != NO_PARENT).then_some(self.parent)
+    }
+
+    pub(crate) fn set_parent(&mut self, parent: Option<NodeId>) {
+        self.parent = parent.unwrap_or(NO_PARENT);
+    }
+
+    /// Last write time, as a unix timestamp in seconds.
+    pub fn modified(&self) -> Option<i64> {
+        (self.modified != 0).then_some(i64::from(self.modified))
+    }
+
+    /// Number of direct children.
+    pub fn child_count(&self) -> u32 {
+        self.child_count
+    }
+
+    pub(crate) fn child_range(&self) -> std::ops::Range<usize> {
+        let first = self.first_child as usize;
+        first..first + self.child_count as usize
+    }
 }
 
 #[derive(Debug)]
 pub struct ScanTree {
     /// Arena; a `NodeId` is an index into it.
     pub nodes: Vec<Node>,
+    /// Every name, one after the other (see [`Node::name_off`]).
+    pub(crate) names: String,
+    /// Every list of children, one after the other (see [`Node::first_child`]).
+    pub(crate) children: Vec<NodeId>,
+    /// Size on disk of each node (clusters, compression, cloud files), summed like `size`.
+    /// Empty when the scan did not measure it (see [`ScanTree::has_allocated`]).
+    pub(crate) allocated: Vec<u64>,
     pub root: NodeId,
     pub root_path: PathBuf,
-    /// Whether `Node::allocated` was measured by the scan.
+    /// Whether the size on disk was measured by the scan.
     pub has_allocated: bool,
 }
 
@@ -147,6 +237,24 @@ impl ScanTree {
         self.nodes.get(id as usize)
     }
 
+    /// The name of `node` (the scanned path for the root).
+    pub fn name_of(&self, node: &Node) -> &str {
+        let start = node.name_off as usize;
+        self.names
+            .get(start..start + node.name_len as usize)
+            .unwrap_or("")
+    }
+
+    /// The children of `node`, largest first.
+    pub fn children_of(&self, node: &Node) -> &[NodeId] {
+        self.children.get(node.child_range()).unwrap_or(&[])
+    }
+
+    /// Size on disk of `id`; 0 when the scan did not measure it.
+    pub fn allocated_of(&self, id: NodeId) -> u64 {
+        self.allocated.get(id as usize).copied().unwrap_or(0)
+    }
+
     pub(crate) fn require(&self, id: NodeId) -> AppResult<&Node> {
         self.node(id).ok_or(AppError::NodeNotFound(id))
     }
@@ -160,7 +268,7 @@ impl ScanTree {
             if current == self.root {
                 return true;
             }
-            match self.node(current).and_then(|n| n.parent) {
+            match self.node(current).and_then(Node::parent) {
                 Some(parent) => current = parent,
                 None => return false,
             }
@@ -179,22 +287,22 @@ impl ScanTree {
     }
 
     pub(crate) fn info(&self, id: NodeId, node: &Node) -> NodeInfo {
-        let (kind, skip_reason) = match node.kind {
+        let (kind, skip_reason) = match node.kind() {
             NodeKind::File => (EntryKind::File, None),
             NodeKind::Dir => (EntryKind::Dir, None),
             NodeKind::Skipped(reason) => (EntryKind::Skipped, Some(reason)),
         };
         NodeInfo {
             id,
-            parent: node.parent,
-            name: node.name.to_string(),
+            parent: node.parent(),
+            name: self.name_of(node).to_string(),
             kind,
             skip_reason,
             size: node.size,
-            allocated: self.has_allocated.then_some(node.allocated),
+            allocated: self.has_allocated.then(|| self.allocated_of(id)),
             file_count: node.file_count,
-            child_count: u32::try_from(node.children.len()).unwrap_or(u32::MAX),
-            modified: node.modified,
+            child_count: node.child_count,
+            modified: node.modified(),
             category: node.category,
         }
     }
@@ -236,7 +344,7 @@ impl ScanTree {
             merged_count: 0,
             children: Vec::new(),
         };
-        if depth == 0 || node.children.is_empty() {
+        if depth == 0 || node.child_count == 0 {
             return Ok(out);
         }
 
@@ -253,7 +361,7 @@ impl ScanTree {
             children: Vec::new(),
         };
         // Children are sorted by size, largest first: once one is below the cut, so is the rest.
-        for &child_id in &node.children {
+        for &child_id in self.children_of(node) {
             let child = self.require(child_id)?;
             if child.size >= cut {
                 out.children.push(self.treemap_node(
@@ -266,7 +374,7 @@ impl ScanTree {
             } else if child.size > 0 {
                 merged.size += child.size;
                 merged.merged_count += 1;
-                merged.file_count = merged.file_count.saturating_add(match child.kind {
+                merged.file_count = merged.file_count.saturating_add(match child.kind() {
                     NodeKind::File => 1,
                     _ => child.file_count,
                 });
@@ -296,7 +404,8 @@ impl ScanTree {
     pub fn get_children(&self, id: NodeId, limit: u32) -> AppResult<Children> {
         let node = self.require_alive(id)?;
         let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-        let (shown, rest) = node.children.split_at(limit.min(node.children.len()));
+        let children = self.children_of(node);
+        let (shown, rest) = children.split_at(limit.min(children.len()));
 
         let mut items = Vec::with_capacity(shown.len());
         for &child in shown {
@@ -313,7 +422,7 @@ impl ScanTree {
             for &child in rest {
                 let child = self.require(child)?;
                 others.size += child.size;
-                others.file_count = others.file_count.saturating_add(match child.kind {
+                others.file_count = others.file_count.saturating_add(match child.kind() {
                     NodeKind::File => 1,
                     _ => child.file_count,
                 });
@@ -332,9 +441,9 @@ impl ScanTree {
             let node = self.require(id)?;
             crumbs.push(Crumb {
                 id,
-                name: node.name.to_string(),
+                name: self.name_of(node).to_string(),
             });
-            current = node.parent;
+            current = node.parent();
             // Parent links always point to a smaller index (the arena is built top-down),
             // so this cannot loop; the guard only protects against a corrupted tree.
             if crumbs.len() > self.nodes.len() {
@@ -353,8 +462,8 @@ impl ScanTree {
     pub fn full_path(&self, id: NodeId) -> Option<PathBuf> {
         let mut names = Vec::new();
         let mut current = self.node(id)?;
-        while let Some(parent) = current.parent {
-            names.push(&*current.name);
+        while let Some(parent) = current.parent() {
+            names.push(self.name_of(current));
             current = self.node(parent)?;
         }
         let mut path = self.root_path.clone();
@@ -571,6 +680,25 @@ mod tests {
     }
 
     #[test]
+    fn node_is_small_and_packs_its_fields() {
+        assert!(std::mem::size_of::<Node>() <= 40);
+        for kind in [
+            NodeKind::File,
+            NodeKind::Dir,
+            NodeKind::Skipped(SkipReason::AccessDenied),
+            NodeKind::Skipped(SkipReason::ReparsePoint),
+            NodeKind::Skipped(SkipReason::Error),
+        ] {
+            assert_eq!(Node::new(kind, None, None).kind(), kind);
+        }
+        let node = Node::new(NodeKind::File, Some(7), Some(1_700_000_000));
+        assert_eq!(node.parent(), Some(7));
+        assert_eq!(node.modified(), Some(1_700_000_000));
+        assert_eq!(Node::new(NodeKind::Dir, None, Some(-5)).modified(), None);
+        assert_eq!(Node::new(NodeKind::Dir, None, None).parent(), None);
+    }
+
+    #[test]
     fn folders_take_the_dominant_category() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path();
@@ -583,7 +711,7 @@ mod tests {
         let category_of = |name: &str| {
             tree.nodes
                 .iter()
-                .find(|n| &*n.name == name)
+                .find(|n| tree.name_of(n) == name)
                 .map(|n| n.category)
                 .expect("node")
         };

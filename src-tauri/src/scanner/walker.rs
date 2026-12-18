@@ -11,25 +11,27 @@ use rayon::prelude::*;
 
 use super::progress::Progress;
 use crate::platform;
-use crate::tree::SkipReason;
+use crate::tree::{SkipReason, pack_time};
 
+/// `modified` is packed like in the arena (see [`pack_time`]), to keep this temporary tree
+/// small while the scan runs.
 pub(crate) enum Entry {
     File {
         name: Box<str>,
         size: u64,
         /// Size on disk; 0 when the scan does not measure it.
         allocated: u64,
-        modified: Option<i64>,
+        modified: u32,
     },
     Dir {
         name: Box<str>,
-        modified: Option<i64>,
+        modified: u32,
         children: Vec<Entry>,
     },
     Skipped {
         name: Box<str>,
         reason: SkipReason,
-        modified: Option<i64>,
+        modified: u32,
     },
 }
 
@@ -55,7 +57,7 @@ impl Walker<'_> {
         }
 
         let mut entries = Vec::new();
-        let mut subdirs: Vec<(Box<str>, Option<i64>, PathBuf)> = Vec::new();
+        let mut subdirs: Vec<(Box<str>, u32, PathBuf)> = Vec::new();
         let (mut files, mut bytes, mut skipped) = (0u64, 0u64, 0u64);
 
         platform::list_dir(path, |item| {
@@ -66,6 +68,7 @@ impl Walker<'_> {
                 size,
                 modified,
             } = item;
+            let modified = pack_time(modified);
             // Junctions, symbolic links and mount points (Windows "name surrogate" reparse
             // points) are never followed, so they cannot loop. Other reparse points (e.g.
             // OneDrive placeholders) are regular files/folders.

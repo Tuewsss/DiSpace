@@ -23,8 +23,8 @@ impl ScanTree {
         let node = &self.nodes[id as usize];
         Totals {
             size: node.size,
-            allocated: node.allocated,
-            files: match node.kind {
+            allocated: self.allocated_of(id),
+            files: match node.kind() {
                 NodeKind::File => 1,
                 _ => node.file_count,
             },
@@ -34,23 +34,27 @@ impl ScanTree {
     /// Sorts the children of `parent` again after one of them changed size. The list is
     /// almost sorted already, which the stable sort handles in about linear time.
     fn resort(&mut self, parent: NodeId) {
-        let mut children = std::mem::take(&mut self.nodes[parent as usize].children);
-        children.sort_by_key(|&child| Reverse(self.nodes[child as usize].size));
-        self.nodes[parent as usize].children = children;
+        let range = self.nodes[parent as usize].child_range();
+        let nodes = &self.nodes;
+        if let Some(children) = self.children.get_mut(range) {
+            children.sort_by_key(|&child| Reverse(nodes[child as usize].size));
+        }
     }
 
     /// Replaces `old` by `new` in the totals of `from` and every folder above it.
     fn adjust_up(&mut self, from: Option<NodeId>, old: Totals, new: Totals) {
         let mut current = from;
         while let Some(id) = current {
+            if let Some(allocated) = self.allocated.get_mut(id as usize) {
+                *allocated = allocated.saturating_sub(old.allocated) + new.allocated;
+            }
             let node = &mut self.nodes[id as usize];
             node.size = node.size.saturating_sub(old.size) + new.size;
-            node.allocated = node.allocated.saturating_sub(old.allocated) + new.allocated;
             node.file_count = node
                 .file_count
                 .saturating_sub(old.files)
                 .saturating_add(new.files);
-            let parent = node.parent;
+            let parent = node.parent();
             if let Some(parent) = parent {
                 self.resort(parent);
             }
@@ -62,12 +66,18 @@ impl ScanTree {
     /// Returns what it held.
     pub fn detach(&mut self, id: NodeId) -> AppResult<Totals> {
         self.require_alive(id)?;
-        let Some(parent) = self.nodes[id as usize].parent else {
+        let Some(parent) = self.nodes[id as usize].parent() else {
             return Err(AppError::RootNotAllowed);
         };
         let removed = self.totals(id);
-        self.nodes[parent as usize].children.retain(|&c| c != id);
-        self.nodes[id as usize].parent = None;
+        // Close the gap inside the parent's range; the last slot stays unused.
+        let range = self.nodes[parent as usize].child_range();
+        let children = &mut self.children[range];
+        if let Some(pos) = children.iter().position(|&c| c == id) {
+            children[pos..].rotate_left(1);
+            self.nodes[parent as usize].child_count -= 1;
+        }
+        self.nodes[id as usize].set_parent(None);
         self.adjust_up(Some(parent), removed, Totals::default());
         Ok(removed)
     }
@@ -75,39 +85,59 @@ impl ScanTree {
     /// Replaces the contents of folder `id` with `fresh`, a new scan of that same folder.
     pub fn graft(&mut self, id: NodeId, fresh: ScanTree) -> AppResult<()> {
         let node = self.require_alive(id)?;
-        if node.kind != NodeKind::Dir {
-            return Err(AppError::NotADirectory(node.name.to_string()));
+        if node.kind() != NodeKind::Dir {
+            return Err(AppError::NotADirectory(self.name_of(node).to_string()));
         }
         let old = self.totals(id);
-        for child in std::mem::take(&mut self.nodes[id as usize].children) {
-            self.nodes[child as usize].parent = None;
-        }
 
         // The fresh tree is built top-down from index 0 (its root, which becomes `id`); the
-        // other entries are appended to the arena, their links shifted by `base - 1`.
-        let base = NodeId::try_from(self.nodes.len()).map_err(|_| AppError::TreeTooLarge)?;
-        let shift = |i: NodeId| if i == fresh.root { id } else { base + i - 1 };
-        let mut entries = fresh.nodes.into_iter();
-        let Some(fresh_root) = entries.next() else {
+        // other entries are appended to the arena, their links shifted by `base - 1`. Its
+        // names and lists of children are appended too, their offsets moved accordingly.
+        let too_large = |_| AppError::TreeTooLarge;
+        let base = NodeId::try_from(self.nodes.len()).map_err(too_large)?;
+        let name_base = u32::try_from(self.names.len()).map_err(too_large)?;
+        let child_base = u32::try_from(self.children.len()).map_err(too_large)?;
+        u32::try_from(self.names.len() + fresh.names.len()).map_err(too_large)?;
+        u32::try_from(self.children.len() + fresh.children.len()).map_err(too_large)?;
+        let Some(&fresh_root) = fresh.nodes.get(fresh.root as usize) else {
             return Err(AppError::NodeNotFound(id));
         };
-        self.nodes.reserve(entries.len());
-        for mut entry in entries {
-            entry.parent = entry.parent.map(shift);
-            for child in &mut entry.children {
-                *child = shift(*child);
+        let shift = |i: NodeId| if i == fresh.root { id } else { base + i - 1 };
+
+        let range = self.nodes[id as usize].child_range();
+        for i in range {
+            let child = self.children[i];
+            self.nodes[child as usize].set_parent(None);
+        }
+        self.names.push_str(&fresh.names);
+        self.children
+            .extend(fresh.children.iter().map(|&child| shift(child)));
+        self.nodes.reserve(fresh.nodes.len().saturating_sub(1));
+        for (i, entry) in fresh.nodes.iter().enumerate() {
+            if i as NodeId == fresh.root {
+                continue;
             }
+            let mut entry = *entry;
+            entry.set_parent(entry.parent().map(shift));
+            entry.name_off += name_base;
+            entry.first_child += child_base;
             self.nodes.push(entry);
+            if self.has_allocated {
+                self.allocated.push(fresh.allocated_of(i as NodeId));
+            }
         }
 
+        if let Some(allocated) = self.allocated.get_mut(id as usize) {
+            *allocated = fresh.allocated_of(fresh.root);
+        }
         let target = &mut self.nodes[id as usize];
-        target.children = fresh_root.children.into_iter().map(shift).collect();
+        target.first_child = fresh_root.first_child + child_base;
+        target.child_count = fresh_root.child_count;
         target.size = fresh_root.size;
-        target.allocated = fresh_root.allocated;
         target.file_count = fresh_root.file_count;
         target.category = fresh_root.category;
         target.modified = fresh_root.modified;
-        let parent = target.parent;
+        let parent = target.parent();
         let new = self.totals(id);
         if let Some(parent) = parent {
             self.resort(parent);
@@ -144,9 +174,13 @@ mod tests {
             .iter()
             .enumerate()
             .rev() // after a graft the live copy is the newest one
-            .find(|(i, n)| &*n.name == name && tree.is_alive(*i as NodeId))
+            .find(|(i, n)| tree.name_of(n) == name && tree.is_alive(*i as NodeId))
             .map(|(i, _)| i as NodeId)
             .unwrap_or_else(|| panic!("{name} not found"))
+    }
+
+    fn first_children(tree: &ScanTree) -> Vec<NodeId> {
+        tree.children_of(tree.root_node()).to_vec()
     }
 
     /// Walks the live tree: sizes add up, children are sorted, links point both ways.
@@ -154,28 +188,24 @@ mod tests {
         let mut stack = vec![tree.root];
         while let Some(id) = stack.pop() {
             let node = &tree.nodes[id as usize];
-            let sizes: Vec<u64> = node
-                .children
+            let children = tree.children_of(node);
+            let name = tree.name_of(node);
+            let sizes: Vec<u64> = children
                 .iter()
                 .map(|&c| tree.nodes[c as usize].size)
                 .collect();
-            if node.kind == NodeKind::Dir {
-                assert_eq!(
-                    node.size,
-                    sizes.iter().sum::<u64>(),
-                    "size of {}",
-                    node.name
-                );
-                let files: u32 = node.children.iter().map(|&c| tree.totals(c).files).sum();
-                assert_eq!(node.file_count, files, "file count of {}", node.name);
+            if node.kind() == NodeKind::Dir {
+                assert_eq!(node.size, sizes.iter().sum::<u64>(), "size of {name}");
+                let files: u32 = children.iter().map(|&c| tree.totals(c).files).sum();
+                assert_eq!(node.file_count, files, "file count of {name}");
+                if tree.has_allocated {
+                    let allocated: u64 = children.iter().map(|&c| tree.allocated_of(c)).sum();
+                    assert_eq!(tree.allocated_of(id), allocated, "size on disk of {name}");
+                }
             }
-            assert!(
-                sizes.windows(2).all(|w| w[0] >= w[1]),
-                "{} unsorted",
-                node.name
-            );
-            for &c in &node.children {
-                assert_eq!(tree.nodes[c as usize].parent, Some(id));
+            assert!(sizes.windows(2).all(|w| w[0] >= w[1]), "{name} unsorted");
+            for &c in children {
+                assert_eq!(tree.nodes[c as usize].parent(), Some(id));
                 stack.push(c);
             }
         }
@@ -191,7 +221,7 @@ mod tests {
         let mut tree = scan(root);
         let (a, b, big) = (find(&tree, "a"), find(&tree, "b"), find(&tree, "big.bin"));
         // Before: a (6.000) comes before c (4.000).
-        assert_eq!(tree.root_node().children[0], a);
+        assert_eq!(first_children(&tree)[0], a);
 
         let removed = tree.detach(big).expect("detach");
         assert_eq!(
@@ -208,7 +238,7 @@ mod tests {
         assert_eq!(tree.nodes[a as usize].file_count, 1);
         assert_eq!(tree.root_node().size, 5_000);
         // After: c (4.000) moved ahead of a (1.000).
-        assert_eq!(tree.root_node().children[1], a);
+        assert_eq!(first_children(&tree)[1], a);
         assert_consistent(&tree);
 
         // A removed folder takes its whole subtree with it.
@@ -267,6 +297,57 @@ mod tests {
                 .to_string()
         );
         assert_eq!(tree.get_breadcrumb(more).expect("crumbs").len(), 5);
+        assert_consistent(&tree);
+    }
+
+    /// Detach, then graft the parent, then detach inside the grafted part, with the size on
+    /// disk measured: names, child ranges and the `allocated` column must stay in step.
+    #[test]
+    fn detach_and_graft_keep_every_column_in_step() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("p/a.bin"), 3_000);
+        write_file(&root.join("p/b.bin"), 2_000);
+        write_file(&root.join("p/c.bin"), 1_000);
+        write_file(&root.join("q.bin"), 500);
+        let scan_with_allocated = |path: &Path| {
+            scanner::scan(path, true, &AtomicBool::new(false), |_| {})
+                .expect("scan")
+                .tree
+        };
+        let mut tree = scan_with_allocated(root);
+        let p = find(&tree, "p");
+
+        tree.detach(find(&tree, "b.bin")).expect("detach");
+        let names: Vec<String> = tree
+            .get_children(p, 10)
+            .expect("children")
+            .items
+            .into_iter()
+            .map(|c| c.name)
+            .collect();
+        assert_eq!(names, ["a.bin", "c.bin"]);
+        assert_eq!(tree.get_node(p).expect("p").node.child_count, 2);
+        assert_consistent(&tree);
+
+        fs::remove_file(root.join("p/b.bin")).expect("remove");
+        write_file(&root.join("p/sub/d.bin"), 9_000);
+        tree.graft(p, scan_with_allocated(&root.join("p")))
+            .expect("graft");
+        assert_consistent(&tree);
+        let d = find(&tree, "d.bin");
+        assert_eq!(
+            tree.get_node(d).expect("d").path,
+            root.join("p")
+                .join("sub")
+                .join("d.bin")
+                .display()
+                .to_string()
+        );
+        assert!(tree.get_node(d).expect("d").node.allocated >= Some(9_000));
+
+        tree.detach(find(&tree, "sub")).expect("detach sub");
+        assert_eq!(tree.root_node().size, 4_500);
         assert_consistent(&tree);
     }
 }

@@ -180,7 +180,7 @@ pub fn rescan(
             .tree
             .full_path(id)
             .ok_or(AppError::NodeNotFound(id).to_string())?;
-        if node.kind != NodeKind::Dir {
+        if node.kind() != NodeKind::Dir {
             return Err(AppError::NotADirectory(path.display().to_string()).to_string());
         }
         (path, loaded.generation, loaded.tree.has_allocated)
@@ -291,10 +291,10 @@ fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
         let guard = read(&state.tree);
         let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
         let node = loaded.tree.require_alive(id)?;
-        if node.parent.is_none() {
+        if node.parent().is_none() {
             return Err(AppError::RootNotAllowed);
         }
-        if !matches!(node.kind, NodeKind::File | NodeKind::Dir) {
+        if !matches!(node.kind(), NodeKind::File | NodeKind::Dir) {
             return Err(AppError::NotTrashable);
         }
         let path = loaded

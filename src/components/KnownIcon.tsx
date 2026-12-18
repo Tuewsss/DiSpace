@@ -37,7 +37,15 @@ function loadIcon(key: string): Promise<string | null> {
  * Icon of a recognized item: the program's own when it has one, else a drawing of its kind in
  * `color`. Takes the place of the color square of the lists.
  */
-export function KnownIcon({ badge, color, size = 16 }: { badge: KnownBadge; color: string; size?: number }) {
+export function KnownIcon({
+  badge,
+  color,
+  size = 16,
+}: {
+  badge: Pick<KnownBadge, "icon" | "kind">;
+  color: string;
+  size?: number;
+}) {
   const key = badge.icon;
   const [url, setUrl] = useState<string | null | undefined>(() => (key === null ? null : loaded.get(key)));
 

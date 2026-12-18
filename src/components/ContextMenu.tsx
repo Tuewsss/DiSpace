@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Copy, FolderOpen, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
+import { Copy, FolderOpen, PackageX, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
 import type { EntryKind, NodeId } from "../lib/api";
 
 /** The item a context menu or a trash confirmation is about. */
@@ -8,6 +8,8 @@ export interface ItemRef {
   name: string;
   kind: EntryKind;
   size: number;
+  /** A recognized game or app with a known uninstaller. */
+  canUninstall: boolean;
 }
 
 interface Props {
@@ -17,12 +19,13 @@ interface Props {
   onReveal: () => void;
   onCopyPath: () => void;
   onRescan: () => void;
+  onUninstall: () => void;
   onTrash: () => void;
   onClose: () => void;
 }
 
 /** Right-click menu. Closes on Escape, on any click outside, on scroll and on window blur. */
-export function ContextMenu({ x, y, item, onReveal, onCopyPath, onRescan, onTrash, onClose }: Props) {
+export function ContextMenu({ x, y, item, onReveal, onCopyPath, onRescan, onUninstall, onTrash, onClose }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -86,6 +89,7 @@ export function ContextMenu({ x, y, item, onReveal, onCopyPath, onRescan, onTras
         hint={isDir ? undefined : "Só para pastas"}
       />
       <div className="mx-1 my-1 border-t border-areia" />
+      {item.canUninstall && <MenuItem icon={PackageX} label="Desinstalar…" onClick={run(onUninstall)} />}
       <MenuItem
         icon={Trash2}
         label="Mover para a lixeira…"

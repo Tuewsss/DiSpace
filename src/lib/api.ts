@@ -136,6 +136,8 @@ export interface KnownBadge {
   source: KnownSource;
   /** Key for `getIcon`; null when no program icon was found. */
   icon: string | null;
+  /** Has a known uninstaller ("Desinstalar"). */
+  canUninstall: boolean;
 }
 
 /** Mirrors `recognize::KnownEntry`: one line of the "Jogos e apps" tab. */
@@ -217,7 +219,25 @@ export function getTreemap(id: NodeId, depth: number, minFraction: number): Prom
 export interface NodeDetails {
   node: NodeInfo;
   path: string;
+  /** Whether it may be removed; null when nothing recognized is involved. */
+  verdict: Verdict | null;
 }
+
+/** Mirrors `recognize::Verdict`: whether an item may go to the Recycle Bin, and why. */
+export interface Verdict {
+  safety: Safety;
+  /** The recognized item behind the verdict (the item, a folder above it or one inside it). */
+  nodeId: NodeId;
+  name: string;
+  kind: KnownKind;
+  note: string | null;
+  relation: Relation;
+  /** The item itself has a known uninstaller. */
+  canUninstall: boolean;
+}
+
+/** Mirrors `recognize::Relation`: the item is the recognized one, is inside it, or holds it. */
+export type Relation = "own" | "partOf" | "holds";
 
 /** Mirrors `tree::Others`: the children left out of a page, added together. */
 export interface Others {
@@ -313,4 +333,22 @@ export function openRansomwareSettings(): Promise<void> {
 /** Moves `id` to the Recycle Bin (never deletes for good). */
 export function moveToTrash(id: NodeId): Promise<TrashOutcome> {
   return invoke<TrashOutcome>("move_to_trash", { id });
+}
+
+/** Mirrors `commands::CleanOutcome`. */
+export interface CleanOutcome {
+  freedBytes: number;
+  freedFiles: number;
+  /** Entries that stayed: in use, or too big for the Recycle Bin. */
+  left: number;
+}
+
+/** Empties recognized caches: their contents go to the Recycle Bin, the folders stay. */
+export function cleanItems(ids: NodeId[]): Promise<CleanOutcome> {
+  return invoke<CleanOutcome>("clean_items", { ids });
+}
+
+/** Opens the uninstaller of a recognized game or app. */
+export function uninstall(id: NodeId): Promise<void> {
+  return invoke<void>("uninstall", { id });
 }

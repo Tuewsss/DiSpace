@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { getKnownItems, type KnownEntry, type KnownKind } from "../lib/api";
 import { CATEGORY_COLOR } from "../lib/colors";
 import { formatDate, sentence } from "../lib/format";
@@ -57,10 +57,12 @@ interface Props {
   version: number;
   /** Double click: show the item in the folder view. */
   onOpen: (entry: KnownEntry) => void;
+  /** Right click: the item menu (uninstall, trash...). */
+  onContextMenu: (entry: KnownEntry, e: MouseEvent) => void;
 }
 
 /** Everything DiSpace recognized in the scan (not only in the folder on screen). */
-export function KnownList({ total, version, onOpen }: Props) {
+export function KnownList({ total, version, onOpen, onContextMenu }: Props) {
   const [items, setItems] = useState<KnownEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -116,13 +118,16 @@ export function KnownList({ total, version, onOpen }: Props) {
               lines: [
                 `${KIND_LABEL[entry.kind]} · ${SAFETY_LABEL[entry.safety]}`,
                 entry.note,
-                "Duplo clique mostra na visão de pastas",
+                entry.uninstall !== null
+                  ? "Duplo clique mostra na visão de pastas · botão direito desinstala"
+                  : "Duplo clique mostra na visão de pastas",
               ],
             };
             return (
               <li
                 key={entry.nodeId}
                 onDoubleClick={() => onOpen(entry)}
+                onContextMenu={(e) => onContextMenu(entry, e)}
                 {...hover.bind(hint)}
                 className="cursor-default hover:bg-linha-hover"
               >

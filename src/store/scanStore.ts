@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import {
   cancelScan,
+  cleanItems,
   getBreadcrumb,
   getChildren,
   getNode,
@@ -10,6 +11,7 @@ import {
   rescan,
   startScan,
   type Children,
+  type CleanOutcome,
   type Crumb,
   type DriveInfo,
   type NodeDetails,
@@ -36,7 +38,7 @@ export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
   return node.kind === "dir" && node.childCount > 0;
 }
 
-export type Tab = "folders" | "files" | "types" | "known";
+export type Tab = "folders" | "files" | "types" | "known" | "clean";
 
 /** A rescan of one folder, shown as a banner while the result stays on screen. */
 export interface RescanJob {
@@ -110,6 +112,8 @@ interface ScanState extends NavState {
 
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
   trash: (id: NodeId) => Promise<TrashOutcome>;
+  /** Empties recognized caches (contents to the Recycle Bin) and refreshes. Throws on failure. */
+  clean: (ids: NodeId[]) => Promise<CleanOutcome>;
   startRescan: (id: NodeId, name: string) => Promise<void>;
   cancelRescan: () => Promise<void>;
   dismissRescan: () => void;
@@ -331,6 +335,12 @@ export const useScanStore = create<ScanState>((set, get) => {
 
     select: (id) => set({ selectedId: id }),
     setTab: (tab) => set({ tab }),
+
+    clean: async (ids) => {
+      const outcome = await cleanItems(ids);
+      await refresh(get().selectedId);
+      return outcome;
+    },
 
     trash: async (id) => {
       const outcome = await moveToTrash(id);

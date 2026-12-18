@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import {
   getNode,
   revealInExplorer,
+  uninstall,
   type Crumb,
   type KnownEntry,
   type NodeId,
@@ -13,7 +14,9 @@ import { formatBytes, formatCount, joinPath, sentence } from "../lib/format";
 import { ctrl, isReload, isTyping, overlayOpen } from "../lib/keys";
 import { canEnter, useScanStore, type Tab } from "../store/scanStore";
 import { Breadcrumb } from "./Breadcrumb";
+import { CleanList } from "./CleanList";
 import { ConfirmTrash } from "./ConfirmTrash";
+import { ConfirmUninstall } from "./ConfirmUninstall";
 import { ContextMenu, type ItemRef } from "./ContextMenu";
 import { ExtensionsList } from "./ExtensionsList";
 import { FileList } from "./FileList";
@@ -28,6 +31,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "files", label: "Maiores arquivos" },
   { id: "types", label: "Por tipo" },
   { id: "known", label: "Jogos e apps" },
+  { id: "clean", label: "Limpar" },
 ];
 
 /** Copies the full path of item `id` and says so. */
@@ -39,7 +43,15 @@ function copyPath(id: NodeId, notify: (message: string) => void) {
 }
 
 function itemRef(node: NodeInfo | TreemapNode): ItemRef | null {
-  return node.id === null ? null : { id: node.id, name: node.name, kind: node.kind, size: node.size };
+  return node.id === null
+    ? null
+    : {
+        id: node.id,
+        name: node.known?.name ?? node.name,
+        kind: node.kind,
+        size: node.size,
+        canUninstall: node.known?.canUninstall ?? false,
+      };
 }
 
 /** The result of a finished scan: breadcrumb, treemap, tabs, actions and status bar. */
@@ -65,6 +77,7 @@ export function Browser() {
     select,
     setTab,
     trash,
+    clean,
     startRescan,
     notify,
   } = useScanStore();
@@ -73,6 +86,7 @@ export function Browser() {
   // First-level item under the mouse in the treemap; its list row is highlighted.
   const [hoverId, setHoverId] = useState<NodeId | null>(null);
   const [confirm, setConfirm] = useState<ItemRef | null>(null);
+  const [uninstallTarget, setUninstallTarget] = useState<ItemRef | null>(null);
 
   const enter = (node: NodeInfo) => {
     if (canEnter(node)) void navigate(node.id);
@@ -114,12 +128,25 @@ export function Browser() {
       .catch((err: unknown) => notify(sentence(String(err))));
   };
 
+  // Right click on a line of "Jogos e apps": the same menu as in the folder view.
+  const openKnownMenu = (entry: KnownEntry, e: MouseEvent) => {
+    e.preventDefault();
+    const { clientX: x, clientY: y } = e;
+    getNode(entry.nodeId)
+      .then(({ node }) => {
+        const item = itemRef(node);
+        if (item !== null) setMenu({ x, y, item });
+      })
+      .catch((err: unknown) => notify(sentence(String(err))));
+  };
+
   const reveal = (item: ItemRef) => {
     revealInExplorer(item.id).catch((err: unknown) => notify(sentence(String(err))));
   };
 
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeConfirm = useCallback(() => setConfirm(null), []);
+  const closeUninstall = useCallback(() => setUninstallTarget(null), []);
 
   // Result shortcuts (the full list is in ShortcutsDialog). The list ones (↑ ↓ Home End
   // Enter Delete) work in the "Pastas" tab; the others in any tab.
@@ -129,7 +156,7 @@ export function Browser() {
       const state = useScanStore.getState();
       const items = state.tab === "folders" ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
-      const tabKey = ctrl(e) ? ["1", "2", "3", "4"].indexOf(e.key) : -1;
+      const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5"].indexOf(e.key) : -1;
 
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
@@ -320,8 +347,14 @@ export function Browser() {
             />
           )}
           {tab === "known" && (
-            <KnownList total={result?.totalBytes ?? folder.size} version={treeVersion} onOpen={openKnown} />
+            <KnownList
+              total={result?.totalBytes ?? folder.size}
+              version={treeVersion}
+              onOpen={openKnown}
+              onContextMenu={openKnownMenu}
+            />
           )}
+          {tab === "clean" && <CleanList version={treeVersion} />}
         </section>
       </div>
 
@@ -368,6 +401,7 @@ export function Browser() {
           onReveal={() => reveal(menu.item)}
           onCopyPath={() => copyPath(menu.item.id, notify)}
           onRescan={() => void startRescan(menu.item.id, menu.item.name)}
+          onUninstall={() => setUninstallTarget(menu.item)}
           onTrash={() => setConfirm(menu.item)}
           onClose={closeMenu}
         />
@@ -376,12 +410,26 @@ export function Browser() {
       {confirm !== null && (
         <ConfirmTrash
           item={confirm}
-          onConfirm={() => trash(confirm.id)}
-          onDone={(outcome) => {
+          onTrash={() => trash(confirm.id)}
+          onClean={() => clean([confirm.id])}
+          onUninstall={() => uninstall(confirm.id)}
+          onDone={(message) => {
             setConfirm(null);
-            notify(`${formatBytes(outcome.freedBytes)} movidos para a lixeira`);
+            notify(message);
           }}
           onCancel={closeConfirm}
+        />
+      )}
+
+      {uninstallTarget !== null && (
+        <ConfirmUninstall
+          item={uninstallTarget}
+          onConfirm={() => uninstall(uninstallTarget.id)}
+          onDone={() => {
+            setUninstallTarget(null);
+            notify("Desinstalador aberto. Quando terminar, re-escaneie a pasta para ver o espaço liberado");
+          }}
+          onCancel={closeUninstall}
         />
       )}
     </main>

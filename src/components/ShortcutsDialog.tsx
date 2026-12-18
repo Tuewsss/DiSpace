@@ -34,7 +34,10 @@ const GROUPS: { title: string; items: { keys: string[]; action: string }[] }[] =
       { keys: ["Esc"], action: "Tirar a seleção" },
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
-      { keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4"], action: "Pastas, Maiores arquivos, Por tipo, Jogos e apps" },
+      {
+        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
+        action: "Pastas, Maiores arquivos, Por tipo, Jogos e apps, Limpar",
+      },
       { keys: ["F5"], action: "Escanear de novo" },
     ],
   },

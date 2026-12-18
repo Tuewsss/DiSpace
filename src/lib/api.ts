@@ -109,8 +109,19 @@ export type Category =
 /** Mirrors `recognize::KnownKind`. */
 export type KnownKind = "game" | "app" | "launcher" | "system" | "cache";
 
-/** Mirrors `recognize::Source`: where the recognition came from. */
-export type KnownSource = "steam" | "registry" | "rule";
+/** Mirrors `recognize::Source`: a game store, the installed programs or a fixed rule. */
+export type KnownSource =
+  | "steam"
+  | "epic"
+  | "gog"
+  | "ubisoft"
+  | "ea"
+  | "riot"
+  | "battleNet"
+  | "xbox"
+  | "roblox"
+  | "registry"
+  | "rule";
 
 /** Mirrors `recognize::Safety`: whether the item can go to the Recycle Bin. */
 export type Safety = "safe" | "caution" | "keep";

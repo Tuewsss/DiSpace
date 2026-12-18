@@ -44,7 +44,7 @@ function shortPath(path: string): string {
 function subtitle(entry: KnownEntry): string {
   if (entry.kind === "cache" || entry.kind === "system") return shortPath(entry.path);
   const parts = [badgeHint(entry)];
-  if (entry.publisher !== null && entry.source === "registry") parts.push(entry.publisher);
+  if (entry.publisher !== null) parts.push(entry.publisher);
   if (entry.lastUsed !== null) parts.push(`jogado em ${formatDate(entry.lastUsed)}`);
   return parts.join(" · ");
 }

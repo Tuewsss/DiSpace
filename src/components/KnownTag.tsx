@@ -1,4 +1,4 @@
-import type { KnownBadge, KnownKind, Safety } from "../lib/api";
+import type { KnownBadge, KnownKind, KnownSource, Safety } from "../lib/api";
 
 export const KIND_LABEL: Record<KnownKind, string> = {
   game: "Jogo",
@@ -14,16 +14,38 @@ export const SAFETY_LABEL: Record<Safety, string> = {
   keep: "Não mexer",
 };
 
-/** Short text of the tag: the store for Steam games ("Steam"), the kind otherwise. */
+/** The game stores: the tag text and the hover line of their games. */
+const STORE: Partial<Record<KnownSource, { tag: string; game: string }>> = {
+  steam: { tag: "Steam", game: "Jogo da Steam" },
+  epic: { tag: "Epic", game: "Jogo da Epic Games" },
+  gog: { tag: "GOG", game: "Jogo da GOG" },
+  ubisoft: { tag: "Ubisoft", game: "Jogo da Ubisoft" },
+  ea: { tag: "EA", game: "Jogo da EA" },
+  riot: { tag: "Riot", game: "Jogo da Riot Games" },
+  battleNet: { tag: "Battle.net", game: "Jogo do Battle.net" },
+  xbox: { tag: "Xbox", game: "Jogo do app Xbox" },
+};
+
+/** Short text of the tag: the store for games ("Steam", "Epic"...), the kind otherwise. */
 export function tagText(badge: KnownBadge): string {
-  return badge.source === "steam" && badge.kind === "game" ? "Steam" : KIND_LABEL[badge.kind];
+  const store = STORE[badge.source];
+  return badge.kind === "game" && store !== undefined ? store.tag : KIND_LABEL[badge.kind];
 }
 
-/** One line for hover texts: "Jogo da Steam", "App instalado", "Parte do Windows"... */
+/** One line for hover texts: "Jogo da Steam", "Programa instalado", "Parte do Windows"... */
 export function badgeHint(badge: KnownBadge): string {
-  if (badge.source === "steam") return badge.kind === "game" ? "Jogo da Steam" : KIND_LABEL[badge.kind];
-  if (badge.source === "registry") return badge.kind === "game" ? "Jogo instalado" : "Programa instalado";
-  return badge.kind === "cache" ? "Cache" : "Parte do Windows";
+  switch (badge.kind) {
+    case "game":
+      return STORE[badge.source]?.game ?? "Jogo instalado";
+    case "launcher":
+      return "Launcher de jogos";
+    case "app":
+      return "Programa instalado";
+    case "system":
+      return "Parte do Windows";
+    case "cache":
+      return "Cache";
+  }
 }
 
 /** Small tag next to the name of a recognized item. */

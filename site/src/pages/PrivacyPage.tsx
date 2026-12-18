@@ -15,8 +15,8 @@ export function PrivacyPage() {
             <li>O escaneamento acontece inteiro no seu computador e funciona sem internet.</li>
             <li>
               Para reconhecer jogos e programas, o app lê informações que já estão no seu computador: a lista de
-              programas instalados do Windows e os arquivos de configuração da Steam. Ele só lê, nada muda, e nada
-              disso sai do computador.
+              programas instalados do Windows e os arquivos de configuração das lojas de jogos (Steam, Epic Games,
+              Ubisoft, GOG, Xbox e Roblox). Ele só lê, nada muda, e nada disso sai do computador.
             </li>
             <li>
               A única conexão que o app faz é procurar versão nova: ao abrir, ele baixa do GitHub um arquivo pequeno

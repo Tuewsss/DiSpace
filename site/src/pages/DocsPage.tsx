@@ -238,11 +238,16 @@ export function DocsPage() {
             </Bullets>
             <SubTitle>Jogos, apps e partes do Windows</SubTitle>
             <p className="m-0">
-              O DiSpace reconhece os jogos da Steam, os programas instalados no Windows, partes do sistema (como o
+              O DiSpace reconhece os jogos da Steam, Epic Games, GOG, Ubisoft, EA, Riot, Battle.net e do app Xbox,
+              os launchers dessas lojas, o Roblox, os programas instalados no Windows, partes do sistema (como o
               arquivo de paginação e a pasta WinSxS) e caches conhecidos (navegadores, shaders da placa de vídeo,
-              Windows Update). No mapa e na lista, eles aparecem com o nome real e um selo, como{" "}
-              <Ui>Counter-Strike 2 · Steam</Ui>; quando a pasta no disco tem outro nome, ele aparece logo abaixo.
-              Tudo é lido no próprio computador, sem internet.
+              Windows Update). No mapa e na lista, eles aparecem com o nome real e um selo com a loja, como{" "}
+              <Ui>Counter-Strike 2 · Steam</Ui> ou <Ui>Fortnite · Epic</Ui>; quando a pasta no disco tem outro
+              nome, ele aparece logo abaixo. Tudo é lido no próprio computador, sem internet.
+            </p>
+            <p className="m-0">
+              Alguns caches de launchers também são reconhecidos: as atualizações já baixadas do Ubisoft Connect e
+              as versões antigas do Roblox, que sobram depois de cada atualização e podem ocupar alguns gigabytes.
             </p>
             <SubTitle>Pastas sem acesso e atalhos de pasta</SubTitle>
             <p className="m-0">

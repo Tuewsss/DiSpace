@@ -134,6 +134,8 @@ export interface KnownBadge {
   name: string;
   kind: KnownKind;
   source: KnownSource;
+  /** Key for `getIcon`; null when no program icon was found. */
+  icon: string | null;
 }
 
 /** Mirrors `recognize::KnownEntry`: one line of the "Jogos e apps" tab. */
@@ -149,6 +151,8 @@ export interface KnownEntry {
   uninstall: Uninstall | null;
   /** Unix seconds, when the source knows it (Steam's last played). */
   lastUsed: number | null;
+  /** Key for `getIcon`; null when no program icon was found. */
+  icon: string | null;
   size: number;
   path: string;
 }
@@ -156,6 +160,11 @@ export interface KnownEntry {
 /** The recognized games, apps, parts of Windows and caches, largest first. */
 export function getKnownItems(kind: KnownKind | null = null): Promise<KnownEntry[]> {
   return invoke<KnownEntry[]>("get_known_items", { kind });
+}
+
+/** The icon behind a `KnownBadge.icon` key as PNG bytes; empty when the program has none. */
+export function getIcon(key: string, size: number): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("get_icon", { key, size });
 }
 
 /** Mirrors `tree::NodeInfo`. */

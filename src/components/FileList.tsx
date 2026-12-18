@@ -5,6 +5,7 @@ import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
 import { formatBytes, formatCount, formatDate, formatPercent } from "../lib/format";
 import { canEnter } from "../store/scanStore";
 import { useHoverCard, type HoverInfo } from "./HoverCard";
+import { KnownIcon } from "./KnownIcon";
 import { badgeHint, KnownTag } from "./KnownTag";
 
 const SKIP_ICON: Record<SkipReason, LucideIcon> = {
@@ -131,6 +132,7 @@ export function FileList({
                   size={node.size}
                   whole={parentSize}
                   color={itemColor(node)}
+                  icon={node.known !== null ? <KnownIcon badge={node.known} color={itemColor(node)} /> : null}
                   muted={node.kind === "skipped"}
                   subtitle={
                     node.known !== null && node.known.name.toLowerCase() !== node.name.toLowerCase() ? (
@@ -174,14 +176,15 @@ export function FileList({
 }
 
 /**
- * One row of the side panel lists: color square, name, size in mono and a thin bar with the
- * share of `whole`. `subtitle` goes under the name (a file's folder, an extension's type).
+ * One row of the side panel lists: color square (or `icon`), name, size in mono and a thin bar
+ * with the share of `whole`. `subtitle` goes under the name (a file's folder, an extension's type).
  */
 export function ListRow({
   name,
   size,
   whole,
   color,
+  icon = null,
   muted = false,
   trailing = null,
   subtitle = null,
@@ -190,6 +193,8 @@ export function ListRow({
   size: number;
   whole: number;
   color: string;
+  /** 16 px, in place of the color square (the icon of a recognized app). */
+  icon?: ReactNode;
   muted?: boolean;
   trailing?: ReactNode;
   subtitle?: ReactNode;
@@ -199,13 +204,17 @@ export function ListRow({
     <div className="flex flex-col gap-1.5 border-b border-areia/60 px-[18px] py-3">
       <div className="flex items-center justify-between gap-3">
         <span className={`flex min-w-0 items-center gap-2 font-semibold ${muted ? "text-argila-media" : ""}`}>
-          <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
+          {icon ?? <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />}
           <span className="truncate">{name}</span>
           {trailing}
         </span>
         <span className="shrink-0 font-mono text-[13px]">{formatBytes(size)}</span>
       </div>
-      {subtitle !== null && <div className="-mt-1 truncate pl-[18px] text-xs text-argila-suave">{subtitle}</div>}
+      {subtitle !== null && (
+        <div className={`-mt-1 truncate text-xs text-argila-suave ${icon === null ? "pl-[18px]" : "pl-6"}`}>
+          {subtitle}
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-areia">
           <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />

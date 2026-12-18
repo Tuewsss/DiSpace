@@ -4,6 +4,7 @@ import { CATEGORY_COLOR } from "../lib/colors";
 import { formatDate, sentence } from "../lib/format";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
 import { useHoverCard } from "./HoverCard";
+import { KnownIcon } from "./KnownIcon";
 import { KIND_LABEL, KnownTag, SAFETY_LABEL, badgeHint } from "./KnownTag";
 
 type Filter = "all" | "game" | "app" | "system" | "cache";
@@ -130,6 +131,7 @@ export function KnownList({ total, version, onOpen }: Props) {
                   size={entry.size}
                   whole={total}
                   color={KIND_COLOR[entry.kind]}
+                  icon={<KnownIcon badge={entry} color={KIND_COLOR[entry.kind]} />}
                   subtitle={
                     entry.kind === "cache" || entry.kind === "system" ? (
                       <span className="font-mono">{subtitle(entry)}</span>

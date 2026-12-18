@@ -4,6 +4,8 @@ import type { Children, NodeId, NodeInfo, SkipReason } from "../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
 import { formatBytes, formatCount, formatDate, formatPercent } from "../lib/format";
 import { canEnter } from "../store/scanStore";
+import { useHoverCard, type HoverInfo } from "./HoverCard";
+import { badgeHint, KnownTag } from "./KnownTag";
 
 const SKIP_ICON: Record<SkipReason, LucideIcon> = {
   reparsePoint: Link2,
@@ -41,15 +43,21 @@ export function ListMessage({ children, error = false }: { children: ReactNode; 
   );
 }
 
-/** Hover text of a row: what the row alone does not show. */
-function rowHint(node: NodeInfo, showAllocated: boolean): string {
+/** Hover card of a row: what the row alone does not show. */
+function rowHint(node: NodeInfo, showAllocated: boolean): HoverInfo {
   const lines: string[] = [];
+  if (node.known !== null) lines.push(badgeHint(node.known));
   if (node.skipReason !== null) lines.push(SKIP_HINT[node.skipReason]);
   else lines.push(node.kind === "dir" ? `Pasta · ${CATEGORY_LABEL[node.category]}` : CATEGORY_LABEL[node.category]);
   if (showAllocated && node.allocated !== null) lines.push(`${formatBytes(node.allocated)} em disco`);
   if (node.kind === "dir") lines.push(`${formatCount(node.fileCount)} arquivos`);
   if (node.modified !== null) lines.push(`Modificado em ${formatDate(node.modified)}`);
-  return lines.join("\n");
+  return {
+    title: node.known?.name ?? node.name,
+    // The name on disk, when the row shows the recognized one.
+    path: node.known !== null && node.known.name !== node.name ? node.name : null,
+    lines,
+  };
 }
 
 interface Props {
@@ -85,9 +93,11 @@ export function FileList({
   }, [selectedId]);
 
   const { items, others } = page;
+  const hover = useHoverCard();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {hover.card}
       <ListHeader name="Nome" />
 
       {items.length === 0 && others === null ? (
@@ -113,21 +123,29 @@ export function FileList({
                   onSelect(node.id);
                   onContextMenu(node, e);
                 }}
-                title={rowHint(node, showAllocated)}
+                {...hover.bind(rowHint(node, showAllocated))}
                 className={`cursor-default ${background}`}
               >
                 <ListRow
-                  name={node.name}
+                  name={node.known?.name ?? node.name}
                   size={node.size}
                   whole={parentSize}
                   color={itemColor(node)}
                   muted={node.kind === "skipped"}
-                  trailing={
-                    SkipIcon !== null ? (
-                      <SkipIcon size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
-                    ) : canEnter(node) ? (
-                      <ChevronRight size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
+                  subtitle={
+                    node.known !== null && node.known.name.toLowerCase() !== node.name.toLowerCase() ? (
+                      <span className="font-mono">{node.name}</span>
                     ) : null
+                  }
+                  trailing={
+                    <>
+                      {node.known !== null && <KnownTag badge={node.known} />}
+                      {SkipIcon !== null ? (
+                        <SkipIcon size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
+                      ) : canEnter(node) ? (
+                        <ChevronRight size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
+                      ) : null}
+                    </>
                   }
                 />
               </li>
@@ -135,7 +153,11 @@ export function FileList({
           })}
 
           {others !== null && (
-            <li onClick={onShowMore} title="Mostrar mais itens" className="cursor-pointer hover:bg-linha-hover">
+            <li
+              onClick={onShowMore}
+              {...hover.bind({ title: "Mostrar mais itens" })}
+              className="cursor-pointer hover:bg-linha-hover"
+            >
               <ListRow
                 name={`outros (${formatCount(others.count)} ${others.count === 1 ? "item" : "itens"})`}
                 size={others.size}

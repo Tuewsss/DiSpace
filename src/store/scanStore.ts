@@ -36,7 +36,7 @@ export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
   return node.kind === "dir" && node.childCount > 0;
 }
 
-export type Tab = "folders" | "files" | "types";
+export type Tab = "folders" | "files" | "types" | "known";
 
 /** A rescan of one folder, shown as a banner while the result stays on screen. */
 export interface RescanJob {

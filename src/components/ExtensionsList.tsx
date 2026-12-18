@@ -3,6 +3,7 @@ import { topExtensions, type ExtensionStats, type NodeId } from "../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
 import { formatBytes, formatCount, sentence } from "../lib/format";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
+import { useHoverCard } from "./HoverCard";
 
 /** How many extensions the tab shows; the rest are added together. */
 const LIMIT = 100;
@@ -23,6 +24,7 @@ function files(count: number): string {
 export function ExtensionsList({ folderId, folderSize, showAllocated, version }: Props) {
   const [stats, setStats] = useState<ExtensionStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hover = useHoverCard();
 
   useEffect(() => {
     let alive = true;
@@ -37,6 +39,7 @@ export function ExtensionsList({ folderId, folderSize, showAllocated, version }:
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {hover.card}
       <ListHeader name="Tipo" />
       {error !== null ? (
         <ListMessage error>{sentence(`Não deu para somar por tipo: ${error}`)}</ListMessage>
@@ -49,7 +52,12 @@ export function ExtensionsList({ folderId, folderSize, showAllocated, version }:
           {stats.items.map((s) => (
             <li
               key={s.extension}
-              title={showAllocated && s.allocated !== null ? `${formatBytes(s.allocated)} em disco` : undefined}
+              {...(showAllocated && s.allocated !== null
+                ? hover.bind({
+                    title: s.extension === "" ? "(sem extensão)" : `.${s.extension}`,
+                    lines: [`${formatBytes(s.allocated)} em disco`],
+                  })
+                : {})}
               className="hover:bg-linha-hover"
             >
               <ListRow

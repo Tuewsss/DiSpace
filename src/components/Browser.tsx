@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
-import { getNode, revealInExplorer, type Crumb, type NodeId, type NodeInfo, type TreemapNode } from "../lib/api";
+import {
+  getNode,
+  revealInExplorer,
+  type Crumb,
+  type KnownEntry,
+  type NodeId,
+  type NodeInfo,
+  type TreemapNode,
+} from "../lib/api";
 import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../lib/colors";
 import { formatBytes, formatCount, joinPath, sentence } from "../lib/format";
 import { ctrl, isReload, isTyping, overlayOpen } from "../lib/keys";
@@ -9,6 +17,7 @@ import { ConfirmTrash } from "./ConfirmTrash";
 import { ContextMenu, type ItemRef } from "./ContextMenu";
 import { ExtensionsList } from "./ExtensionsList";
 import { FileList } from "./FileList";
+import { KnownList } from "./KnownList";
 import { RescanBanner } from "./RescanBanner";
 import { StateCard } from "./StateCard";
 import { TopFilesList } from "./TopFilesList";
@@ -18,6 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "folders", label: "Pastas" },
   { id: "files", label: "Maiores arquivos" },
   { id: "types", label: "Por tipo" },
+  { id: "known", label: "Jogos e apps" },
 ];
 
 /** Copies the full path of item `id` and says so. */
@@ -92,6 +102,18 @@ export function Browser() {
     else void navigate(file.parent, file.id);
   };
 
+  // A recognized folder opens in the folder view; a file (pagefile.sys...) or an empty folder
+  // opens its parent with it selected.
+  const openKnown = (entry: KnownEntry) => {
+    getNode(entry.nodeId)
+      .then(({ node }) => {
+        setTab("folders");
+        if (canEnter(node)) void navigate(node.id);
+        else if (node.parent !== null) void navigate(node.parent, node.id);
+      })
+      .catch((err: unknown) => notify(sentence(String(err))));
+  };
+
   const reveal = (item: ItemRef) => {
     revealInExplorer(item.id).catch((err: unknown) => notify(sentence(String(err))));
   };
@@ -107,7 +129,7 @@ export function Browser() {
       const state = useScanStore.getState();
       const items = state.tab === "folders" ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
-      const tabKey = ctrl(e) ? ["1", "2", "3"].indexOf(e.key) : -1;
+      const tabKey = ctrl(e) ? ["1", "2", "3", "4"].indexOf(e.key) : -1;
 
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
@@ -296,6 +318,9 @@ export function Browser() {
               showAllocated={showAllocated}
               version={treeVersion}
             />
+          )}
+          {tab === "known" && (
+            <KnownList total={result?.totalBytes ?? folder.size} version={treeVersion} onOpen={openKnown} />
           )}
         </section>
       </div>

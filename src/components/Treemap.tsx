@@ -10,6 +10,7 @@ import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR, resolveColor } from "../l
 import { formatBytes, formatCount, formatPercent, joinPath } from "../lib/format";
 import { canEnter } from "../store/scanStore";
 import { useThemeStore } from "../store/themeStore";
+import { badgeHint } from "./KnownTag";
 
 type Block = HierarchyRectangularNode<TreemapNode>;
 
@@ -34,9 +35,9 @@ const INNER_RADIUS = 9;
 /** Grandchildren are drawn this much closer to the surface color (a lighter tone). */
 const INNER_TINT = 0.35;
 
-/** "outros (N itens)" for a merged block, the name otherwise. */
+/** "outros (N itens)" for a merged block, the recognized name or the name otherwise. */
 export function blockLabel(node: TreemapNode): string {
-  if (node.id !== null) return node.name;
+  if (node.id !== null) return node.known?.name ?? node.name;
   return `outros (${formatCount(node.mergedCount)} ${node.mergedCount === 1 ? "item" : "itens"})`;
 }
 
@@ -404,6 +405,7 @@ function TooltipBody({ block, basePath }: { block: Block; basePath: string }) {
   return (
     <>
       <span className="font-semibold">{blockLabel(node)}</span>
+      {node.known !== null && <span className="text-xs text-creme-logo/75">{badgeHint(node.known)}</span>}
       {path !== null && <span className="break-all font-mono text-xs text-creme-logo/75">{path}</span>}
       <span className="font-mono text-xs">
         {formatBytes(node.size)} · {formatPercent(node.size, parent.size)} de {folderName(parent.name)}

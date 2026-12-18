@@ -3,6 +3,7 @@ import { topFiles, type FileEntry, type NodeId, type NodeInfo } from "../lib/api
 import { CATEGORY_LABEL } from "../lib/colors";
 import { formatBytes, sentence } from "../lib/format";
 import { itemColor, ListHeader, ListMessage, ListRow } from "./FileList";
+import { useHoverCard } from "./HoverCard";
 
 /** How many files the tab shows. */
 const LIMIT = 200;
@@ -32,6 +33,7 @@ export function TopFilesList(props: Props) {
   const { folderId, folderPath, folderSize, showAllocated, version, selectedId } = props;
   const [files, setFiles] = useState<FileEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hover = useHoverCard();
 
   useEffect(() => {
     let alive = true;
@@ -46,6 +48,7 @@ export function TopFilesList(props: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {hover.card}
       <ListHeader name="Arquivo" />
       {error !== null ? (
         <ListMessage error>{sentence(`Não deu para listar os arquivos: ${error}`)}</ListMessage>
@@ -57,12 +60,15 @@ export function TopFilesList(props: Props) {
         <ul className="min-h-0 flex-1 overflow-auto" aria-label="Maiores arquivos">
           {files.map(({ node, folder }) => {
             const selected = node.id === selectedId;
-            const hint = [
-              folder,
-              CATEGORY_LABEL[node.category],
-              showAllocated && node.allocated !== null ? `${formatBytes(node.allocated)} em disco` : null,
-              "Duplo clique abre a pasta do arquivo",
-            ];
+            const hint = {
+              title: node.name,
+              path: folder,
+              lines: [
+                CATEGORY_LABEL[node.category],
+                showAllocated && node.allocated !== null ? `${formatBytes(node.allocated)} em disco` : null,
+                "Duplo clique abre a pasta do arquivo",
+              ],
+            };
             return (
               <li
                 key={node.id}
@@ -73,7 +79,7 @@ export function TopFilesList(props: Props) {
                   props.onSelect(node.id);
                   props.onContextMenu(node, e);
                 }}
-                title={hint.filter((line) => line !== null).join("\n")}
+                {...hover.bind(hint)}
                 className={`cursor-default ${selected ? "bg-selo-fundo" : "hover:bg-linha-hover"}`}
               >
                 <ListRow

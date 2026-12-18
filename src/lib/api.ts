@@ -106,6 +106,47 @@ export type Category =
   | "archive"
   | "other";
 
+/** Mirrors `recognize::KnownKind`. */
+export type KnownKind = "game" | "app" | "launcher" | "system" | "cache";
+
+/** Mirrors `recognize::Source`: where the recognition came from. */
+export type KnownSource = "steam" | "registry" | "rule";
+
+/** Mirrors `recognize::Safety`: whether the item can go to the Recycle Bin. */
+export type Safety = "safe" | "caution" | "keep";
+
+/** Mirrors `recognize::Uninstall`. */
+export type Uninstall = { kind: "steamUri"; appId: number } | { kind: "command"; command: string };
+
+/** Mirrors `recognize::KnownBadge`: what a row or block shows of a recognized item. */
+export interface KnownBadge {
+  name: string;
+  kind: KnownKind;
+  source: KnownSource;
+}
+
+/** Mirrors `recognize::KnownEntry`: one line of the "Jogos e apps" tab. */
+export interface KnownEntry {
+  nodeId: NodeId;
+  name: string;
+  kind: KnownKind;
+  source: KnownSource;
+  publisher: string | null;
+  safety: Safety;
+  /** Why, in a short sentence. */
+  note: string | null;
+  uninstall: Uninstall | null;
+  /** Unix seconds, when the source knows it (Steam's last played). */
+  lastUsed: number | null;
+  size: number;
+  path: string;
+}
+
+/** The recognized games, apps, parts of Windows and caches, largest first. */
+export function getKnownItems(kind: KnownKind | null = null): Promise<KnownEntry[]> {
+  return invoke<KnownEntry[]>("get_known_items", { kind });
+}
+
 /** Mirrors `tree::NodeInfo`. */
 export interface NodeInfo {
   id: NodeId;
@@ -123,6 +164,8 @@ export interface NodeInfo {
   modified: number | null;
   /** By extension for files; the category holding most bytes for folders. */
   category: Category;
+  /** Set when the entry was recognized (a game, an app, part of Windows...). */
+  known: KnownBadge | null;
 }
 
 /**
@@ -140,6 +183,8 @@ export interface TreemapNode {
   childCount: number;
   /** For an "outros" block: how many items it merges. */
   mergedCount: number;
+  /** Set when the entry was recognized; always `null` for "outros". */
+  known: KnownBadge | null;
   children: TreemapNode[];
 }
 

@@ -51,7 +51,7 @@ const SHORTCUTS: { title: string; items: { keys: string[]; action: string }[] }[
       { keys: ["Esc"], action: "Tirar a seleção" },
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
-      { keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3"], action: "Abas Pastas, Maiores arquivos e Por tipo" },
+      { keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4"], action: "Abas Pastas, Maiores arquivos, Por tipo e Jogos e apps" },
       { keys: ["F5"], action: "Escanear de novo" },
     ],
   },
@@ -216,8 +216,9 @@ export function DocsPage() {
             <SubTitle>A lista e o caminho</SubTitle>
             <p className="m-0">
               À direita fica a lista da pasta atual, da maior para a menor. Um clique seleciona; duplo clique ou{" "}
-              <Kbd>Enter</Kbd> entram na pasta. No topo, o caminho é clicável e os botões voltar e avançar funcionam
-              como no navegador.
+              <Kbd>Enter</Kbd> entram na pasta. Passe o mouse numa linha para ver os detalhes: tipo, número de
+              arquivos, data de modificação e, nos itens reconhecidos, o nome da pasta no disco. No topo, o caminho é
+              clicável e os botões voltar e avançar funcionam como no navegador.
             </p>
             <SubTitle>As abas</SubTitle>
             <Bullets>
@@ -230,7 +231,19 @@ export function DocsPage() {
               <li>
                 <Ui>Por tipo</Ui>: quanto espaço cada extensão ocupa (.mp4, .zip, .iso…).
               </li>
+              <li>
+                <Ui>Jogos e apps</Ui>: tudo o que o DiSpace reconheceu na análise inteira, do maior para o menor, com
+                filtros para jogos, apps, sistema e caches. Duplo clique mostra o item na visão de pastas.
+              </li>
             </Bullets>
+            <SubTitle>Jogos, apps e partes do Windows</SubTitle>
+            <p className="m-0">
+              O DiSpace reconhece os jogos da Steam, os programas instalados no Windows, partes do sistema (como o
+              arquivo de paginação e a pasta WinSxS) e caches conhecidos (navegadores, shaders da placa de vídeo,
+              Windows Update). No mapa e na lista, eles aparecem com o nome real e um selo, como{" "}
+              <Ui>Counter-Strike 2 · Steam</Ui>; quando a pasta no disco tem outro nome, ele aparece logo abaixo.
+              Tudo é lido no próprio computador, sem internet.
+            </p>
             <SubTitle>Pastas sem acesso e atalhos de pasta</SubTitle>
             <p className="m-0">
               Algumas pastas do sistema não podem ser lidas sem permissão de administrador. Elas aparecem com um

@@ -14,6 +14,11 @@ export function PrivacyPage() {
           <Bullets>
             <li>O escaneamento acontece inteiro no seu computador e funciona sem internet.</li>
             <li>
+              Para reconhecer jogos e programas, o app lê informações que já estão no seu computador: a lista de
+              programas instalados do Windows e os arquivos de configuração da Steam. Ele só lê, nada muda, e nada
+              disso sai do computador.
+            </li>
+            <li>
               A única conexão que o app faz é procurar versão nova: ao abrir, ele baixa do GitHub um arquivo pequeno
               que diz qual é a versão mais recente. Nada sobre você ou os seus arquivos vai junto. Nessa consulta, o
               GitHub recebe o seu endereço IP, como em qualquer visita a um site dele. Dá para desligar em{" "}

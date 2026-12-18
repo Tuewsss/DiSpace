@@ -1,13 +1,16 @@
 //! Recognition: tells what a folder is (a game, an app, part of Windows, a cache) from local
-//! sources only — Steam's files, the registry and fixed rules. No internet.
+//! sources only — the game stores' files, the registry and fixed rules. No internet.
 //!
 //! Every source yields [`Candidate`]s (a path and what it is); [`index`] matches them with
 //! the scanned tree. Reading the sources takes milliseconds, so this runs again after every
 //! scan and rescan.
 
+mod epic;
 mod installed;
+mod launchers;
 #[cfg(windows)]
 mod registry;
+mod roblox;
 mod rules;
 mod steam;
 mod vdf;
@@ -30,11 +33,20 @@ pub enum KnownKind {
     Cache,
 }
 
-/// Where the recognition came from. Mirrored by `KnownSource` in `src/lib/api.ts`.
+/// Where the recognition came from: a game store, the installed programs or a fixed rule.
+/// Mirrored by `KnownSource` in `src/lib/api.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Source {
     Steam,
+    Epic,
+    Gog,
+    Ubisoft,
+    Ea,
+    Riot,
+    BattleNet,
+    Xbox,
+    Roblox,
     Registry,
     Rule,
 }
@@ -79,6 +91,9 @@ pub struct Candidate {
     pub note: Option<String>,
     pub uninstall: Option<Uninstall>,
     pub last_used: Option<i64>,
+    /// The path came from another program's data (the registry, a manifest): dropped when it
+    /// points at a shared folder, since one broken entry would otherwise label a huge folder.
+    pub external: bool,
 }
 
 impl Candidate {
@@ -98,7 +113,13 @@ impl Candidate {
             note: None,
             uninstall: None,
             last_used: None,
+            external: false,
         }
+    }
+
+    pub fn external(mut self) -> Candidate {
+        self.external = true;
+        self
     }
 
     pub fn publisher(mut self, publisher: &str) -> Candidate {
@@ -205,13 +226,19 @@ pub fn recognize(tree: &ScanTree) -> Known {
     index(tree, collect())
 }
 
-/// Every candidate this machine has, most trusted first: Steam knows its games best, the
-/// rules know Windows, and the registry covers the rest.
+/// Every candidate this machine has, most trusted first: each store knows its games best,
+/// the rules know Windows, and the installed programs cover the rest.
 pub fn collect() -> Vec<Candidate> {
     let mut out = Vec::new();
     #[cfg(windows)]
     if let Some(root) = steam_root() {
         out.extend(steam::candidates(&root));
+    }
+    out.extend(epic::candidates());
+    #[cfg(windows)]
+    {
+        out.extend(launchers::candidates());
+        out.extend(roblox::candidates());
     }
     out.extend(rules::candidates());
     #[cfg(windows)]
@@ -233,13 +260,12 @@ fn steam_root() -> Option<PathBuf> {
 }
 
 /// Matches `candidates` with `tree`. When two candidates hit the same entry the first wins.
-/// Registry entries pointing at a shared folder (a drive root, Program Files...) are dropped,
-/// since one broken entry would otherwise label a huge folder.
+/// External paths pointing at a shared folder (a drive root, Program Files...) are dropped.
 pub fn index(tree: &ScanTree, candidates: Vec<Candidate>) -> Known {
     let generic = generic_folders();
     let mut known = Known::default();
     for candidate in candidates {
-        if candidate.source == Source::Registry && is_generic(&candidate.path, &generic) {
+        if candidate.external && is_generic(&candidate.path, &generic) {
             continue;
         }
         let found = tree.find_pattern(&candidate.path);

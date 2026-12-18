@@ -36,18 +36,14 @@ pub fn candidate(entry: &UninstallEntry) -> Option<Candidate> {
     if name.is_empty() {
         return None;
     }
-    let kind = if entry.key_name.starts_with("Steam App ") {
-        KnownKind::Game
-    } else {
-        KnownKind::App
-    };
-    let mut candidate = Candidate::new(location, name, kind, Source::Registry);
-    candidate.publisher = entry
+    let publisher = entry
         .publisher
         .as_deref()
         .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .map(String::from);
+        .filter(|p| !p.is_empty());
+    let (kind, source) = classify(&entry.key_name, name, publisher);
+    let mut candidate = Candidate::new(location, name, kind, source).external();
+    candidate.publisher = publisher.map(String::from);
     candidate.uninstall = entry
         .uninstall_string
         .as_deref()
@@ -57,6 +53,48 @@ pub fn candidate(entry: &UninstallEntry) -> Option<Candidate> {
             command: command.to_string(),
         });
     Some(candidate)
+}
+
+/// Game launchers, by display name.
+const LAUNCHERS: &[(&str, Source)] = &[
+    ("steam", Source::Steam),
+    ("epic games launcher", Source::Epic),
+    ("gog galaxy", Source::Gog),
+    ("ubisoft connect", Source::Ubisoft),
+    ("ea app", Source::Ea),
+    ("riot client", Source::Riot),
+    ("battle.net", Source::BattleNet),
+];
+
+/// Stores whose games register themselves as programs, by key-name prefix.
+const GAME_KEYS: &[(&str, Source)] = &[
+    ("Steam App ", Source::Steam),
+    ("Uplay Install ", Source::Ubisoft),
+    ("Riot Game ", Source::Riot),
+];
+
+/// Publishers whose programs are games of their store (their launchers are caught first).
+const GAME_PUBLISHERS: &[(&str, Source)] = &[
+    ("electronic arts", Source::Ea),
+    ("riot games", Source::Riot),
+    ("blizzard", Source::BattleNet),
+    ("gog.com", Source::Gog),
+];
+
+/// What a program is: a launcher, a game of a store, or an app.
+fn classify(key_name: &str, name: &str, publisher: Option<&str>) -> (KnownKind, Source) {
+    let lower = name.to_lowercase();
+    if let Some(&(_, source)) = LAUNCHERS.iter().find(|(n, _)| lower == *n) {
+        return (KnownKind::Launcher, source);
+    }
+    if let Some(&(_, source)) = GAME_KEYS.iter().find(|(p, _)| key_name.starts_with(p)) {
+        return (KnownKind::Game, source);
+    }
+    let publisher = publisher.unwrap_or_default().to_lowercase();
+    if let Some(&(_, source)) = GAME_PUBLISHERS.iter().find(|(p, _)| publisher.contains(p)) {
+        return (KnownKind::Game, source);
+    }
+    (KnownKind::App, Source::Registry)
 }
 
 /// `InstallLocation` comes in many shapes: quoted, with a trailing `\`, or empty.
@@ -167,5 +205,78 @@ mod tests {
 
         let root = candidate(&entry("Broken", r"D:\")).expect("candidate");
         assert_eq!(root.path, PathBuf::from(r"D:\"));
+        assert!(root.external);
+    }
+
+    #[test]
+    fn tells_launchers_and_store_games_apart() {
+        use KnownKind::{App, Game, Launcher};
+        let cases = [
+            (
+                "Riot Game Riot_Client.",
+                "Riot Client ",
+                Some("Riot Games, Inc"),
+                (Launcher, Source::Riot),
+            ),
+            (
+                "Riot Game valorant.live",
+                "VALORANT",
+                Some("Riot Games, Inc"),
+                (Game, Source::Riot),
+            ),
+            (
+                "Uplay Install 635",
+                "Far Cry 5",
+                Some("Ubisoft"),
+                (Game, Source::Ubisoft),
+            ),
+            (
+                "{GUID}",
+                "Ubisoft Connect",
+                Some("Ubisoft"),
+                (Launcher, Source::Ubisoft),
+            ),
+            (
+                "{GUID}",
+                "EA app",
+                Some("Electronic Arts"),
+                (Launcher, Source::Ea),
+            ),
+            (
+                "{GUID}",
+                "The Sims 4",
+                Some("Electronic Arts"),
+                (Game, Source::Ea),
+            ),
+            (
+                "Overwatch",
+                "Overwatch",
+                Some("Blizzard Entertainment"),
+                (Game, Source::BattleNet),
+            ),
+            (
+                "Battle.net",
+                "Battle.net",
+                Some("Blizzard Entertainment"),
+                (Launcher, Source::BattleNet),
+            ),
+            (
+                "{GUID}",
+                "Epic Games Launcher",
+                Some("Epic Games, Inc."),
+                (Launcher, Source::Epic),
+            ),
+            (
+                "{GUID}",
+                "Discord",
+                Some("Discord Inc."),
+                (App, Source::Registry),
+            ),
+            ("{GUID}", "Tool", None, (App, Source::Registry)),
+        ];
+        for (key, name, publisher, expected) in cases {
+            let name = name.trim();
+            assert_eq!(classify(key, name, publisher), expected, "{name}");
+        }
     }
 }

@@ -389,7 +389,12 @@ mod tests {
             .map(|i| (tree.nodes[i.node_id as usize].size, i))
             .collect();
         biggest.sort_by_key(|(size, _)| std::cmp::Reverse(*size));
-        for (size, item) in biggest.iter().take(15) {
+        // The 15 biggest, then whatever else the game stores found.
+        use crate::recognize::Source;
+        let shown = biggest.iter().enumerate().filter(|(rank, (_, item))| {
+            *rank < 15 || !matches!(item.source, Source::Registry | Source::Rule)
+        });
+        for (_, (size, item)) in shown {
             println!(
                 "  {:>7.1} GiB  {:?}/{:?}  {}",
                 *size as f64 / (1u64 << 30) as f64,

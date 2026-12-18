@@ -43,6 +43,8 @@ pub fn run() {
             commands::get_icon,
             commands::reveal_in_explorer,
             commands::move_to_trash,
+            commands::clean_items,
+            commands::uninstall,
             commands::open_ransomware_settings,
             commands::rescan,
         ])

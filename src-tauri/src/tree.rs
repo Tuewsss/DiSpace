@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::category::Category;
 use crate::error::{AppError, AppResult};
-use crate::recognize::{Known, KnownBadge};
+use crate::recognize::{Known, KnownBadge, Verdict};
 
 /// Index into [`ScanTree::nodes`].
 pub type NodeId = u32;
@@ -207,12 +207,13 @@ pub struct TreemapNode {
     pub children: Vec<TreemapNode>,
 }
 
-/// Answer of `get_node`: the node plus its full path.
+/// Answer of `get_node`: the node, its full path and whether it may be removed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeDetails {
     pub node: NodeInfo,
     pub path: String,
+    pub verdict: Option<Verdict>,
 }
 
 /// The children left out of a [`Children`] page, added together.
@@ -407,6 +408,7 @@ impl ScanTree {
         Ok(NodeDetails {
             node: self.info(id, node),
             path: path.display().to_string(),
+            verdict: self.verdict(id),
         })
     }
 

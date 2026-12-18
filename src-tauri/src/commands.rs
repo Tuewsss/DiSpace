@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
 use crate::platform::{self, DriveInfo};
-use crate::recognize::{self, KnownEntry, KnownKind};
+use crate::recognize::{self, KnownEntry, KnownKind, Safety};
 use crate::reports::{ExtensionStats, FileEntry};
 use crate::scanner::{self, ScanEvent};
 use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
@@ -324,6 +324,14 @@ fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
         if !matches!(node.kind(), NodeKind::File | NodeKind::Dir) {
             return Err(AppError::NotTrashable);
         }
+        if let Some(verdict) = loaded.tree.verdict(id)
+            && verdict.safety == Safety::Keep
+        {
+            return Err(AppError::Protected {
+                name: verdict.name,
+                note: verdict.note,
+            });
+        }
         let path = loaded
             .tree
             .full_path(id)
@@ -344,6 +352,110 @@ fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
         freed_bytes: removed.size,
         freed_files: removed.files,
     })
+}
+
+/// Answer of `clean_items`. Mirrored by `CleanOutcome` in `src/lib/api.ts`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanOutcome {
+    pub freed_bytes: u64,
+    pub freed_files: u32,
+    /// Entries that stayed: in use by a program, or too big for the Recycle Bin.
+    pub left: u32,
+}
+
+/// Empties recognized caches: moves what is inside each folder to the Recycle Bin and keeps
+/// the folder itself (programs expect `Temp` and their cache folders to exist).
+#[tauri::command]
+pub async fn clean_items(ids: Vec<NodeId>, app: AppHandle) -> Result<CleanOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || clean_nodes(&app.state::<AppState>(), &ids))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
+    let (generation, entries) = {
+        let guard = read(&state.tree);
+        let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
+        let tree = &loaded.tree;
+        let mut entries: Vec<(NodeId, PathBuf)> = Vec::new();
+        for &id in ids {
+            let node = tree.require_alive(id)?;
+            let cleanable = tree
+                .known
+                .get(id)
+                .is_some_and(|item| item.kind == KnownKind::Cache && item.safety != Safety::Keep);
+            if !cleanable || node.kind() != NodeKind::Dir {
+                return Err(AppError::NotCleanable);
+            }
+            if let Some(verdict) = tree.verdict(id)
+                && verdict.safety == Safety::Keep
+            {
+                return Err(AppError::Protected {
+                    name: verdict.name,
+                    note: verdict.note,
+                });
+            }
+            for &child in tree.children_of(node) {
+                let movable = tree
+                    .node(child)
+                    .is_some_and(|c| matches!(c.kind(), NodeKind::File | NodeKind::Dir));
+                if movable && let Some(path) = tree.full_path(child) {
+                    entries.push((child, path));
+                }
+            }
+        }
+        (loaded.generation, entries)
+    };
+
+    // Entries already gone would make the whole call fail; an entry that cannot be moved (in
+    // use) does not stop the others, so what is left is found by looking afterwards.
+    let present: Vec<&PathBuf> = entries
+        .iter()
+        .map(|(_, path)| path)
+        .filter(|path| path.symlink_metadata().is_ok())
+        .collect();
+    if !present.is_empty() {
+        let _ = trash::delete_all(present);
+    }
+
+    let mut guard = write(&state.tree);
+    let loaded = guard
+        .as_mut()
+        .filter(|l| l.generation == generation)
+        .ok_or(AppError::TreeChanged)?;
+    let mut outcome = CleanOutcome {
+        freed_bytes: 0,
+        freed_files: 0,
+        left: 0,
+    };
+    for (id, path) in entries {
+        if path.symlink_metadata().is_ok() {
+            outcome.left += 1;
+        } else if let Ok(removed) = loaded.tree.detach(id) {
+            outcome.freed_bytes += removed.size;
+            outcome.freed_files += removed.files;
+        }
+    }
+    Ok(outcome)
+}
+
+/// Opens the uninstaller of a recognized game or app (Steam's, or the program's own).
+#[tauri::command]
+pub async fn uninstall(id: NodeId, app: AppHandle) -> Result<(), String> {
+    let how = with_tree(&app.state::<AppState>(), |tree| {
+        tree.require_alive(id)?;
+        tree.known
+            .get(id)
+            .and_then(|item| item.uninstall.clone())
+            .ok_or(AppError::NoUninstaller)
+    })
+    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || recognize::launch_uninstaller(&how))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 fn run_scan(

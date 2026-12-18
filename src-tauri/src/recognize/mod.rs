@@ -15,6 +15,7 @@ mod registry;
 mod roblox;
 mod rules;
 mod steam;
+mod uninstall;
 mod vdf;
 
 use std::collections::HashMap;
@@ -25,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::tree::{NodeId, ScanTree};
 
 pub use icon::{IconRef, load_png};
+pub use uninstall::launch as launch_uninstaller;
 
 /// Mirrored by `KnownKind` in `src/lib/api.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,6 +176,8 @@ pub struct KnownBadge {
     pub kind: KnownKind,
     pub source: Source,
     pub icon: Option<String>,
+    /// Has a known uninstaller (the "Desinstalar" action).
+    pub can_uninstall: bool,
 }
 
 /// The recognized items of one tree, looked up by node.
@@ -196,6 +200,7 @@ impl Known {
             kind: item.kind,
             source: item.source,
             icon: item.icon.clone(),
+            can_uninstall: item.uninstall.is_some(),
         })
     }
 
@@ -207,6 +212,46 @@ impl Known {
     pub fn icon(&self, key: &str) -> Option<&IconRef> {
         self.icons.get(key)
     }
+}
+
+impl Safety {
+    fn rank(self) -> u8 {
+        match self {
+            Safety::Safe => 0,
+            Safety::Caution => 1,
+            Safety::Keep => 2,
+        }
+    }
+}
+
+/// Whether an entry may go to the Recycle Bin, and which recognized item says so. Mirrored by
+/// `Verdict` in `src/lib/api.ts`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Verdict {
+    pub safety: Safety,
+    /// The recognized item behind the verdict: the entry itself, a folder above it (a file of
+    /// a game) or one inside it (Program Files holding a game).
+    pub node_id: NodeId,
+    pub name: String,
+    pub kind: KnownKind,
+    pub note: Option<String>,
+    pub relation: Relation,
+    /// The entry itself can be uninstalled (it has a known uninstaller).
+    pub can_uninstall: bool,
+}
+
+/// How an entry stands to the recognized item behind its verdict. Mirrored by `Relation`
+/// in `src/lib/api.ts`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Relation {
+    /// It is the item.
+    Own,
+    /// It is inside the item (a file of a game).
+    PartOf,
+    /// It holds the item (Program Files holding a game).
+    Holds,
 }
 
 /// One line of the "Jogos e apps" tab. Mirrored by `KnownEntry` in `src/lib/api.ts`.
@@ -242,6 +287,54 @@ impl ScanTree {
                 .then_with(|| a.item.name.cmp(&b.item.name))
         });
         out
+    }
+
+    /// What recognition says about removing `id`: the nearest recognized item at or above it
+    /// (a file in `Temp` is as safe as `Temp`), made stricter by any recognized item inside it
+    /// (a folder holding Windows is as protected as Windows). `None` when nothing is known.
+    pub fn verdict(&self, id: NodeId) -> Option<Verdict> {
+        let mut best: Option<(&KnownItem, Relation)> = None;
+        let mut current = Some(id);
+        while let Some(at) = current {
+            if let Some(item) = self.known.get(at) {
+                let relation = if at == id {
+                    Relation::Own
+                } else {
+                    Relation::PartOf
+                };
+                best = Some((item, relation));
+                break;
+            }
+            current = self.node(at).and_then(|node| node.parent());
+        }
+        for item in self.known.items() {
+            let stricter = best.is_none_or(|(b, _)| item.safety.rank() > b.safety.rank());
+            if stricter && item.node_id != id && self.is_inside(item.node_id, id) {
+                best = Some((item, Relation::Holds));
+            }
+        }
+        let (item, relation) = best?;
+        Some(Verdict {
+            safety: item.safety,
+            node_id: item.node_id,
+            name: item.name.clone(),
+            kind: item.kind,
+            note: item.note.clone(),
+            relation,
+            can_uninstall: relation == Relation::Own && item.uninstall.is_some(),
+        })
+    }
+
+    /// `id` is `ancestor` or lies somewhere below it, in the live tree.
+    fn is_inside(&self, id: NodeId, ancestor: NodeId) -> bool {
+        let mut current = Some(id);
+        while let Some(at) = current {
+            if at == ancestor {
+                return self.is_alive(id);
+            }
+            current = self.node(at).and_then(|node| node.parent());
+        }
+        false
     }
 }
 
@@ -518,6 +611,76 @@ mod tests {
             )],
         );
         assert_eq!(one.items()[0].name, "Outro");
+    }
+
+    #[test]
+    fn verdicts_follow_the_nearest_item_and_what_is_inside() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("Windows/System32/kernel.dll"), 10);
+        write_file(&root.join("Windows/Temp/old.tmp"), 10);
+        write_file(&root.join("Games/Portal 2/portal2.exe"), 10);
+        write_file(&root.join("Docs/a.txt"), 10);
+        let mut tree = scan(root);
+        let rule = |rel: &str, name: &str, kind, safety| {
+            Candidate::new(root.join(rel), name, kind, Source::Rule).safety(safety, "Porque sim.")
+        };
+        let mut portal = Candidate::new(
+            root.join("Games/Portal 2"),
+            "Portal 2",
+            KnownKind::Game,
+            Source::Steam,
+        );
+        portal.uninstall = Some(Uninstall::SteamUri { app_id: 620 });
+        tree.known = index(
+            &tree,
+            vec![
+                rule(
+                    "Windows/Temp",
+                    "Temporários",
+                    KnownKind::Cache,
+                    Safety::Safe,
+                ),
+                rule("Windows", "Windows", KnownKind::System, Safety::Keep),
+                portal,
+            ],
+        );
+        let id = |rel: &str| tree.find_path(&root.join(rel)).expect(rel);
+        let verdict = |rel: &str| tree.verdict(id(rel));
+
+        // The item itself.
+        let windows = verdict("Windows").expect("Windows");
+        assert_eq!(
+            (windows.safety, windows.relation),
+            (Safety::Keep, Relation::Own)
+        );
+        // Inside it: the nearest item above decides, so Temp stays safe inside Windows.
+        assert_eq!(
+            verdict("Windows/System32/kernel.dll").map(|v| v.safety),
+            Some(Safety::Keep)
+        );
+        let tmp = verdict("Windows/Temp/old.tmp").expect("tmp");
+        assert_eq!(
+            (tmp.safety, tmp.relation, tmp.name.as_str()),
+            (Safety::Safe, Relation::PartOf, "Temporários")
+        );
+        // Above it: the root holds Windows, so it is protected too.
+        let above = tree.verdict(tree.root).expect("root");
+        assert_eq!(
+            (above.safety, above.relation, above.name.as_str()),
+            (Safety::Keep, Relation::Holds, "Windows")
+        );
+        // A game can be uninstalled from its own folder, not from a file inside it.
+        let game = verdict("Games/Portal 2").expect("game");
+        assert_eq!((game.safety, game.can_uninstall), (Safety::Caution, true));
+        assert!(
+            !verdict("Games/Portal 2/portal2.exe")
+                .expect("exe")
+                .can_uninstall
+        );
+        assert_eq!(verdict("Games").map(|v| v.safety), Some(Safety::Caution));
+        // Nothing known.
+        assert_eq!(verdict("Docs/a.txt"), None);
     }
 
     #[test]

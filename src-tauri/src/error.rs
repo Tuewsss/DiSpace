@@ -66,6 +66,29 @@ pub enum AppError {
 
     #[error("o Explorer não abriu ({0})")]
     Reveal(String),
+
+    /// A part of Windows (or something holding one), which DiSpace never removes.
+    #[error("o DiSpace não move “{name}” para a lixeira{}", note_suffix(.note))]
+    Protected { name: String, note: Option<String> },
+
+    #[error("este item não tem um desinstalador conhecido")]
+    NoUninstaller,
+
+    #[error("o desinstalador não abriu ({0})")]
+    Uninstall(String),
+
+    #[error("só caches reconhecidos podem ser esvaziados por aqui")]
+    NotCleanable,
+}
+
+/// ": why", with the first letter in lower case so it reads inside the sentence.
+fn note_suffix(note: &Option<String>) -> String {
+    let Some(note) = note.as_deref().map(str::trim).filter(|n| !n.is_empty()) else {
+        return String::new();
+    };
+    let mut chars = note.chars();
+    let first = chars.next().map(|c| c.to_lowercase().collect::<String>());
+    format!(": {}{}", first.unwrap_or_default(), chars.as_str())
 }
 
 pub type AppResult<T> = Result<T, AppError>;
@@ -182,6 +205,23 @@ mod tests {
                 .to_string()
                 .contains(CONTROLLED_FOLDER_ACCESS)
         );
+    }
+
+    #[test]
+    fn protected_items_say_why() {
+        let err = AppError::Protected {
+            name: "Sistema do Windows".into(),
+            note: Some("Arquivos essenciais do Windows.".into()),
+        };
+        assert_eq!(
+            err.to_string(),
+            "o DiSpace não move “Sistema do Windows” para a lixeira: arquivos essenciais do Windows."
+        );
+        let bare = AppError::Protected {
+            name: "X".into(),
+            note: None,
+        };
+        assert_eq!(bare.to_string(), "o DiSpace não move “X” para a lixeira");
     }
 
     #[test]

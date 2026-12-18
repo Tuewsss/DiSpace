@@ -51,7 +51,10 @@ const SHORTCUTS: { title: string; items: { keys: string[]; action: string }[] }[
       { keys: ["Esc"], action: "Tirar a seleção" },
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
-      { keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4"], action: "Abas Pastas, Maiores arquivos, Por tipo e Jogos e apps" },
+      {
+        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
+        action: "Abas Pastas, Maiores arquivos, Por tipo, Jogos e apps e Limpar",
+      },
       { keys: ["F5"], action: "Escanear de novo" },
     ],
   },
@@ -233,7 +236,14 @@ export function DocsPage() {
               </li>
               <li>
                 <Ui>Jogos e apps</Ui>: tudo o que o DiSpace reconheceu na análise inteira, do maior para o menor, com
-                filtros para jogos, apps, sistema e caches. Duplo clique mostra o item na visão de pastas.
+                filtros para jogos, apps, sistema e caches. Duplo clique mostra o item na visão de pastas; o botão
+                direito abre as ações, como desinstalar.
+              </li>
+              <li>
+                <Ui>Limpar</Ui>: os caches reconhecidos que os programas recriam sozinhos, com o total que dá para
+                liberar. Os seguros já vêm marcados; os que pedem cuidado ficam numa seção à parte, desmarcados.{" "}
+                <Ui>Limpar selecionados</Ui> move o conteúdo dessas pastas para a Lixeira e deixa as pastas no lugar,
+                porque os programas precisam delas. O que estiver em uso fica.
               </li>
             </Bullets>
             <SubTitle>Jogos, apps e partes do Windows</SubTitle>
@@ -274,9 +284,21 @@ export function DocsPage() {
                 depois de apagar algo por fora do DiSpace.
               </li>
               <li>
+                <Ui>Desinstalar…</Ui>: aparece em jogos e programas reconhecidos. Abre o desinstalador do próprio
+                programa, ou a Steam no caso de jogos da Steam. Depois, re-escaneie a pasta para ver o espaço liberado.
+              </li>
+              <li>
                 <Ui>Mover para a lixeira…</Ui>: abre uma confirmação com o nome, o caminho e o tamanho.
               </li>
             </Bullets>
+            <SubTitle>Pode apagar?</SubTitle>
+            <p className="m-0">
+              Antes de mover, o DiSpace diz o que sabe sobre o item. Partes do Windows, como System32, WinSxS e o
+              arquivo de paginação, são protegidas e não vão para a lixeira, nem uma pasta que contenha uma delas.
+              Jogos e programas pedem uma confirmação a mais e sugerem desinstalar, para não deixar restos. Caches
+              reconhecidos, como os temporários e o cache do navegador, são esvaziados: o conteúdo vai para a
+              Lixeira e a pasta continua.
+            </p>
             <Note title="O DiSpace nunca apaga de vez">
               <p className="m-0">
                 Tudo vai para a Lixeira do Windows, de onde dá para restaurar. Se um item não couber na Lixeira ou

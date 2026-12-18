@@ -12,6 +12,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
 use crate::platform::{self, DriveInfo};
+use crate::recognize::{self, KnownEntry, KnownKind};
 use crate::reports::{ExtensionStats, FileEntry};
 use crate::scanner::{self, ScanEvent};
 use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
@@ -258,6 +259,15 @@ pub async fn top_extensions(
     with_tree_blocking(app, move |tree| tree.top_extensions(id, limit)).await
 }
 
+/// The recognized games, apps, parts of Windows and caches, largest first.
+#[tauri::command]
+pub fn get_known_items(
+    kind: Option<KnownKind>,
+    state: State<'_, AppState>,
+) -> Result<Vec<KnownEntry>, String> {
+    with_tree(&state, |tree| Ok(tree.known_items(kind))).map_err(|e| e.to_string())
+}
+
 /// Opens the Windows Security page where DiSpace can be allowed through "Controlled folder access".
 #[tauri::command]
 pub fn open_ransomware_settings() -> Result<(), String> {
@@ -332,6 +342,13 @@ fn run_scan(
     let result = scanner::scan(path, with_allocated, cancel, |event| {
         // The window may be gone; there is nothing useful to do with a send error.
         let _ = channel.send(event);
+    })
+    .map(|mut out| {
+        // A rescan is recognized again after the graft, on the whole tree.
+        if matches!(target, Target::Full) {
+            out.tree.known = recognize::recognize(&out.tree);
+        }
+        out
     });
 
     let state = app.state::<AppState>();
@@ -370,6 +387,7 @@ fn run_scan(
                         .ok_or(AppError::TreeChanged)
                         .and_then(|loaded| {
                             loaded.tree.graft(node, out.tree)?;
+                            loaded.tree.known = recognize::recognize(&loaded.tree);
                             Ok(loaded.tree.nodes[node as usize].size)
                         });
                     match grafted {

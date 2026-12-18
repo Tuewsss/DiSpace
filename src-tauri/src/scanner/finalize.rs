@@ -10,6 +10,7 @@ use super::progress::Progress;
 use super::walker::Entry;
 use crate::category::Category;
 use crate::error::{AppError, AppResult};
+use crate::recognize::Known;
 use crate::tree::{Node, NodeId, NodeKind, ScanTree, pack_time};
 
 /// Bytes per category inside a folder (recursive).
@@ -65,6 +66,7 @@ pub(crate) fn build_tree(
         root,
         root_path: root_path.to_path_buf(),
         has_allocated,
+        known: Known::default(),
     })
 }
 

@@ -2,6 +2,7 @@ pub mod category;
 pub mod commands;
 pub mod error;
 pub mod platform;
+pub mod recognize;
 pub mod reports;
 pub mod scanner;
 pub mod tree;
@@ -38,6 +39,7 @@ pub fn run() {
             commands::get_treemap,
             commands::top_files,
             commands::top_extensions,
+            commands::get_known_items,
             commands::reveal_in_explorer,
             commands::move_to_trash,
             commands::open_ransomware_settings,

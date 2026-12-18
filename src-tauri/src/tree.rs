@@ -1,12 +1,13 @@
 //! The scan result: an arena of nodes that lives entirely in Rust, plus the queries the UI
 //! uses to look at small pieces of it (the front-end never receives the whole tree).
 
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use serde::Serialize;
 
 use crate::category::Category;
 use crate::error::{AppError, AppResult};
+use crate::recognize::{Known, KnownBadge};
 
 /// Index into [`ScanTree::nodes`].
 pub type NodeId = u32;
@@ -148,6 +149,9 @@ pub struct ScanTree {
     pub root_path: PathBuf,
     /// Whether the size on disk was measured by the scan.
     pub has_allocated: bool,
+    /// What each recognized entry is (games, apps, Windows, caches). Empty until
+    /// [`crate::recognize::recognize`] runs after the scan.
+    pub known: Known,
 }
 
 /// What a node is, as the UI sees it. The skip reason travels in [`NodeInfo::skip_reason`].
@@ -176,6 +180,8 @@ pub struct NodeInfo {
     pub child_count: u32,
     pub modified: Option<i64>,
     pub category: Category,
+    /// Set when the entry was recognized (a game, an app, part of Windows...).
+    pub known: Option<KnownBadge>,
 }
 
 /// One block of the treemap. Mirrored by `TreemapNode` in `src/lib/api.ts`.
@@ -196,6 +202,8 @@ pub struct TreemapNode {
     pub child_count: u32,
     /// For an "outros" block: how many items it merges.
     pub merged_count: u32,
+    /// Set when the entry was recognized; always `None` for "outros".
+    pub known: Option<KnownBadge>,
     pub children: Vec<TreemapNode>,
 }
 
@@ -304,6 +312,7 @@ impl ScanTree {
             child_count: node.child_count,
             modified: node.modified(),
             category: node.category,
+            known: self.known.badge(id),
         }
     }
 
@@ -342,6 +351,7 @@ impl ScanTree {
             file_count: node.file_count,
             child_count: info.child_count,
             merged_count: 0,
+            known: info.known,
             children: Vec::new(),
         };
         if depth == 0 || node.child_count == 0 {
@@ -358,6 +368,7 @@ impl ScanTree {
             file_count: 0,
             child_count: 0,
             merged_count: 0,
+            known: None,
             children: Vec::new(),
         };
         // Children are sorted by size, largest first: once one is below the cut, so is the rest.
@@ -454,6 +465,74 @@ impl ScanTree {
         Ok(crumbs)
     }
 
+    /// The live entries at `pattern`, an absolute path inside [`Self::root_path`] compared
+    /// case-insensitively (like Windows). A `*` component matches every folder at that
+    /// level. Paths outside the scanned folder match nothing.
+    pub fn find_pattern(&self, pattern: &Path) -> Vec<NodeId> {
+        let Some(rest) = self.relative_components(pattern) else {
+            return Vec::new();
+        };
+        let mut current = vec![self.root];
+        for part in rest {
+            let mut next = Vec::new();
+            for &id in &current {
+                let Some(node) = self.node(id) else {
+                    continue;
+                };
+                for &child_id in self.children_of(node) {
+                    let Some(child) = self.node(child_id) else {
+                        continue;
+                    };
+                    if part == "*" {
+                        if child.kind() == NodeKind::Dir {
+                            next.push(child_id);
+                        }
+                    } else if same_name(self.name_of(child), &part) {
+                        next.push(child_id);
+                        break;
+                    }
+                }
+            }
+            if next.is_empty() {
+                return next;
+            }
+            current = next;
+        }
+        current
+    }
+
+    /// The live entry at `path`, see [`Self::find_pattern`] (no wildcards here).
+    pub fn find_path(&self, path: &Path) -> Option<NodeId> {
+        if path.components().any(|c| c.as_os_str() == "*") {
+            return None;
+        }
+        self.find_pattern(path).first().copied()
+    }
+
+    /// The names of `path` below the scanned root; `None` when `path` is not inside it.
+    fn relative_components(&self, path: &Path) -> Option<Vec<String>> {
+        let mut root = self.root_path.components();
+        let mut path = path.components();
+        loop {
+            match (root.next(), path.next()) {
+                (None, Some(first)) => {
+                    let mut out = vec![normal_name(first)?];
+                    for c in path {
+                        out.push(normal_name(c)?);
+                    }
+                    return Some(out);
+                }
+                (None, None) => return Some(Vec::new()),
+                (Some(_), None) => return None,
+                (Some(a), Some(b)) => {
+                    if !same_component(a, b) {
+                        return None;
+                    }
+                }
+            }
+        }
+    }
+
     pub fn root_node(&self) -> &Node {
         &self.nodes[self.root as usize]
     }
@@ -469,6 +548,44 @@ impl ScanTree {
         let mut path = self.root_path.clone();
         path.extend(names.iter().rev());
         Some(path)
+    }
+}
+
+/// Windows compares names without case. ASCII is the fast path; other letters are
+/// lowercased, which covers accented names.
+fn same_name(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+        || (!a.is_ascii() && !b.is_ascii() && a.to_lowercase() == b.to_lowercase())
+}
+
+fn normal_name(component: Component) -> Option<String> {
+    match component {
+        Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+        _ => None,
+    }
+}
+
+/// Like [`same_name`], with drive prefixes such as `C:` and `\\?\C:` taken as equal.
+fn same_component(a: Component, b: Component) -> bool {
+    match (a, b) {
+        (Component::Prefix(a), Component::Prefix(b)) => {
+            let disk = |p: Prefix| match p {
+                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => Some(d.to_ascii_uppercase()),
+                _ => None,
+            };
+            match (disk(a.kind()), disk(b.kind())) {
+                (Some(a), Some(b)) => a == b,
+                _ => same_name(
+                    &a.as_os_str().to_string_lossy(),
+                    &b.as_os_str().to_string_lossy(),
+                ),
+            }
+        }
+        (Component::RootDir, Component::RootDir) => true,
+        (Component::Normal(a), Component::Normal(b)) => {
+            same_name(&a.to_string_lossy(), &b.to_string_lossy())
+        }
+        _ => false,
     }
 }
 
@@ -608,6 +725,7 @@ mod tests {
             child_count: 0,
             modified: None,
             category: Category::Other,
+            known: None,
         };
         let json = serde_json::to_string(&info).expect("json");
         assert!(json.contains(r#""kind":"skipped""#));
@@ -677,6 +795,34 @@ mod tests {
         let all = tree.get_treemap(tree.root, 1, 0.0).expect("treemap");
         assert_eq!(all.children.len(), 2 + 20);
         assert_treemap(&all, 1);
+    }
+
+    #[test]
+    fn finds_paths_without_case_and_only_inside_the_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("Program Files/Ação/app.exe"), 10);
+        write_file(&root.join("Program Files/Other/x"), 10);
+        let tree = scan(root);
+
+        let app = tree
+            .find_path(&root.join("PROGRAM FILES").join("AÇÃO").join("app.EXE"))
+            .expect("found");
+        assert_eq!(tree.name_of(&tree.nodes[app as usize]), "app.exe");
+        assert_eq!(tree.find_path(root), Some(tree.root));
+        assert_eq!(tree.find_path(&root.join("Program Files/Missing")), None);
+        assert_eq!(tree.find_path(&root.join("Program Files/*")), None);
+        // Outside the scanned folder, or a sibling that only shares a prefix of the name.
+        assert_eq!(tree.find_path(root.parent().expect("parent")), None);
+        let sibling = PathBuf::from(format!("{}-other", root.display()));
+        assert_eq!(tree.find_path(&sibling.join("Program Files")), None);
+        // Entries moved to the trash are not found any more.
+        let mut tree = tree;
+        tree.detach(app).expect("detach");
+        assert_eq!(
+            tree.find_path(&root.join("Program Files/Ação/app.exe")),
+            None
+        );
     }
 
     #[test]

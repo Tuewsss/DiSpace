@@ -369,6 +369,36 @@ mod tests {
         );
         assert_consistent(tree);
 
+        let started = std::time::Instant::now();
+        let known = crate::recognize::recognize(tree);
+        let items = known.items();
+        let of = |kind| items.iter().filter(|i| i.kind == kind).count();
+        use crate::recognize::KnownKind;
+        println!(
+            "recognize: {:.1} ms, {} items ({} games, {} apps, {} launchers, {} system, {} caches)",
+            started.elapsed().as_secs_f64() * 1000.0,
+            items.len(),
+            of(KnownKind::Game),
+            of(KnownKind::App),
+            of(KnownKind::Launcher),
+            of(KnownKind::System),
+            of(KnownKind::Cache),
+        );
+        let mut biggest: Vec<_> = items
+            .iter()
+            .map(|i| (tree.nodes[i.node_id as usize].size, i))
+            .collect();
+        biggest.sort_by_key(|(size, _)| std::cmp::Reverse(*size));
+        for (size, item) in biggest.iter().take(15) {
+            println!(
+                "  {:>7.1} GiB  {:?}/{:?}  {}",
+                *size as f64 / (1u64 << 30) as f64,
+                item.kind,
+                item.source,
+                item.name
+            );
+        }
+
         fn count(node: &crate::tree::TreemapNode) -> usize {
             1 + node.children.iter().map(count).sum::<usize>()
         }

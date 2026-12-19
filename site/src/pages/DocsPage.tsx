@@ -230,7 +230,8 @@ export function DocsPage() {
                 apps, sistema, seus arquivos (a sua pasta de usuário, sem o AppData dos programas) e outros, com os
                 maiores de cada grupo. Cada byte entra num grupo só: um jogo dentro da pasta da Steam conta como
                 jogo, e o resto da Steam como app. No topo aparece quanto dá para liberar agora com os caches
-                seguros, com um atalho para a aba Limpar. Clique num item para vê-lo na visão de pastas.
+                seguros, com um atalho para a aba Limpar. Clique num item para vê-lo na visão de pastas. Depois de
+                abrir algo pelo Resumo, o botão voltar (ou <Kbd>Backspace</Kbd>) traz você de volta a ele.
               </li>
               <li>
                 <Ui>Pastas</Ui>: a navegação normal, pasta por pasta.

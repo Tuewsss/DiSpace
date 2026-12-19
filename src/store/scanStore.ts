@@ -70,6 +70,11 @@ interface NavState {
   navLoading: boolean;
   navError: string | null;
   tab: Tab;
+  /**
+   * The tab left through one of its links (a "Resumo" card), so "voltar" returns to it.
+   * `depth` is the length of `history` when it was left.
+   */
+  tabBack: { tab: Tab; depth: number } | null;
   knownFilter: KnownFilter;
   /** Bumped whenever the tree changes (trash, rescan), so the tabs load again. */
   treeVersion: number;
@@ -113,6 +118,8 @@ interface ScanState extends NavState {
   showMore: () => Promise<void>;
   select: (id: NodeId | null) => void;
   setTab: (tab: Tab) => void;
+  /** Opens `tab` from a link of the current tab, which "voltar" then returns to. */
+  leaveTab: (tab: Tab) => void;
   setKnownFilter: (filter: KnownFilter) => void;
 
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
@@ -155,6 +162,7 @@ const emptyNav = {
   navError: null,
   // A new scan opens on the summary.
   tab: "summary",
+  tabBack: null,
   knownFilter: "all",
   treeVersion: 0,
   rescanJob: null,
@@ -313,9 +321,14 @@ export const useScanStore = create<ScanState>((set, get) => {
     },
 
     goBack: async () => {
-      const { currentId, future } = get();
+      const { currentId, future, tabBack } = get();
       if (currentId === null) return;
       const history = [...get().history];
+      // Back to the tab that was left (a "Resumo" card), undoing the folder it opened, if any.
+      if (tabBack !== null && history.length <= tabBack.depth + 1) {
+        set({ tab: tabBack.tab, tabBack: null });
+        if (history.length <= tabBack.depth) return;
+      }
       // Folders removed by a trash or rescan fail to load: skip them.
       while (history.length > 0) {
         const previous = history.pop() as NodeId;
@@ -341,7 +354,8 @@ export const useScanStore = create<ScanState>((set, get) => {
     },
 
     select: (id) => set({ selectedId: id }),
-    setTab: (tab) => set({ tab }),
+    setTab: (tab) => set({ tab, tabBack: null }),
+    leaveTab: (tab) => set((s) => ({ tab, tabBack: { tab: s.tab, depth: s.history.length } })),
     setKnownFilter: (knownFilter) => set({ knownFilter }),
 
     clean: async (ids) => {

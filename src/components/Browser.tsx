@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { ChevronLeft } from "lucide-react";
 import {
   getNode,
   revealInExplorer,
@@ -77,7 +78,9 @@ export function Browser() {
     goForward,
     showMore,
     select,
+    tabBack,
     setTab,
+    leaveTab,
     setKnownFilter,
     trash,
     clean,
@@ -121,10 +124,12 @@ export function Browser() {
 
   // From "Jogos e apps" and "Resumo": a folder opens in the folder view; a file (pagefile.sys...)
   // or an empty folder opens its parent with it selected.
-  const openNode = (id: NodeId) => {
+  // `fromSummary`: "voltar" returns to the "Resumo" tab.
+  const openNode = (id: NodeId, fromSummary = false) => {
     getNode(id)
       .then(({ node }) => {
-        setTab("folders");
+        if (fromSummary) leaveTab("folders");
+        else setTab("folders");
         if (canEnter(node)) void navigate(node.id);
         else if (node.parent !== null) void navigate(node.parent, node.id);
       })
@@ -251,7 +256,7 @@ export function Browser() {
       <div className="flex h-12 shrink-0 items-center gap-3 px-5">
         <Breadcrumb
           crumbs={breadcrumb}
-          canGoBack={history.length > 0}
+          canGoBack={history.length > 0 || tabBack !== null}
           canGoForward={future.length > 0}
           onNavigate={(id) => void navigate(id)}
           onBack={() => void goBack()}
@@ -320,12 +325,22 @@ export function Browser() {
               version={treeVersion}
               onShowKnown={(filter) => {
                 setKnownFilter(filter);
-                setTab("known");
+                leaveTab("known");
               }}
-              onShowClean={() => setTab("clean")}
-              onShowFolders={() => setTab("folders")}
-              onOpen={openNode}
+              onShowClean={() => leaveTab("clean")}
+              onShowFolders={() => leaveTab("folders")}
+              onOpen={(id) => openNode(id, true)}
             />
+          )}
+          {tabBack !== null && tab !== tabBack.tab && (
+            <button
+              type="button"
+              onClick={() => void goBack()}
+              className="btn flex shrink-0 items-center gap-1 border-b border-areia px-3.5 py-2 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
+            >
+              <ChevronLeft size={14} strokeWidth={2.5} aria-hidden />
+              Voltar ao {TABS.find((t) => t.id === tabBack.tab)?.label}
+            </button>
           )}
           {tab === "folders" && (
             <FileList

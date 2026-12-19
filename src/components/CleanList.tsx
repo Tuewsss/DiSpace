@@ -93,7 +93,9 @@ export function CleanList({ version }: Props) {
     const checked = selected.has(entry.nodeId);
     return (
       <li key={entry.nodeId} {...hover.bind({ title: entry.name, path: entry.path, lines: [entry.note] })}>
-        <label className="flex cursor-pointer items-center border-b border-areia/60 hover:bg-linha-hover">
+        {/* `relative` keeps the hidden checkbox (absolute) inside the row: without it, it sits
+            relative to the page, stretches it and scrolls the whole window when focused. */}
+        <label className="relative flex cursor-pointer items-center border-b border-areia/60 hover:bg-linha-hover">
           <input
             type="checkbox"
             checked={checked}

@@ -52,8 +52,8 @@ const SHORTCUTS: { title: string; items: { keys: string[]; action: string }[] }[
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
       {
-        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
-        action: "Abas Pastas, Maiores arquivos, Por tipo, Jogos e apps e Limpar",
+        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"],
+        action: "Abas Resumo, Pastas, Maiores arquivos, Por tipo, Jogos e apps e Limpar",
       },
       { keys: ["F5"], action: "Escanear de novo" },
     ],
@@ -225,6 +225,13 @@ export function DocsPage() {
             </p>
             <SubTitle>As abas</SubTitle>
             <Bullets>
+              <li>
+                <Ui>Resumo</Ui>: abre sozinha ao fim de cada análise. Mostra a análise inteira dividida em jogos,
+                apps, sistema, seus arquivos (a sua pasta de usuário, sem o AppData dos programas) e outros, com os
+                maiores de cada grupo. Cada byte entra num grupo só: um jogo dentro da pasta da Steam conta como
+                jogo, e o resto da Steam como app. No topo aparece quanto dá para liberar agora com os caches
+                seguros, com um atalho para a aba Limpar. Clique num item para vê-lo na visão de pastas.
+              </li>
               <li>
                 <Ui>Pastas</Ui>: a navegação normal, pasta por pasta.
               </li>

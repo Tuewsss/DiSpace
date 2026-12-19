@@ -38,7 +38,10 @@ export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
   return node.kind === "dir" && node.childCount > 0;
 }
 
-export type Tab = "folders" | "files" | "types" | "known" | "clean";
+export type Tab = "summary" | "folders" | "files" | "types" | "known" | "clean";
+
+/** What the "Jogos e apps" tab shows; launchers are listed with the apps. */
+export type KnownFilter = "all" | "game" | "app" | "system" | "cache";
 
 /** A rescan of one folder, shown as a banner while the result stays on screen. */
 export interface RescanJob {
@@ -67,6 +70,7 @@ interface NavState {
   navLoading: boolean;
   navError: string | null;
   tab: Tab;
+  knownFilter: KnownFilter;
   /** Bumped whenever the tree changes (trash, rescan), so the tabs load again. */
   treeVersion: number;
   rescanJob: RescanJob | null;
@@ -109,6 +113,7 @@ interface ScanState extends NavState {
   showMore: () => Promise<void>;
   select: (id: NodeId | null) => void;
   setTab: (tab: Tab) => void;
+  setKnownFilter: (filter: KnownFilter) => void;
 
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
   trash: (id: NodeId) => Promise<TrashOutcome>;
@@ -148,7 +153,9 @@ const emptyNav = {
   selectedId: null,
   navLoading: false,
   navError: null,
-  tab: "folders",
+  // A new scan opens on the summary.
+  tab: "summary",
+  knownFilter: "all",
   treeVersion: 0,
   rescanJob: null,
 } satisfies NavState;
@@ -335,6 +342,7 @@ export const useScanStore = create<ScanState>((set, get) => {
 
     select: (id) => set({ selectedId: id }),
     setTab: (tab) => set({ tab }),
+    setKnownFilter: (knownFilter) => set({ knownFilter }),
 
     clean: async (ids) => {
       const outcome = await cleanItems(ids);

@@ -23,10 +23,12 @@ import { FileList } from "./FileList";
 import { KnownList } from "./KnownList";
 import { RescanBanner } from "./RescanBanner";
 import { StateCard } from "./StateCard";
+import { SummaryPanel } from "./SummaryPanel";
 import { TopFilesList } from "./TopFilesList";
 import { Treemap } from "./Treemap";
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: "summary", label: "Resumo" },
   { id: "folders", label: "Pastas" },
   { id: "files", label: "Maiores arquivos" },
   { id: "types", label: "Por tipo" },
@@ -76,6 +78,7 @@ export function Browser() {
     showMore,
     select,
     setTab,
+    setKnownFilter,
     trash,
     clean,
     startRescan,
@@ -116,10 +119,10 @@ export function Browser() {
     else void navigate(file.parent, file.id);
   };
 
-  // A recognized folder opens in the folder view; a file (pagefile.sys...) or an empty folder
-  // opens its parent with it selected.
-  const openKnown = (entry: KnownEntry) => {
-    getNode(entry.nodeId)
+  // From "Jogos e apps" and "Resumo": a folder opens in the folder view; a file (pagefile.sys...)
+  // or an empty folder opens its parent with it selected.
+  const openNode = (id: NodeId) => {
+    getNode(id)
       .then(({ node }) => {
         setTab("folders");
         if (canEnter(node)) void navigate(node.id);
@@ -156,7 +159,7 @@ export function Browser() {
       const state = useScanStore.getState();
       const items = state.tab === "folders" ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
-      const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5"].indexOf(e.key) : -1;
+      const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5", "6"].indexOf(e.key) : -1;
 
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
@@ -312,6 +315,18 @@ export function Browser() {
           aria-label={TABS.find((t) => t.id === tab)?.label}
           className="flex w-[360px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-areia-borda bg-papel-claro"
         >
+          {tab === "summary" && (
+            <SummaryPanel
+              version={treeVersion}
+              onShowKnown={(filter) => {
+                setKnownFilter(filter);
+                setTab("known");
+              }}
+              onShowClean={() => setTab("clean")}
+              onShowFolders={() => setTab("folders")}
+              onOpen={openNode}
+            />
+          )}
           {tab === "folders" && (
             <FileList
               page={children}
@@ -350,7 +365,7 @@ export function Browser() {
             <KnownList
               total={result?.totalBytes ?? folder.size}
               version={treeVersion}
-              onOpen={openKnown}
+              onOpen={(entry) => openNode(entry.nodeId)}
               onContextMenu={openKnownMenu}
             />
           )}

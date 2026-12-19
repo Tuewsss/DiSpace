@@ -164,6 +164,47 @@ export function getKnownItems(kind: KnownKind | null = null): Promise<KnownEntry
   return invoke<KnownEntry[]>("get_known_items", { kind });
 }
 
+/** Mirrors `summary::SummaryItem`: one line of a "Resumo" card. */
+export interface SummaryItem {
+  nodeId: NodeId;
+  name: string;
+  /** The bytes it adds to its group (without the recognized items inside it). */
+  size: number;
+  known: KnownBadge | null;
+}
+
+/** Mirrors `summary::SummaryGroup`: one "Resumo" card. */
+export interface SummaryGroup {
+  bytes: number;
+  /** Recognized items in the group (folders, for the user's files). */
+  count: number;
+  /** The largest ones (at most 3). */
+  top: SummaryItem[];
+}
+
+/** Mirrors `summary::Summary`: the whole scan split in groups that add up to `total`. */
+export interface Summary {
+  total: number;
+  games: SummaryGroup;
+  /** Apps and launchers. */
+  apps: SummaryGroup;
+  system: SummaryGroup;
+  /** Caches safe to clean (what the "Limpar" tab checks by itself). */
+  freeable: SummaryGroup;
+  /** Caches that can be cleaned with care. */
+  caution: SummaryGroup;
+  /** The profile folder without AppData, minus what was recognized in it. */
+  personal: SummaryGroup;
+  other: number;
+  /** The profile folder, when it is inside the scan. */
+  homeId: NodeId | null;
+}
+
+/** The whole scan split into games, apps, Windows, caches, the user's files and the rest. */
+export function getSummary(): Promise<Summary> {
+  return invoke<Summary>("get_summary");
+}
+
 /** The icon behind a `KnownBadge.icon` key as PNG bytes; empty when the program has none. */
 export function getIcon(key: string, size: number): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>("get_icon", { key, size });

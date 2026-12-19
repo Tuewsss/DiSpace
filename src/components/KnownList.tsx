@@ -2,12 +2,11 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { getKnownItems, type KnownEntry, type KnownKind } from "../lib/api";
 import { CATEGORY_COLOR } from "../lib/colors";
 import { formatDate, sentence } from "../lib/format";
+import { useScanStore, type KnownFilter as Filter } from "../store/scanStore";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
 import { useHoverCard } from "./HoverCard";
 import { KnownIcon } from "./KnownIcon";
 import { KIND_LABEL, KnownTag, SAFETY_LABEL, badgeHint } from "./KnownTag";
-
-type Filter = "all" | "game" | "app" | "system" | "cache";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Tudo" },
@@ -65,7 +64,9 @@ interface Props {
 export function KnownList({ total, version, onOpen, onContextMenu }: Props) {
   const [items, setItems] = useState<KnownEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  // In the store, so the "Resumo" cards can open the tab already filtered.
+  const filter = useScanStore((s) => s.knownFilter);
+  const setFilter = useScanStore((s) => s.setKnownFilter);
   const hover = useHoverCard();
 
   useEffect(() => {

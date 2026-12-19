@@ -5,6 +5,7 @@ pub mod platform;
 pub mod recognize;
 pub mod reports;
 pub mod scanner;
+pub mod summary;
 pub mod tree;
 pub mod tree_edit;
 
@@ -40,6 +41,7 @@ pub fn run() {
             commands::top_files,
             commands::top_extensions,
             commands::get_known_items,
+            commands::get_summary,
             commands::get_icon,
             commands::reveal_in_explorer,
             commands::move_to_trash,

@@ -15,6 +15,7 @@ use crate::platform::{self, DriveInfo};
 use crate::recognize::{self, KnownEntry, KnownKind, Safety};
 use crate::reports::{ExtensionStats, FileEntry};
 use crate::scanner::{self, ScanEvent};
+use crate::summary::Summary;
 use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
 
 pub type ScanId = u32;
@@ -266,6 +267,13 @@ pub fn get_known_items(
     state: State<'_, AppState>,
 ) -> Result<Vec<KnownEntry>, String> {
     with_tree(&state, |tree| Ok(tree.known_items(kind))).map_err(|e| e.to_string())
+}
+
+/// The whole scan split into games, apps, Windows, caches, the user's files and the rest.
+#[tauri::command]
+pub async fn get_summary(app: AppHandle) -> Result<Summary, String> {
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    with_tree_blocking(app, move |tree| Ok(tree.summary(home.as_deref()))).await
 }
 
 /// The icon of a recognized item as PNG bytes, read from the program on disk; empty when it

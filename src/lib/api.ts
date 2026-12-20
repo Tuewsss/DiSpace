@@ -219,10 +219,14 @@ export interface Change {
   known: KnownBadge | null;
 }
 
+/** Mirrors `snapshot::Reason`: what the snapshot compared with was taken after. */
+export type SnapshotReason = "firstScan" | "cleanup";
+
 /** Mirrors `snapshot::Growth`. */
 export interface Growth {
-  /** Unix seconds of the previous scan. */
+  /** Unix seconds of the snapshot compared with. */
   previousAt: number;
+  since: SnapshotReason;
   before: number;
   now: number;
   /** Largest changes first. */

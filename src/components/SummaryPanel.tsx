@@ -203,7 +203,8 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
     return (
       <p className="mx-[18px] mb-3 mt-1 flex items-start gap-2 text-xs text-argila-suave">
         <History size={14} strokeWidth={2} aria-hidden className="mt-px shrink-0" />
-        Primeira análise deste lugar. Na próxima, o DiSpace mostra aqui o que cresceu desde hoje.
+        Primeira análise deste lugar. Nas próximas, o DiSpace mostra aqui o que cresceu desde a última limpeza (ou
+        desde hoje, até você limpar algo).
       </p>
     );
   }
@@ -215,14 +216,18 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 font-semibold">
           <History size={15} strokeWidth={2} aria-hidden className="shrink-0 text-argila-media" />
-          Desde {formatDateTime(growth.previousAt)}
+          {growth.since === "cleanup" ? "Desde a última limpeza" : "Desde a primeira análise"}
         </span>
         <span className={`shrink-0 font-mono text-[13px] ${total > 0 ? "text-selo-texto" : "text-argila-media"}`}>
           {formatDelta(total)}
         </span>
       </div>
+      <p className="m-0 pl-[23px] text-xs text-argila-suave">
+        {formatDateTime(growth.previousAt)}
+        {growth.since === "firstScan" && " · vira a data da limpeza quando você limpar algo"}
+      </p>
       {growth.changes.length === 0 ? (
-        <p className="m-0 mt-1.5 pl-[23px] text-xs text-argila-suave">Nenhuma pasta mudou mais de 64 MB.</p>
+        <p className="m-0 mt-1.5 pl-[23px] text-xs text-argila-suave">Nenhuma pasta mudou mais de 64 MB desde então.</p>
       ) : (
         <ul className="mt-1.5 flex flex-col pl-3">
           {shown.map((change) => (

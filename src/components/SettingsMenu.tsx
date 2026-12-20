@@ -265,10 +265,10 @@ function HistorySettings() {
 
   return (
     <>
-      <SectionTitle hint="Para o Resumo mostrar o que cresceu desde a última vez.">Histórico</SectionTitle>
-      <Toggle checked={keepHistory} onChange={setKeepHistory} title="Comparar com a análise anterior">
-        Guarda neste computador o tamanho das pastas principais de cada análise (só nomes e tamanhos, menos de 1 MB por
-        disco). Nada sai do computador. Vale para o próximo escaneamento.
+      <SectionTitle hint="Para o Resumo mostrar o que cresceu desde a última limpeza.">Histórico</SectionTitle>
+      <Toggle checked={keepHistory} onChange={setKeepHistory} title="Comparar com a última limpeza">
+        Guarda neste computador o tamanho das pastas principais na primeira análise e depois de cada limpeza (só nomes
+        e tamanhos, menos de 1 MB por disco). Nada sai do computador. Vale para o próximo escaneamento.
       </Toggle>
       <ActionRow Icon={Trash2} label="Apagar histórico" onClick={() => void clear()} disabled={busy} />
       <Status>{status}</Status>

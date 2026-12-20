@@ -11,6 +11,7 @@ import {
   moveToTrash,
   rescan,
   startScan,
+  type Category,
   type Children,
   type CleanOutcome,
   type Crumb,
@@ -40,6 +41,12 @@ export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
 }
 
 export type Tab = "summary" | "folders" | "files" | "types" | "known" | "clean";
+
+/** What "Maiores arquivos" shows: every file or only the big and old ones, maybe of one category. */
+export interface FilesFilter {
+  old: boolean;
+  category: Category | null;
+}
 
 /** What the "Jogos e apps" tab shows; launchers are listed with the apps. */
 export type KnownFilter = "all" | "game" | "app" | "system" | "cache";
@@ -77,6 +84,7 @@ interface NavState {
    */
   tabBack: { tab: Tab; depth: number } | null;
   knownFilter: KnownFilter;
+  filesFilter: FilesFilter;
   /** Bumped whenever the tree changes (trash, rescan), so the tabs load again. */
   treeVersion: number;
   rescanJob: RescanJob | null;
@@ -128,6 +136,7 @@ interface ScanState extends NavState {
   /** Opens `tab` from a link of the current tab, which "voltar" then returns to. */
   leaveTab: (tab: Tab) => void;
   setKnownFilter: (filter: KnownFilter) => void;
+  setFilesFilter: (filter: FilesFilter) => void;
 
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
   trash: (id: NodeId) => Promise<TrashOutcome>;
@@ -181,6 +190,7 @@ const emptyNav = {
   tab: "summary",
   tabBack: null,
   knownFilter: "all",
+  filesFilter: { old: false, category: null },
   treeVersion: 0,
   rescanJob: null,
 } satisfies NavState;
@@ -388,6 +398,7 @@ export const useScanStore = create<ScanState>((set, get) => {
     setTab: (tab) => set({ tab, tabBack: null }),
     leaveTab: (tab) => set((s) => ({ tab, tabBack: { tab: s.tab, depth: s.history.length } })),
     setKnownFilter: (knownFilter) => set({ knownFilter }),
+    setFilesFilter: (filesFilter) => set({ filesFilter }),
 
     clean: async (ids) => {
       const outcome = await cleanItems(ids);

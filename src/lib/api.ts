@@ -377,8 +377,19 @@ export interface TrashOutcome {
 }
 
 /** The `limit` largest files anywhere below `id`. */
-export function topFiles(id: NodeId, limit: number): Promise<FileEntry[]> {
-  return invoke<FileEntry[]>("top_files", { id, limit });
+export function topFiles(id: NodeId, limit: number, filter: FileFilter | null = null): Promise<FileEntry[]> {
+  return invoke<FileEntry[]>("top_files", { id, limit, filter });
+}
+
+/** Mirrors `reports::FileFilter`: which files "Maiores arquivos" lists. */
+export interface FileFilter {
+  /** Smallest size, in bytes. */
+  minSize: number;
+  /** Only files last written before this time (unix seconds); null for any date. */
+  modifiedBefore: number | null;
+  category: Category | null;
+  /** Leave out files of programs (recognized games and apps, Windows, Program Files, AppData...). */
+  skipPrograms: boolean;
 }
 
 /** Space per file extension below `id`. */

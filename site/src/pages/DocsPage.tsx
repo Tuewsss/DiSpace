@@ -259,15 +259,18 @@ export function DocsPage() {
                 porque os programas precisam delas. O que estiver em uso fica.
               </li>
             </Bullets>
-            <SubTitle>O que cresceu desde a última vez</SubTitle>
+            <SubTitle>O que cresceu desde a última limpeza</SubTitle>
             <p className="m-0">
-              Ao fim de cada análise, o DiSpace guarda o tamanho das pastas principais (até 5 níveis abaixo do que foi
-              escaneado). Na próxima análise do mesmo disco ou pasta, o Resumo mostra quanto mudou desde então e quais
-              pastas mais cresceram ou diminuíram, como a pasta Temp que engordou ou um jogo que foi apagado. Só
-              aparecem mudanças acima de 64 MB, e a pasta mais específica que explica a mudança. Clique numa pasta para
-              abri-la. Esse histórico fica só no seu computador, com menos de 1 MB por disco. Para desligar, abra a
-              engrenagem de <Ui>Configurações</Ui> e, em <Ui>Histórico</Ui>, desmarque{" "}
-              <Ui>Comparar com a análise anterior</Ui>;{" "}
+              Depois de cada limpeza (pela aba Limpar ou mandando algo para a lixeira pelo DiSpace), o app guarda o
+              tamanho das pastas principais, até 5 níveis abaixo do que foi escaneado. Nas próximas análises do mesmo
+              disco ou pasta, o Resumo mostra quanto cresceu desde a última limpeza e quais pastas mais cresceram ou
+              diminuíram, como a pasta Temp que engordou de novo ou um jogo instalado. Enquanto você não limpar nada,
+              a comparação é com a primeira análise. Só aparecem mudanças acima de 64 MB, e a pasta mais específica que
+              explica a mudança. Clique numa pasta para abri-la.
+            </p>
+            <p className="m-0">
+              Esse histórico fica só no seu computador, com menos de 1 MB por disco. Para desligar, abra a engrenagem
+              de <Ui>Configurações</Ui> e, em <Ui>Histórico</Ui>, desmarque <Ui>Comparar com a última limpeza</Ui>;{" "}
               <Ui>Apagar histórico</Ui> apaga o que já foi guardado.
             </p>
             <SubTitle>Jogos, apps e partes do Windows</SubTitle>

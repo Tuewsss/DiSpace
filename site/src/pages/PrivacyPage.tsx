@@ -32,10 +32,10 @@ export function PrivacyPage() {
             </li>
             <li>
               Os resultados ficam na memória enquanto o app está aberto e somem ao fechar. Para mostrar o que cresceu
-              desde a última vez, o app guarda no seu computador, ao fim de cada análise, um retrato pequeno: o nome e
-              o tamanho das pastas principais (só pastas, nunca o conteúdo dos arquivos). Esse retrato nunca sai do
-              computador. Dá para desligar em <strong>Configurações</strong> › <strong>Histórico</strong> ›{" "}
-              <strong>Comparar com a análise anterior</strong> e apagar o que já foi guardado em{" "}
+              desde a última limpeza, o app guarda no seu computador, na primeira análise e depois de cada limpeza, um
+              retrato pequeno: o nome e o tamanho das pastas principais (só pastas, nunca o conteúdo dos arquivos).
+              Esse retrato nunca sai do computador. Dá para desligar em <strong>Configurações</strong> ›{" "}
+              <strong>Histórico</strong> › <strong>Comparar com a última limpeza</strong> e apagar o que já foi guardado em{" "}
               <strong>Apagar histórico</strong>. Fora isso, o app só guarda as suas escolhas nas Configurações.
             </li>
             <li>

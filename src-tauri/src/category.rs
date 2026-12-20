@@ -1,7 +1,7 @@
 //! File categories by extension, used to color the treemap. Folders take the category that
 //! holds most of their bytes (computed in the finalize phase).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Longest extension recognised (without the dot); longer suffixes count as no extension.
 pub const MAX_EXTENSION: usize = 16;
@@ -25,7 +25,7 @@ pub fn lower_extension<'b>(name: &str, buf: &'b mut [u8; MAX_EXTENSION]) -> Opti
 }
 
 /// Mirrored by `Category` in `src/lib/api.ts`; colors live in `src/lib/colors.ts`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[repr(u8)]
 pub enum Category {

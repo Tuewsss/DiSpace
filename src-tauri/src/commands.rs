@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::error::{AppError, AppResult};
 use crate::platform::{self, DriveInfo};
 use crate::recognize::{self, KnownEntry, KnownKind, Safety};
-use crate::reports::{ExtensionStats, FileEntry};
+use crate::reports::{ExtensionStats, FileEntry, FileFilter};
 use crate::scanner::{self, ScanEvent};
 use crate::snapshot::{self, Growth, Snapshot};
 use crate::summary::Summary;
@@ -250,10 +250,19 @@ pub fn get_treemap(
     .map_err(|e| e.to_string())
 }
 
-/// The `limit` largest files anywhere below `id`.
+/// The `limit` largest files anywhere below `id`; only those `filter` accepts, when given
+/// ("grandes e velhos", one category).
 #[tauri::command]
-pub async fn top_files(id: NodeId, limit: u32, app: AppHandle) -> Result<Vec<FileEntry>, String> {
-    with_tree_blocking(app, move |tree| tree.top_files(id, limit)).await
+pub async fn top_files(
+    id: NodeId,
+    limit: u32,
+    filter: Option<FileFilter>,
+    app: AppHandle,
+) -> Result<Vec<FileEntry>, String> {
+    with_tree_blocking(app, move |tree| {
+        tree.top_files_where(id, limit, filter.unwrap_or_default())
+    })
+    .await
 }
 
 /// Space per file extension below `id`.

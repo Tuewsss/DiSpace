@@ -2,13 +2,15 @@
 //! Both walk the whole subtree once (no recursion, so depth does not matter).
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::path::PathBuf;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::category::{self, Category, MAX_EXTENSION};
 use crate::error::AppResult;
-use crate::tree::{NodeId, NodeInfo, NodeKind, ScanTree};
+use crate::recognize::KnownKind;
+use crate::tree::{Node, NodeId, NodeInfo, NodeKind, ScanTree};
 
 /// Most items a report returns, whatever the UI asks for.
 pub const MAX_REPORT_ITEMS: u32 = 1_000;
@@ -51,6 +53,63 @@ pub struct ExtensionStats {
     pub others: Option<ExtensionOthers>,
 }
 
+/// Which files "Maiores arquivos" lists: all of them, or only the "grandes e velhos", and
+/// maybe only one category. Mirrored by `FileFilter` in `src/lib/api.ts`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileFilter {
+    /// Smallest size, in bytes.
+    #[serde(default)]
+    pub min_size: u64,
+    /// Only files last written before this time (unix seconds); files with no known date are
+    /// left out then.
+    #[serde(default)]
+    pub modified_before: Option<i64>,
+    #[serde(default)]
+    pub category: Option<Category>,
+    /// Leave out the files of programs: recognized games, apps and parts of Windows, and the
+    /// folders programs keep their files in (Windows, Program Files, ProgramData, AppData).
+    /// Deleting one of those breaks a program, so they are never "forgotten" files.
+    #[serde(default)]
+    pub skip_programs: bool,
+}
+
+/// 1980-01-02 in unix seconds. Earlier dates are placeholders, not real ones: files unpacked
+/// from a zip without a date get the zip epoch (1980-01-01), which shows as 31/12/1979 in
+/// Brazil.
+const FIRST_REAL_DATE: i64 = 315_619_200;
+
+impl FileFilter {
+    fn accepts(&self, node: &Node) -> bool {
+        node.size >= self.min_size
+            && self.modified_before.is_none_or(|limit| {
+                node.modified()
+                    .is_some_and(|m| (FIRST_REAL_DATE..limit).contains(&m))
+            })
+            && self.category.is_none_or(|c| node.category == c)
+    }
+}
+
+/// Where programs keep their files, from the environment: Windows, Program Files,
+/// ProgramData and the user's AppData.
+fn program_paths() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = [
+        "SystemRoot",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "ProgramData",
+    ]
+    .iter()
+    .filter_map(std::env::var_os)
+    .map(PathBuf::from)
+    .collect();
+    if let Some(profile) = std::env::var_os("USERPROFILE") {
+        out.push(PathBuf::from(profile).join("AppData"));
+    }
+    out
+}
+
 #[derive(Default)]
 struct Tally {
     size: u64,
@@ -60,7 +119,7 @@ struct Tally {
 
 impl ScanTree {
     /// Calls `visit` for every file below `id` (any depth).
-    fn for_each_file(&self, id: NodeId, mut visit: impl FnMut(NodeId, &crate::tree::Node)) {
+    fn for_each_file(&self, id: NodeId, mut visit: impl FnMut(NodeId, &Node)) {
         let mut stack = vec![id];
         while let Some(current) = stack.pop() {
             let Some(node) = self.node(current) else {
@@ -76,14 +135,33 @@ impl ScanTree {
 
     /// The `limit` largest files below `id`, largest first.
     pub fn top_files(&self, id: NodeId, limit: u32) -> AppResult<Vec<FileEntry>> {
+        self.top_files_where(id, limit, FileFilter::default())
+    }
+
+    /// The `limit` largest files below `id` that `filter` accepts, largest first.
+    pub fn top_files_where(
+        &self,
+        id: NodeId,
+        limit: u32,
+        filter: FileFilter,
+    ) -> AppResult<Vec<FileEntry>> {
         self.require_alive(id)?;
         let limit = limit.min(MAX_REPORT_ITEMS) as usize;
         if limit == 0 {
             return Ok(Vec::new());
         }
+        let programs = if filter.skip_programs {
+            self.program_folders(&program_paths())
+        } else {
+            HashSet::new()
+        };
         // Min-heap of the best `limit` so far: the smallest of them is on top.
         let mut heap: BinaryHeap<Reverse<(u64, NodeId)>> = BinaryHeap::with_capacity(limit + 1);
         self.for_each_file(id, |file, node| {
+            // The cheap checks first: only the few files that pass them walk up the tree.
+            if !filter.accepts(node) || self.has_ancestor_in(file, &programs) {
+                return;
+            }
             if heap.len() < limit {
                 heap.push(Reverse((node.size, file)));
             } else if heap
@@ -111,6 +189,35 @@ impl ScanTree {
             });
         }
         Ok(out)
+    }
+
+    /// The folders whose files belong to programs: recognized games, apps, launchers and parts
+    /// of Windows, plus `paths` that are in the tree.
+    fn program_folders(&self, paths: &[PathBuf]) -> HashSet<NodeId> {
+        let mut out: HashSet<NodeId> = self
+            .known
+            .items()
+            .iter()
+            .filter(|item| item.kind != KnownKind::Cache)
+            .map(|item| item.node_id)
+            .collect();
+        out.extend(paths.iter().filter_map(|path| self.find_path(path)));
+        out
+    }
+
+    /// `id` lies below one of `folders` (never true for an empty set).
+    fn has_ancestor_in(&self, id: NodeId, folders: &HashSet<NodeId>) -> bool {
+        if folders.is_empty() {
+            return false;
+        }
+        let mut current = self.node(id).and_then(Node::parent);
+        while let Some(at) = current {
+            if folders.contains(&at) {
+                return true;
+            }
+            current = self.node(at).and_then(Node::parent);
+        }
+        false
     }
 
     /// Space per extension below `id`, largest first; past `limit` the rest is added together.
@@ -214,6 +321,90 @@ mod tests {
         assert_eq!(all.len(), 6);
         assert!(all.windows(2).all(|w| w[0].node.size >= w[1].node.size));
         assert!(tree.top_files(tree.root, 0).expect("empty").is_empty());
+    }
+
+    #[test]
+    fn filters_big_and_old_files() {
+        use std::time::{Duration, SystemTime};
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        let two_years_ago = SystemTime::now() - Duration::from_secs(2 * 365 * 24 * 3600);
+        let age = |rel: &str, size: usize, when: Option<SystemTime>| {
+            let path = root.join(rel);
+            write_file(&path, size);
+            if let Some(when) = when {
+                fs::File::options()
+                    .write(true)
+                    .open(&path)
+                    .and_then(|f| f.set_modified(when))
+                    .expect("set modified");
+            }
+        };
+        age("old/movie.mkv", 5_000, Some(two_years_ago));
+        age("old/small.mkv", 50, Some(two_years_ago));
+        age("old/backup.zip", 4_000, Some(two_years_ago));
+        age("new/fresh.mkv", 9_000, None);
+        // The zip epoch (1980-01-01 UTC): a placeholder, not a real date.
+        age(
+            "chrome/weights.bin",
+            8_000,
+            Some(SystemTime::UNIX_EPOCH + Duration::from_secs(315_532_800)),
+        );
+        age("Games/Portal/pak01.vpk", 7_000, Some(two_years_ago));
+        let mut tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
+            .expect("scan")
+            .tree;
+        tree.known = crate::recognize::index(
+            &tree,
+            vec![crate::recognize::Candidate::new(
+                root.join("Games/Portal"),
+                "Portal",
+                KnownKind::Game,
+                crate::recognize::Source::Steam,
+            )],
+        );
+
+        let one_year_ago = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .expect("now")
+            .as_secs() as i64
+            - 365 * 24 * 3600;
+        let names = |filter: FileFilter| -> Vec<String> {
+            tree.top_files_where(tree.root, 10, filter)
+                .expect("top files")
+                .into_iter()
+                .map(|f| f.node.name)
+                .collect()
+        };
+        let old = FileFilter {
+            min_size: 1_000,
+            modified_before: Some(one_year_ago),
+            category: None,
+            skip_programs: false,
+        };
+        // weights.bin is left out: its date is a placeholder.
+        assert_eq!(names(old), ["pak01.vpk", "movie.mkv", "backup.zip"]);
+        // The game's file belongs to a program.
+        let old = FileFilter {
+            skip_programs: true,
+            ..old
+        };
+        assert_eq!(names(old), ["movie.mkv", "backup.zip"]);
+        assert_eq!(
+            names(FileFilter {
+                category: Some(Category::Video),
+                ..old
+            }),
+            ["movie.mkv"]
+        );
+        assert_eq!(
+            names(FileFilter {
+                category: Some(Category::Video),
+                ..FileFilter::default()
+            }),
+            ["fresh.mkv", "movie.mkv", "small.mkv"]
+        );
     }
 
     #[test]

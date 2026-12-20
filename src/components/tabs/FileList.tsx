@@ -48,6 +48,11 @@ export function ListMessage({ children, error = false }: { children: ReactNode; 
 function rowHint(node: NodeInfo, showAllocated: boolean): HoverInfo {
   const lines: string[] = [];
   if (node.known !== null) lines.push(badgeHint(node.known));
+  if (node.hardlink !== null) {
+    lines.push(
+      `Hardlink: outro nome de um arquivo de ${formatBytes(node.hardlink)} que já foi contado em outra pasta, por isso aqui conta 0 B`,
+    );
+  }
   if (node.skipReason !== null) lines.push(SKIP_HINT[node.skipReason]);
   else lines.push(node.kind === "dir" ? `Pasta · ${CATEGORY_LABEL[node.category]}` : CATEGORY_LABEL[node.category]);
   if (showAllocated && node.allocated !== null) lines.push(`${formatBytes(node.allocated)} em disco`);
@@ -142,6 +147,11 @@ export function FileList({
                   trailing={
                     <>
                       {node.known !== null && <KnownTag badge={node.known} />}
+                      {node.hardlink !== null && (
+                        <span className="shrink-0 rounded-md bg-areia px-1.5 py-px text-[11px] font-semibold text-argila-media">
+                          Hardlink
+                        </span>
+                      )}
                       {SkipIcon !== null ? (
                         <SkipIcon size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
                       ) : canEnter(node) ? (

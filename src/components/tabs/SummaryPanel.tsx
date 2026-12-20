@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Folder, FolderX, History, Sparkles } from "lucide-react";
+import { ChevronRight, Folder, FolderX, History, Link2, Sparkles } from "lucide-react";
 import {
   getGrowth,
   getSummary,
@@ -132,6 +132,16 @@ export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders,
               <PartCard key={part.id} part={part} total={total} onOpen={onOpen} />
             ))}
           </ul>
+        )}
+        {summary.hardlinks > 0 && (
+          <p className="flex gap-2.5 px-[18px] py-4 text-xs leading-relaxed text-argila-suave">
+            <Link2 size={14} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
+            <span>
+              <span className="font-semibold text-argila-media">{formatBytes(summary.hardlinks)} de hardlinks</span>{" "}
+              contados uma vez só. São arquivos com mais de um nome (o Windows usa muito, no WinSxS): o espaço é
+              ocupado uma vez, mas o Explorer soma de novo em cada nome.
+            </span>
+          </p>
         )}
       </div>
     </div>

@@ -243,6 +243,8 @@ export interface Summary {
   other: number;
   /** The profile folder, when it is inside the scan. */
   homeId: NodeId | null;
+  /** Bytes of hard links that would have counted twice (not part of `total`). */
+  hardlinks: number;
 }
 
 /** The whole scan split into games, apps, Windows, caches, the user's files and the rest. */
@@ -311,6 +313,8 @@ export interface NodeInfo {
   category: Category;
   /** Set when the entry was recognized (a game, an app, part of Windows...). */
   known: KnownBadge | null;
+  /** For a hard link whose data already counts elsewhere: the file's real size. */
+  hardlink: number | null;
 }
 
 /**

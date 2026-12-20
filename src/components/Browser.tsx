@@ -13,12 +13,13 @@ import {
 import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../lib/colors";
 import { formatBytes, formatCount, joinPath, sentence } from "../lib/format";
 import { ctrl, isReload, isTyping, overlayOpen } from "../lib/keys";
-import { canEnter, useScanStore, type Tab } from "../store/scanStore";
+import { canEnter, useScanStore, type FilesView, type Tab } from "../store/scanStore";
 import { Breadcrumb } from "./Breadcrumb";
 import { CleanList } from "./CleanList";
 import { ConfirmTrash } from "./ConfirmTrash";
 import { ConfirmUninstall } from "./ConfirmUninstall";
 import { ContextMenu, type ItemRef } from "./ContextMenu";
+import { DuplicatesList } from "./DuplicatesList";
 import { ExtensionsList } from "./ExtensionsList";
 import { FileList } from "./FileList";
 import { KnownList } from "./KnownList";
@@ -31,10 +32,16 @@ import { Treemap } from "./Treemap";
 const TABS: { id: Tab; label: string }[] = [
   { id: "summary", label: "Resumo" },
   { id: "folders", label: "Pastas" },
-  { id: "files", label: "Maiores arquivos" },
-  { id: "types", label: "Por tipo" },
+  { id: "files", label: "Arquivos" },
   { id: "known", label: "Jogos e apps" },
   { id: "clean", label: "Limpar" },
+];
+
+/** The views inside the "Arquivos" tab. */
+const FILES_VIEWS: { id: FilesView; label: string }[] = [
+  { id: "largest", label: "Maiores" },
+  { id: "types", label: "Por tipo" },
+  { id: "duplicates", label: "Duplicados" },
 ];
 
 /** Copies the full path of item `id` and says so. */
@@ -82,6 +89,8 @@ export function Browser() {
     setTab,
     leaveTab,
     setKnownFilter,
+    filesView,
+    setFilesView,
     trash,
     clean,
     startRescan,
@@ -164,7 +173,7 @@ export function Browser() {
       const state = useScanStore.getState();
       const items = state.tab === "folders" ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
-      const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5", "6"].indexOf(e.key) : -1;
+      const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5"].indexOf(e.key) : -1;
 
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
@@ -356,6 +365,24 @@ export function Browser() {
             />
           )}
           {tab === "files" && (
+            <div role="radiogroup" aria-label="Ver" className="flex shrink-0 gap-1 border-b border-areia bg-areia/40 px-3.5 py-2">
+              {FILES_VIEWS.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={filesView === v.id}
+                  onClick={() => setFilesView(v.id)}
+                  className={`btn flex-1 rounded-[8px] px-2.5 py-1 text-xs ${
+                    filesView === v.id ? "bg-papel-claro font-semibold text-argila" : "text-argila-media hover:bg-papel-claro/60"
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === "files" && filesView === "largest" && (
             <TopFilesList
               folderId={folder.id}
               folderPath={current.path}
@@ -368,12 +395,24 @@ export function Browser() {
               onContextMenu={openMenu}
             />
           )}
-          {tab === "types" && (
+          {tab === "files" && filesView === "types" && (
             <ExtensionsList
               folderId={folder.id}
               folderSize={folder.size}
               showAllocated={showAllocated}
               version={treeVersion}
+            />
+          )}
+          {tab === "files" && filesView === "duplicates" && (
+            <DuplicatesList
+              folderId={folder.id}
+              folderName={breadcrumb[breadcrumb.length - 1]?.name ?? current.path}
+              folderPath={current.path}
+              version={treeVersion}
+              selectedId={selectedId}
+              onSelect={select}
+              onOpen={openFileFolder}
+              onContextMenu={openMenu}
             />
           )}
           {tab === "known" && (

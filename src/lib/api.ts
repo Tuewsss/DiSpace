@@ -91,6 +91,37 @@ export function cancelScan(scanId: ScanId): Promise<void> {
   return invoke<void>("cancel_scan", { scanId });
 }
 
+/** Mirrors `duplicates::DuplicateGroup`: files with the same content, oldest first. */
+export interface DuplicateGroup {
+  /** Size of each copy. */
+  size: number;
+  files: FileEntry[];
+}
+
+/** Mirrors `duplicates::DuplicateEvent`. */
+export type DuplicateEvent =
+  | { phase: "comparing"; done: number; total: number }
+  | { phase: "checking"; doneBytes: number; totalBytes: number }
+  | { phase: "done"; groups: DuplicateGroup[]; wasted: number; groupCount: number }
+  | { phase: "error"; message: string }
+  | { phase: "cancelled" };
+
+/** Looks for files with the same content below folder `id` (1 MB or more, not of programs). */
+export function findDuplicates(id: NodeId, onEvent: (event: DuplicateEvent) => void): Promise<ScanId> {
+  const channel = new Channel<DuplicateEvent>();
+  channel.onmessage = onEvent;
+  return invoke<ScanId>("find_duplicates", { id, onEvent: channel });
+}
+
+export function cancelDuplicates(searchId: ScanId): Promise<void> {
+  return invoke<void>("cancel_duplicates", { searchId });
+}
+
+/** The ids of `ids` still in the tree. */
+export function aliveNodes(ids: NodeId[]): Promise<NodeId[]> {
+  return invoke<NodeId[]>("alive_nodes", { ids });
+}
+
 /** Mirrors `tree::SkipReason`. */
 export type SkipReason = "accessDenied" | "reparsePoint" | "error";
 

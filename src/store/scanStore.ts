@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import {
+  aliveNodes,
+  cancelDuplicates,
   cancelScan,
   cleanItems,
+  findDuplicates,
   clearHistory,
   getBreadcrumb,
   getChildren,
@@ -16,6 +19,7 @@ import {
   type CleanOutcome,
   type Crumb,
   type DriveInfo,
+  type DuplicateEvent,
   type NodeDetails,
   type NodeId,
   type NodeInfo,
@@ -40,7 +44,20 @@ export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {
   return node.kind === "dir" && node.childCount > 0;
 }
 
-export type Tab = "summary" | "folders" | "files" | "types" | "known" | "clean";
+export type Tab = "summary" | "folders" | "files" | "known" | "clean";
+
+/** What the "Arquivos" tab shows: the largest files, the space per type or the duplicates. */
+export type FilesView = "largest" | "types" | "duplicates";
+
+/** A search for duplicates; kept while the user switches tabs. */
+export interface DuplicatesJob {
+  folderId: NodeId;
+  folderPath: string;
+  searchId: ScanId | null;
+  startedAt: number;
+  /** Latest progress, or the end (`done`, `error`, `cancelled`). */
+  event: DuplicateEvent | null;
+}
 
 /** What "Maiores arquivos" shows: every file or only the big and old ones, maybe of one category. */
 export interface FilesFilter {
@@ -84,10 +101,12 @@ interface NavState {
    */
   tabBack: { tab: Tab; depth: number } | null;
   knownFilter: KnownFilter;
+  filesView: FilesView;
   filesFilter: FilesFilter;
   /** Bumped whenever the tree changes (trash, rescan), so the tabs load again. */
   treeVersion: number;
   rescanJob: RescanJob | null;
+  duplicates: DuplicatesJob | null;
 }
 
 interface ScanState extends NavState {
@@ -136,6 +155,7 @@ interface ScanState extends NavState {
   /** Opens `tab` from a link of the current tab, which "voltar" then returns to. */
   leaveTab: (tab: Tab) => void;
   setKnownFilter: (filter: KnownFilter) => void;
+  setFilesView: (view: FilesView) => void;
   setFilesFilter: (filter: FilesFilter) => void;
 
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
@@ -145,6 +165,14 @@ interface ScanState extends NavState {
   startRescan: (id: NodeId, name: string) => Promise<void>;
   cancelRescan: () => Promise<void>;
   dismissRescan: () => void;
+
+  /** Looks for duplicates below folder `id`, replacing any earlier search. */
+  startDuplicates: (id: NodeId, path: string) => Promise<void>;
+  cancelDuplicates: () => Promise<void>;
+  /** Drops from the result the files no longer in the tree (deleted, rescanned). */
+  pruneDuplicates: () => Promise<void>;
+  /** Forgets the search (stopping it first). */
+  clearDuplicates: () => void;
 
   /** A short message shown for a few seconds ("Caminho copiado"). */
   notice: string | null;
@@ -171,6 +199,16 @@ let scanToken = 0;
 let navToken = 0;
 /** Incremented on every rescan, so events from an older one are ignored. */
 let rescanToken = 0;
+/** Incremented on every search for duplicates, so events from an older one are ignored. */
+let duplicatesToken = 0;
+
+/** Stops the running search for duplicates, if any, and ignores what it still sends. */
+function dropDuplicates(job: DuplicatesJob | null) {
+  duplicatesToken++;
+  if (job?.searchId != null && (job.event === null || ["comparing", "checking"].includes(job.event.phase))) {
+    void cancelDuplicates(job.searchId);
+  }
+}
 let noticeTimer: number | undefined;
 
 const emptyNav = {
@@ -190,9 +228,11 @@ const emptyNav = {
   tab: "summary",
   tabBack: null,
   knownFilter: "all",
+  filesView: "largest",
   filesFilter: { old: false, category: null },
   treeVersion: 0,
   rescanJob: null,
+  duplicates: null,
 } satisfies NavState;
 
 export const useScanStore = create<ScanState>((set, get) => {
@@ -308,6 +348,7 @@ export const useScanStore = create<ScanState>((set, get) => {
       const token = ++scanToken;
       navToken++; // drop any folder load of the previous scan
       rescanToken++; // and any rescan of the previous tree
+      dropDuplicates(get().duplicates);
       set({
         ...emptyNav,
         scanRunning: true,
@@ -350,6 +391,7 @@ export const useScanStore = create<ScanState>((set, get) => {
       if (get().scanRunning) return;
       navToken++;
       rescanToken++;
+      dropDuplicates(get().duplicates);
       set({ ...emptyNav, scanPath: null, scanStartedAt: null, scanEvent: null, lastScanning: null });
       void get().loadDrives(); // free space may have changed
     },
@@ -398,6 +440,7 @@ export const useScanStore = create<ScanState>((set, get) => {
     setTab: (tab) => set({ tab, tabBack: null }),
     leaveTab: (tab) => set((s) => ({ tab, tabBack: { tab: s.tab, depth: s.history.length } })),
     setKnownFilter: (knownFilter) => set({ knownFilter }),
+    setFilesView: (filesView) => set({ filesView }),
     setFilesFilter: (filesFilter) => set({ filesFilter }),
 
     clean: async (ids) => {
@@ -438,6 +481,53 @@ export const useScanStore = create<ScanState>((set, get) => {
     dismissRescan: () => {
       rescanToken++;
       set({ rescanJob: null });
+    },
+
+    startDuplicates: async (id, path) => {
+      dropDuplicates(get().duplicates);
+      const token = duplicatesToken;
+      set({ duplicates: { folderId: id, folderPath: path, searchId: null, startedAt: Date.now(), event: null } });
+      const update = (patch: Partial<DuplicatesJob>) => {
+        if (token !== duplicatesToken) return;
+        set((s) => (s.duplicates === null ? {} : { duplicates: { ...s.duplicates, ...patch } }));
+      };
+      try {
+        update({ searchId: await findDuplicates(id, (event) => update({ event })) });
+      } catch (err) {
+        update({ event: { phase: "error", message: String(err) } });
+      }
+    },
+
+    cancelDuplicates: async () => {
+      const searchId = get().duplicates?.searchId;
+      if (searchId !== undefined && searchId !== null) await cancelDuplicates(searchId);
+    },
+
+    pruneDuplicates: async () => {
+      const job = get().duplicates;
+      if (job?.event?.phase !== "done") return;
+      const token = duplicatesToken;
+      const ids = job.event.groups.flatMap((g) => g.files.map((f) => f.node.id));
+      const alive = new Set(await aliveNodes(ids));
+      if (token !== duplicatesToken || alive.size === ids.length) return;
+      const groups = job.event.groups
+        .map((g) => ({ ...g, files: g.files.filter((f) => alive.has(f.node.id)) }))
+        .filter((g) => g.files.length > 1);
+      const wasted = (list: typeof groups) => list.reduce((sum, g) => sum + g.size * (g.files.length - 1), 0);
+      // Groups past the ones on screen are not known here: lower the totals by what changed.
+      const freed = wasted(job.event.groups) - wasted(groups);
+      const event: DuplicateEvent = {
+        phase: "done",
+        groups,
+        wasted: Math.max(0, job.event.wasted - freed),
+        groupCount: Math.max(groups.length, job.event.groupCount - (job.event.groups.length - groups.length)),
+      };
+      set((s) => (s.duplicates === null ? {} : { duplicates: { ...s.duplicates, event } }));
+    },
+
+    clearDuplicates: () => {
+      dropDuplicates(get().duplicates);
+      set({ duplicates: null });
     },
 
     notice: null,

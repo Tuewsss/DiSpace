@@ -32,8 +32,11 @@ const MAX_TREEMAP_DEPTH: u32 = 4;
 struct Loaded {
     generation: u64,
     tree: ScanTree,
-    /// The snapshot of the previous scan of the same root, for "O que cresceu".
+    /// The snapshot of the same root to compare with (first scan or last cleanup), for
+    /// "O que cresceu".
     previous: Option<Snapshot>,
+    /// Snapshots are kept for this tree: a cleanup then takes a new one.
+    keep_history: bool,
 }
 
 /// Global state managed by Tauri.
@@ -379,10 +382,33 @@ pub fn reveal_in_explorer(id: NodeId, state: State<'_, AppState>) -> Result<(), 
 /// Moves `id` to the Recycle Bin (never deletes for good) and updates the sizes above it.
 #[tauri::command]
 pub async fn move_to_trash(id: NodeId, app: AppHandle) -> Result<TrashOutcome, String> {
-    tauri::async_runtime::spawn_blocking(move || trash_node(&app.state::<AppState>(), id))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let outcome = trash_node(&app.state::<AppState>(), id)?;
+        snapshot_after_cleanup(&app);
+        Ok(outcome)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e: AppError| e.to_string())
+}
+
+/// After a cleanup, "O que cresceu" starts over: the tree as it is now becomes the snapshot
+/// to compare with, on screen and on disk. Nothing happens when history is off.
+fn snapshot_after_cleanup(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let snapshot = {
+        let mut guard = write(&state.tree);
+        let Some(loaded) = guard.as_mut().filter(|l| l.keep_history) else {
+            return;
+        };
+        let snapshot = Snapshot::of(&loaded.tree, unix_now(), snapshot::Reason::Cleanup);
+        loaded.previous = Some(snapshot.clone());
+        snapshot
+    };
+    // Written outside the lock. Losing it only means the next run compares with an older one.
+    if let Some(dir) = snapshot_dir(app) {
+        let _ = snapshot::save(&dir, &snapshot);
+    }
 }
 
 fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
@@ -441,10 +467,16 @@ pub struct CleanOutcome {
 /// the folder itself (programs expect `Temp` and their cache folders to exist).
 #[tauri::command]
 pub async fn clean_items(ids: Vec<NodeId>, app: AppHandle) -> Result<CleanOutcome, String> {
-    tauri::async_runtime::spawn_blocking(move || clean_nodes(&app.state::<AppState>(), &ids))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let outcome = clean_nodes(&app.state::<AppState>(), &ids)?;
+        if outcome.freed_files > 0 || outcome.freed_bytes > 0 {
+            snapshot_after_cleanup(&app);
+        }
+        Ok(outcome)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e: AppError| e.to_string())
 }
 
 fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
@@ -552,8 +584,12 @@ fn run_scan(
             out.tree.known = recognize::recognize(&out.tree);
             if keep_history && let Some(dir) = snapshot_dir(app) {
                 previous = snapshot::load(&dir, &out.tree.root_path);
-                // Losing one snapshot only means the next scan has nothing to compare with.
-                let _ = snapshot::save(&dir, &Snapshot::of(&out.tree, unix_now()));
+                // The first scan of a root is the starting point until the first cleanup.
+                // Losing it only means the next scan has nothing to compare with.
+                if previous.is_none() {
+                    let first = Snapshot::of(&out.tree, unix_now(), snapshot::Reason::FirstScan);
+                    let _ = snapshot::save(&dir, &first);
+                }
             }
         }
         (out, previous)
@@ -571,7 +607,7 @@ fn run_scan(
         // overwritten by this one.
         match result {
             Ok((out, previous)) if still_active => match target {
-                Target::Full { .. } => {
+                Target::Full { keep_history } => {
                     let event = ScanEvent::Done {
                         root_id: out.tree.root,
                         elapsed_ms,
@@ -585,6 +621,7 @@ fn run_scan(
                         generation,
                         tree: out.tree,
                         previous,
+                        keep_history,
                     });
                     event
                 }

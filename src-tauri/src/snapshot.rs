@@ -1,9 +1,11 @@
-//! "O que cresceu": a small picture of every full scan (the folders of the first levels and
-//! their sizes), kept on disk so the next scan of the same place can say what changed.
+//! "O que cresceu": a small picture of the disk (the folders of the first levels and their
+//! sizes), kept so every scan can say what grew since the last cleanup.
 //!
-//! One file per scanned root, replaced by every scan: `<hash of the root>.bin` in the app's
-//! local data folder. Only folders of at least [`MIN_SIZE`] and up to [`MAX_DEPTH`] levels
-//! below the root go in, so a whole drive fits in about a megabyte.
+//! One file per scanned root: `<hash of the root>.bin` in the app's local data folder. It is
+//! written by the first scan of a root and then replaced after every cleanup (the "Limpar"
+//! tab, or anything moved to the Recycle Bin); plain scans only read it. Only folders of at
+//! least [`MIN_SIZE`] and up to [`MAX_DEPTH`] levels below the root go in, so a whole drive
+//! fits in about a megabyte.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -16,7 +18,35 @@ use crate::recognize::KnownBadge;
 use crate::tree::{NodeId, NodeKind, ScanTree};
 
 const MAGIC: &[u8; 4] = b"DSPS";
-const VERSION: u8 = 1;
+/// 2 added [`Reason`]; version 1 files read as [`Reason::FirstScan`].
+const VERSION: u8 = 2;
+
+/// When a snapshot was taken. Mirrored by `SnapshotReason` in `src/lib/api.ts`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Reason {
+    /// The first scan of the root: the starting point until a cleanup.
+    FirstScan,
+    /// Right after a cleanup.
+    Cleanup,
+}
+
+impl Reason {
+    fn code(self) -> u8 {
+        match self {
+            Reason::FirstScan => 0,
+            Reason::Cleanup => 1,
+        }
+    }
+
+    fn from_code(code: u8) -> Option<Reason> {
+        match code {
+            0 => Some(Reason::FirstScan),
+            1 => Some(Reason::Cleanup),
+            _ => None,
+        }
+    }
+}
 
 /// Levels below the root kept in a snapshot: enough for `Users\ana\AppData\Local\<app>`
 /// and `...\steamapps\common\<game>`.
@@ -36,6 +66,7 @@ const MAX_CHANGES: usize = 30;
 pub struct Snapshot {
     /// Unix seconds.
     pub taken_at: i64,
+    pub reason: Reason,
     /// The scanned path.
     pub root: String,
     /// Path relative to the root (`""` for the root itself, `\` between folders) and size.
@@ -45,7 +76,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    fn new(taken_at: i64, root: String, entries: Vec<(String, u64)>) -> Snapshot {
+    fn new(taken_at: i64, reason: Reason, root: String, entries: Vec<(String, u64)>) -> Snapshot {
         let index = entries
             .iter()
             .enumerate()
@@ -53,6 +84,7 @@ impl Snapshot {
             .collect();
         Snapshot {
             taken_at,
+            reason,
             root,
             entries,
             index,
@@ -60,7 +92,7 @@ impl Snapshot {
     }
 
     /// The folders of `tree` worth keeping.
-    pub fn of(tree: &ScanTree, taken_at: i64) -> Snapshot {
+    pub fn of(tree: &ScanTree, taken_at: i64, reason: Reason) -> Snapshot {
         let mut entries = Vec::new();
         tree.walk_dirs(|_, path, size, _| {
             // Paths are stored with a 16-bit length; longer ones (never seen) are left out.
@@ -70,7 +102,12 @@ impl Snapshot {
             }
             keep
         });
-        Snapshot::new(taken_at, tree.root_path.display().to_string(), entries)
+        Snapshot::new(
+            taken_at,
+            reason,
+            tree.root_path.display().to_string(),
+            entries,
+        )
     }
 
     fn size_of(&self, key: &str) -> Option<u64> {
@@ -81,6 +118,7 @@ impl Snapshot {
         let mut out = Vec::with_capacity(32 + self.entries.len() * 48);
         out.extend_from_slice(MAGIC);
         out.push(VERSION);
+        out.push(self.reason.code());
         out.extend_from_slice(&self.taken_at.to_le_bytes());
         put_str(&mut out, &self.root);
         out.extend_from_slice(
@@ -95,12 +133,17 @@ impl Snapshot {
         out
     }
 
-    /// `None` for anything that is not a snapshot of this version.
+    /// `None` for anything that is not a snapshot of a known version.
     fn decode(bytes: &[u8]) -> Option<Snapshot> {
         let mut r = Reader { bytes, at: 0 };
-        if r.take(4)? != MAGIC || r.take(1)?[0] != VERSION {
+        if r.take(4)? != MAGIC {
             return None;
         }
+        let reason = match r.take(1)?[0] {
+            1 => Reason::FirstScan,
+            2 => Reason::from_code(r.take(1)?[0])?,
+            _ => return None,
+        };
         let taken_at = i64::from_le_bytes(r.take(8)?.try_into().ok()?);
         let root = r.str()?;
         let count = u32::from_le_bytes(r.take(4)?.try_into().ok()?) as usize;
@@ -110,7 +153,7 @@ impl Snapshot {
             let size = u64::from_le_bytes(r.take(8)?.try_into().ok()?);
             entries.push((path, size));
         }
-        Some(Snapshot::new(taken_at, root, entries))
+        Some(Snapshot::new(taken_at, reason, root, entries))
     }
 }
 
@@ -202,8 +245,10 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Growth {
-    /// When the previous scan was taken (unix seconds).
+    /// When the snapshot compared with was taken (unix seconds).
     pub previous_at: i64,
+    /// What it was taken after: the first scan, or a cleanup.
+    pub since: Reason,
     pub before: u64,
     pub now: u64,
     /// Largest changes first.
@@ -330,6 +375,7 @@ impl ScanTree {
 
         Growth {
             previous_at: previous.taken_at,
+            since: previous.reason,
             before,
             now,
             changes: changes
@@ -384,7 +430,7 @@ mod tests {
     fn snapshot_of_system_drive() {
         let tree = scan(Path::new("C:\\"));
         let started = std::time::Instant::now();
-        let snapshot = Snapshot::of(&tree, 0);
+        let snapshot = Snapshot::of(&tree, 0, Reason::FirstScan);
         let built = started.elapsed();
         let bytes = snapshot.encode().len();
         let started = std::time::Instant::now();
@@ -406,7 +452,7 @@ mod tests {
         write_file(&root.join("Small/a.bin"), 10);
         write_file(&root.join("Big/1/2/3/4/5/deep.bin"), 2 * MB);
         let tree = scan(&root);
-        let snapshot = Snapshot::of(&tree, 1_700_000_000);
+        let snapshot = Snapshot::of(&tree, 1_700_000_000, Reason::Cleanup);
         let paths: Vec<&str> = snapshot.entries.iter().map(|(p, _)| p.as_str()).collect();
         assert!(paths.contains(&"") && paths.contains(&"Big") && paths.contains(&r"Big\1\2\3"));
         // Too small, and too deep.
@@ -421,6 +467,16 @@ mod tests {
         assert!(load(&store, Path::new(&other_case)).is_some());
         assert_eq!(load(&store, &dir.path().join("elsewhere")), None);
         assert_eq!(Snapshot::decode(b"DSPS\x09"), None);
+        // A version 1 file (no reason byte) reads as the first scan.
+        let mut v1 = snapshot.encode();
+        v1[4] = 1;
+        v1.remove(5);
+        let old = Snapshot::decode(&v1).expect("version 1");
+        assert_eq!(
+            (old.reason, old.taken_at),
+            (Reason::FirstScan, 1_700_000_000)
+        );
+        assert_eq!(old.entries, snapshot.entries);
         clear(&store).expect("clear");
         assert_eq!(load(&store, &root), None);
         clear(&store).expect("clear twice");
@@ -434,7 +490,7 @@ mod tests {
         write_file(&root.join("Users/ana/Docs/a.bin"), 2 * MB);
         write_file(&root.join("Games/Old/game.bin"), 100 * MB);
         write_file(&root.join("Stable/s.bin"), 5 * MB);
-        let before = Snapshot::of(&scan(root), 42);
+        let before = Snapshot::of(&scan(root), 42, Reason::Cleanup);
 
         // Temp grows by 200 MB, a new game arrives, the old one is gone, Docs grows a bit.
         write_file(&root.join("Users/ana/AppData/Local/Temp/new.bin"), 200 * MB);
@@ -444,7 +500,7 @@ mod tests {
         let tree = scan(root);
         let growth = tree.growth(&before);
 
-        assert_eq!(growth.previous_at, 42);
+        assert_eq!((growth.previous_at, growth.since), (42, Reason::Cleanup));
         assert_eq!(
             growth.now - growth.before,
             (200 + 80 + 3) as u64 * MB as u64 - 100 * MB as u64

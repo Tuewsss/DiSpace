@@ -1,14 +1,20 @@
-import type { ReactNode } from "react";
-import { Download } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, Download } from "lucide-react";
 import { Layout, PageIntro } from "../components/Layout";
 import { ReleaseNotes } from "../components/ReleaseNotes";
 import { GITHUB_RELEASES_URL, PAGES, REPO_URL } from "../lib/links";
 import { useReveal } from "../lib/reveal";
 import { formatDate, formatSize, useReleases, type Release } from "../lib/release";
 
-function ReleaseCard({ release, latest }: { release: Release; latest: boolean }) {
+/**
+ * One version. The newest comes open; older ones show only the name, the download and the GitHub
+ * link, and "Ampliar" opens their notes, so the page stays short.
+ */
+function ReleaseCard({ release, latest, first }: { release: Release; latest: boolean; first: boolean }) {
   const date = formatDate(release.publishedAt);
   const ref = useReveal<HTMLElement>();
+  const [open, setOpen] = useState(first);
+  const notesId = `notas-${release.version}`;
   return (
     <article
       ref={ref}
@@ -30,15 +36,40 @@ function ReleaseCard({ release, latest }: { release: Release; latest: boolean })
             {date}
           </time>
         )}
+        {!first && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={notesId}
+            onClick={() => setOpen((v) => !v)}
+            className="btn btn-secundario ml-auto px-4 py-2 text-[15px]"
+          >
+            {open ? "Recolher" : "Ampliar"}
+            <ChevronDown
+              size={18}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+            />
+          </button>
+        )}
       </header>
 
-      {release.notes ? (
-        <ReleaseNotes markdown={release.notes} />
-      ) : (
-        <p className="m-0 text-argila-suave">Esta versão não tem notas.</p>
+      {open && (
+        <div id={notesId}>
+          {release.notes ? (
+            <ReleaseNotes markdown={release.notes} />
+          ) : (
+            <p className="m-0 text-argila-suave">Esta versão não tem notas.</p>
+          )}
+        </div>
       )}
 
-      <div className="flex flex-col gap-x-5 gap-y-3 border-t border-areia-borda pt-5 sm:flex-row sm:flex-wrap sm:items-center">
+      <div
+        className={`flex flex-col gap-x-5 gap-y-3 sm:flex-row sm:flex-wrap sm:items-center ${
+          open ? "border-t border-areia-borda pt-5" : ""
+        }`}
+      >
         {release.installer && (
           <a href={release.installer.url} className="btn btn-primario px-5 py-2.5">
             <Download size={18} strokeWidth={2} aria-hidden="true" />
@@ -92,7 +123,12 @@ export function VersionsPage() {
 
         {releases.status === "ready" &&
           releases.data.map((release, i) => (
-            <ReleaseCard key={release.version} release={release} latest={i === 0 && !release.prerelease} />
+            <ReleaseCard
+              key={release.version}
+              release={release}
+              latest={i === 0 && !release.prerelease}
+              first={i === 0}
+            />
           ))}
       </div>
     </Layout>

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import {
   cancelScan,
   cleanItems,
+  clearHistory,
   getBreadcrumb,
   getChildren,
   getNode,
@@ -93,6 +94,12 @@ interface ScanState extends NavState {
   withAllocated: boolean;
   setWithAllocated: (value: boolean) => void;
 
+  /** Keep a snapshot of each scan to show what grew (remembered between runs). */
+  keepHistory: boolean;
+  setKeepHistory: (value: boolean) => void;
+  /** Deletes the snapshots; the comparison on screen goes away. Throws on failure. */
+  clearHistory: () => Promise<void>;
+
   /** True from `startScan` until a `done`, `error` or `cancelled` event. */
   scanRunning: boolean;
   scanId: ScanId | null;
@@ -137,6 +144,16 @@ interface ScanState extends NavState {
   /** The keyboard shortcuts list is open. */
   shortcutsOpen: boolean;
   setShortcutsOpen: (open: boolean) => void;
+}
+
+const KEEP_HISTORY_KEY = "dispace.keepHistory";
+
+function readKeepHistory(): boolean {
+  try {
+    return localStorage.getItem(KEEP_HISTORY_KEY) !== "false";
+  } catch {
+    return true;
+  }
 }
 
 /** Incremented on every scan, so events from an older scan are ignored. */
@@ -256,6 +273,20 @@ export const useScanStore = create<ScanState>((set, get) => {
     withAllocated: false,
     setWithAllocated: (value) => set({ withAllocated: value }),
 
+    keepHistory: readKeepHistory(),
+    setKeepHistory: (value) => {
+      try {
+        localStorage.setItem(KEEP_HISTORY_KEY, String(value));
+      } catch {
+        // Not remembered, but still applies to this run.
+      }
+      set({ keepHistory: value });
+    },
+    clearHistory: async () => {
+      await clearHistory();
+      set((s) => ({ treeVersion: s.treeVersion + 1 }));
+    },
+
     scanRunning: false,
     scanId: null,
     scanPath: null,
@@ -291,7 +322,7 @@ export const useScanStore = create<ScanState>((set, get) => {
       };
 
       try {
-        const scanId = await startScan(path, get().withAllocated, onEvent);
+        const scanId = await startScan(path, get().withAllocated, get().keepHistory, onEvent);
         if (token === scanToken) set({ scanId });
       } catch (err) {
         if (token === scanToken) {

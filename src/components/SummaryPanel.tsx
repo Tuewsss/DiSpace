@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Folder, Sparkles } from "lucide-react";
-import { getSummary, type NodeId, type Summary, type SummaryGroup, type SummaryItem } from "../lib/api";
+import { ChevronRight, Folder, FolderX, History, Sparkles } from "lucide-react";
+import {
+  getGrowth,
+  getSummary,
+  type Change,
+  type Growth,
+  type NodeId,
+  type Summary,
+  type SummaryGroup,
+  type SummaryItem,
+} from "../lib/api";
 import { CATEGORY_COLOR } from "../lib/colors";
-import { formatBytes, formatCount, formatPercent, sentence } from "../lib/format";
-import type { KnownFilter } from "../store/scanStore";
+import { formatBytes, formatCount, formatDateTime, formatDelta, formatPercent, sentence } from "../lib/format";
+import { useScanStore, type KnownFilter } from "../store/scanStore";
 import { ListMessage } from "./FileList";
 import { KnownIcon } from "./KnownIcon";
 
@@ -114,6 +123,7 @@ export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders,
 
       <div className="min-h-0 flex-1 overflow-auto">
         <Freeable summary={summary} onShowClean={onShowClean} />
+        <GrowthCard version={version} onOpen={onOpen} />
         {parts.length === 0 ? (
           <ListMessage>Nada ocupa espaço nesta análise.</ListMessage>
         ) : (
@@ -165,6 +175,110 @@ function Freeable({ summary, onShowClean }: { summary: Summary; onShowClean: () 
         Ver o que limpar
       </button>
     </section>
+  );
+}
+
+/** Changes shown before "Mostrar mais". */
+const FIRST_CHANGES = 5;
+
+/** "O que cresceu": the change since the previous scan of the same place, folder by folder. */
+function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId) => void }) {
+  const keepHistory = useScanStore((s) => s.keepHistory);
+  const [growth, setGrowth] = useState<Growth | null | undefined>(undefined);
+  const [all, setAll] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getGrowth()
+      .then((found) => alive && setGrowth(found))
+      .catch(() => alive && setGrowth(null));
+    return () => {
+      alive = false;
+    };
+  }, [version]);
+
+  if (growth === undefined) return null;
+  if (growth === null) {
+    if (!keepHistory) return null;
+    return (
+      <p className="mx-[18px] mb-3 mt-1 flex items-start gap-2 text-xs text-argila-suave">
+        <History size={14} strokeWidth={2} aria-hidden className="mt-px shrink-0" />
+        Primeira análise deste lugar. Na próxima, o DiSpace mostra aqui o que cresceu desde hoje.
+      </p>
+    );
+  }
+
+  const total = growth.now - growth.before;
+  const shown = all ? growth.changes : growth.changes.slice(0, FIRST_CHANGES);
+  return (
+    <section aria-label="O que mudou" className="border-b border-areia px-[18px] pb-3.5 pt-1">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 font-semibold">
+          <History size={15} strokeWidth={2} aria-hidden className="shrink-0 text-argila-media" />
+          Desde {formatDateTime(growth.previousAt)}
+        </span>
+        <span className={`shrink-0 font-mono text-[13px] ${total > 0 ? "text-selo-texto" : "text-argila-media"}`}>
+          {formatDelta(total)}
+        </span>
+      </div>
+      {growth.changes.length === 0 ? (
+        <p className="m-0 mt-1.5 pl-[23px] text-xs text-argila-suave">Nenhuma pasta mudou mais de 64 MB.</p>
+      ) : (
+        <ul className="mt-1.5 flex flex-col pl-3">
+          {shown.map((change) => (
+            <ChangeRow key={change.path} change={change} onOpen={onOpen} />
+          ))}
+        </ul>
+      )}
+      {growth.changes.length > FIRST_CHANGES && (
+        <button
+          type="button"
+          onClick={() => setAll((a) => !a)}
+          className="btn mt-1 rounded-[8px] px-2 py-1 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
+        >
+          {all ? "Mostrar menos" : `Mostrar mais (${formatCount(growth.changes.length - FIRST_CHANGES)})`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** One folder that grew or shrank; a click shows it in the folder view (unless it is gone). */
+function ChangeRow({ change, onOpen }: { change: Change; onOpen: (id: NodeId) => void }) {
+  const delta = change.now - change.before;
+  const gone = change.nodeId === null;
+  const parent = change.path.includes("\\") ? change.path.slice(0, change.path.lastIndexOf("\\")) : null;
+  const detail = gone
+    ? `Apagada (tinha ${formatBytes(change.before)})`
+    : change.before === 0
+      ? "Pasta nova"
+      : `${formatBytes(change.before)} → ${formatBytes(change.now)}`;
+  const id = change.nodeId;
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={id === null}
+        onClick={() => id !== null && onOpen(id)}
+        title={`${change.path}\n${detail}`}
+        className="flex w-full items-center gap-2 rounded-[8px] px-1.5 py-1 text-left text-[13px] enabled:hover:bg-linha-hover disabled:cursor-default"
+      >
+        {change.known !== null ? (
+          <KnownIcon badge={change.known} color={CATEGORY_COLOR.appData} size={14} />
+        ) : gone ? (
+          <FolderX size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-suave" />
+        ) : (
+          <Folder size={14} strokeWidth={2} aria-hidden className="shrink-0 text-argila-media" />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={`truncate ${gone ? "text-argila-media" : ""}`}>{change.name}</span>
+          {parent !== null && <span className="truncate font-mono text-[11px] text-argila-suave">{parent}</span>}
+        </span>
+        <span className={`shrink-0 font-mono text-xs ${delta > 0 ? "text-selo-texto" : "text-argila-suave"}`}>
+          {formatDelta(delta)}
+        </span>
+      </button>
+    </li>
   );
 }
 

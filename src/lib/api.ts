@@ -76,9 +76,10 @@ function eventChannel(onEvent: (event: ScanEvent) => void): Channel<ScanEvent> {
 export function startScan(
   path: string,
   withAllocated: boolean,
+  keepHistory: boolean,
   onEvent: (event: ScanEvent) => void,
 ): Promise<ScanId> {
-  return invoke<ScanId>("start_scan", { path, withAllocated, onEvent: eventChannel(onEvent) });
+  return invoke<ScanId>("start_scan", { path, withAllocated, keepHistory, onEvent: eventChannel(onEvent) });
 }
 
 /** Scans folder `id` again and updates the tree; `done` carries `rootId = id`. */
@@ -203,6 +204,39 @@ export interface Summary {
 /** The whole scan split into games, apps, Windows, caches, the user's files and the rest. */
 export function getSummary(): Promise<Summary> {
   return invoke<Summary>("get_summary");
+}
+
+/** Mirrors `snapshot::Change`: one folder that grew or shrank since the previous scan. */
+export interface Change {
+  /** null when the folder is gone. */
+  nodeId: NodeId | null;
+  /** The recognized name, else the folder name. */
+  name: string;
+  /** Relative to the scanned root. */
+  path: string;
+  before: number;
+  now: number;
+  known: KnownBadge | null;
+}
+
+/** Mirrors `snapshot::Growth`. */
+export interface Growth {
+  /** Unix seconds of the previous scan. */
+  previousAt: number;
+  before: number;
+  now: number;
+  /** Largest changes first. */
+  changes: Change[];
+}
+
+/** What changed since the previous scan of the same place; null when there is nothing to compare. */
+export function getGrowth(): Promise<Growth | null> {
+  return invoke<Growth | null>("get_growth");
+}
+
+/** Deletes the snapshots kept for "O que cresceu". */
+export function clearHistory(): Promise<void> {
+  return invoke<void>("clear_history");
 }
 
 /** The icon behind a `KnownBadge.icon` key as PNG bytes; empty when the program has none. */

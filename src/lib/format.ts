@@ -97,6 +97,24 @@ export function formatDate(unixSeconds: number | null): string {
   return unixSeconds === null ? "" : dateFormat.format(new Date(unixSeconds * 1000));
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** "17/12, 14:02". */
+export function formatDateTime(unixSeconds: number): string {
+  return dateTimeFormat.format(new Date(unixSeconds * 1000));
+}
+
+/** A size change with its sign: "+1,2 GB", "−300 MB" (true minus sign). */
+export function formatDelta(bytes: number): string {
+  if (bytes === 0) return "0 B";
+  return `${bytes > 0 ? "+" : "−"}${formatBytes(Math.abs(bytes))}`;
+}
+
 /** Joins a folder path and a child name with a single Windows separator. */
 export function joinPath(folder: string, name: string): string {
   return /[\\/]$/.test(folder) ? folder + name : `${folder}\\${name}`;

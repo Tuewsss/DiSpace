@@ -114,7 +114,7 @@ export function DocsPage() {
           </nav>
         </details>
 
-        <nav aria-label="Nesta página" className="hidden lg:sticky lg:top-6 lg:block lg:self-start">
+        <nav aria-label="Nesta página" className="hidden lg:sticky lg:top-[100px] lg:block lg:self-start">
           <p className="m-0 mb-3 text-sm font-semibold text-argila">Nesta página</p>
           <TocList />
         </nav>

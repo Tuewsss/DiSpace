@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
-import logoCreme from "../../assets/logo-creme.png";
-import logoTerracota from "../../assets/logo-terracota.png";
+import logo from "../../assets/logo.svg";
+import logoCreme from "../../assets/logo-creme.svg";
 import { useThemeStore } from "../../store/themeStore";
 
 interface Props {
@@ -19,15 +19,15 @@ interface Props {
  * drag the window (not their children), so the empty parts carry the mark.
  */
 export function TopBar({ left, right }: Props) {
-  // Design guide: terracotta logo on light backgrounds, cream logo on dark ones.
-  const logo = useThemeStore((s) => (s.theme === "dark" ? logoCreme : logoTerracota));
+  // Brown cat on light backgrounds, cream cat on dark ones.
+  const logoSrc = useThemeStore((s) => (s.theme === "dark" ? logoCreme : logo));
   return (
     <header
       data-tauri-drag-region
       className="flex h-14 shrink-0 items-center gap-4 border-b border-areia-forte bg-areia pl-5"
     >
       <div data-tauri-drag-region className="flex items-center gap-2.5">
-        <img src={logo} alt="" draggable={false} data-tauri-drag-region className="h-7 w-[26px] object-contain" />
+        <img src={logoSrc} alt="" draggable={false} data-tauri-drag-region className="h-7 w-7 object-contain" />
         <span data-tauri-drag-region className="font-display text-[19px] font-extrabold tracking-[-0.02em]">
           DiSpace
         </span>

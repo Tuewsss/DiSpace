@@ -77,7 +77,7 @@
 }
 
 /*
- * Dark theme "Argila" (app only; the site does not set data-theme). Base colors from the design
+ * Dark theme "Argila" (app and site; the site adds its own tokens in site/src/index.css). Base colors from the design
  * guide's proposal (background, surface, borders, text, secondary text, accent); the other tones
  * were derived from them, with every text pair at 4.5:1 or more. No pure black, no blue.
  * The token names describe the light theme; here they keep their role (--papel = background,

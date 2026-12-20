@@ -141,7 +141,7 @@ export function StepsSection() {
   return (
     <section id="como" aria-labelledby="como-titulo" className="bg-damasco px-5 py-20 sm:px-8 sm:py-24">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-10 sm:gap-11">
-        <h2 ref={head} id="como-titulo" className="reveal-item titulo-secao text-balance text-botao-claro-texto">
+        <h2 ref={head} id="como-titulo" className="reveal-item titulo-secao text-balance text-passo-titulo">
           Três passos. Nenhum mistério.
         </h2>
         <ol ref={list} className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-4 p-0 sm:gap-5">
@@ -157,7 +157,7 @@ export function StepsSection() {
               >
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <h3 className="m-0 text-[22px] leading-tight font-bold text-botao-claro-texto">{title}</h3>
+              <h3 className="m-0 text-[22px] leading-tight font-bold text-passo-titulo">{title}</h3>
               <p className="m-0 text-passo-texto">{text}</p>
             </li>
           ))}

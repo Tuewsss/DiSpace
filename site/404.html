@@ -6,7 +6,21 @@
     <title>Página não encontrada — DiSpace</title>
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#F3EADB" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" href="/favicon.png?v=2" />
+    <script>
+      // Theme before the first paint (no light flash): saved choice, else the system's. See src/lib/theme.ts.
+      (function () {
+        try {
+          var t = localStorage.getItem("dispace-tema");
+          if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          document.documentElement.dataset.theme = t;
+          if (t === "dark") {
+            document.querySelector('meta[name="theme-color"]').content = "#2E231C";
+            document.querySelector('link[rel="icon"]').href = "/favicon-escuro.png?v=2";
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
   <body>

@@ -9,8 +9,22 @@
       content="Descubra o que está pesando no seu SSD. O DiSpace varre o disco e mostra num mapa claro cada pasta e arquivo que ocupa espaço. Gratuito e de código aberto, para Windows 10 e 11."
     />
     <meta name="theme-color" content="#F3EADB" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/favicon.png?v=2" />
+    <script>
+      // Theme before the first paint (no light flash): saved choice, else the system's. See src/lib/theme.ts.
+      (function () {
+        try {
+          var t = localStorage.getItem("dispace-tema");
+          if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          document.documentElement.dataset.theme = t;
+          if (t === "dark") {
+            document.querySelector('meta[name="theme-color"]').content = "#2E231C";
+            document.querySelector('link[rel="icon"]').href = "/favicon-escuro.png?v=2";
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
 
     <link rel="canonical" href="https://dispace.pages.dev/" />
     <meta property="og:url" content="https://dispace.pages.dev/" />

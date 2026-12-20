@@ -10,7 +10,7 @@ export function Layout({ current, children }: { current: PageKey; children: Reac
     <>
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-xl bg-argila px-4 py-3 text-creme-logo focus:not-sr-only focus:fixed focus:top-3 focus:left-3 hover:text-creme-logo"
+        className="sr-only z-50 rounded-xl bg-argila px-4 py-3 text-papel focus:not-sr-only focus:fixed focus:top-3 focus:left-3 hover:text-papel"
       >
         Pular para o conteúdo
       </a>

@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-// Smaller copies of the app's logos (src/assets), sized for how big they appear here.
-import logoTerracota from "../assets/logo-terracota.png";
-import logoCreme from "../assets/logo-creme.png";
+// The same cat as the app (src/assets), as SVG so it stays sharp at any size.
+import logo from "../assets/logo.svg";
+import logoCreme from "../assets/logo-creme.svg";
 
 interface LogoProps {
-  /** Terracotta on light backgrounds, cream on the dark block (design guide, section 2). */
-  tone?: "terracota" | "creme";
-  /** Width in px; the height keeps the logo's proportion. */
+  /** "auto": brown in the light theme, cream in the dark one. "creme": always cream (dark block). */
+  tone?: "auto" | "creme";
+  /** Width in px; the artwork is square, so the height is the same. */
   width: number;
   /** Empty when a visible "DiSpace" name sits right next to it. */
   alt?: string;
@@ -14,17 +14,23 @@ interface LogoProps {
   style?: CSSProperties;
 }
 
-const RATIO = 512 / 468; // height / width of the artwork
-
-export function Logo({ tone = "terracota", width, alt = "", className, style }: LogoProps) {
-  return (
+export function Logo({ tone = "auto", width, alt = "", className, style }: LogoProps) {
+  const img = (src: string, extra: string, label: string) => (
     <img
       style={style}
-      src={tone === "creme" ? logoCreme : logoTerracota}
-      alt={alt}
+      src={src}
+      alt={label}
       width={width}
-      height={Math.round(width * RATIO)}
-      className={`object-contain ${className ?? ""}`}
+      height={width}
+      className={`object-contain ${extra} ${className ?? ""}`}
     />
+  );
+  if (tone === "creme") return img(logoCreme, "", alt);
+  // Both are in the page; CSS shows the one for the active theme (.so-tema-claro / .so-tema-escuro).
+  return (
+    <>
+      {img(logo, "so-tema-claro", alt)}
+      {img(logoCreme, "so-tema-escuro", alt)}
+    </>
   );
 }

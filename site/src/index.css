@@ -38,6 +38,7 @@
   --color-pilula: var(--pilula);
   --color-passo-numero: var(--passo-numero);
   --color-passo-texto: var(--passo-texto);
+  --color-passo-titulo: var(--passo-titulo);
   --color-escuro-texto: var(--escuro-texto);
   --color-escuro-legenda: var(--escuro-legenda);
 
@@ -57,10 +58,38 @@
   --shadow-flutuante: var(--sombra-flutuante);
 }
 
+/*
+ * Dark theme of the site: the shared tokens (tokens.css) already switch with data-theme="dark",
+ * the same colors as the app's "Argila" theme, file categories included. Here only the tokens the
+ * app does not have. The download block stays the darkest surface, so its tokens do not change.
+ */
+:root {
+  --passo-titulo: #4a2a1c; /* titles on the "three steps" cards */
+  --sombra-cartao: rgba(94, 60, 40, 0.45);
+}
+:root[data-theme="dark"] {
+  --selo-rosa-fundo: #573a30;
+  --pilula: #4e3b2f;
+  --passo-numero: #edbb8e;
+  --passo-texto: #d9c7af;
+  --passo-titulo: #f5ecdf;
+  --cat-app-data-claro: #81502d; /* deeper, like the app's grandchildren in the dark theme */
+  --sombra-cartao: rgba(12, 8, 5, 0.75);
+}
+
+/* Logo of the active theme (Logo.tsx puts both in the page). Outside the layers, so it wins. */
+:root[data-theme="dark"] .so-tema-claro,
+:root:not([data-theme="dark"]) .so-tema-escuro {
+  display: none;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
   }
   body {
     margin: 0;
@@ -86,9 +115,14 @@
     outline-offset: 3px;
     border-radius: 6px;
   }
-  /* Anchors land below a little air, not glued to the top edge. */
+  /* Anchors land below the fixed header (Header.tsx: 44 px button + padding), with a little air. */
   section[id] {
-    scroll-margin-top: 16px;
+    scroll-margin-top: 84px;
+  }
+  @media (min-width: 40rem) {
+    section[id] {
+      scroll-margin-top: 96px;
+    }
   }
 }
 
@@ -110,7 +144,7 @@
   }
   .btn-primario,
   .btn-primario:hover {
-    color: var(--papel-claro);
+    color: var(--sobre-destaque);
   }
   .btn-primario {
     background: var(--destaque);
@@ -181,7 +215,7 @@
 /* Cards that lift under the mouse (translate is separate from the entrance transform). */
 .cartao-vivo:hover {
   translate: 0 -4px;
-  box-shadow: 0 22px 40px -28px rgba(94, 60, 40, 0.45);
+  box-shadow: 0 22px 40px -28px var(--sombra-cartao);
 }
 
 /* FAQ answers open smoothly where the browser supports animating details. */

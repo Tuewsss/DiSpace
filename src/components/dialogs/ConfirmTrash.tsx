@@ -8,9 +8,9 @@ import {
   type NodeDetails,
   type TrashOutcome,
   type Verdict,
-} from "../lib/api";
-import { formatBytes, formatCount, sentence } from "../lib/format";
-import type { ItemRef } from "./ContextMenu";
+} from "../../lib/api";
+import { formatBytes, formatCount, sentence } from "../../lib/format";
+import type { ItemRef } from "../browser/ContextMenu";
 
 interface Props {
   item: ItemRef;

@@ -1,12 +1,12 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight, Link2, Lock, TriangleAlert, type LucideIcon } from "lucide-react";
-import type { Children, NodeId, NodeInfo, SkipReason } from "../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
-import { formatBytes, formatCount, formatDate, formatPercent } from "../lib/format";
-import { canEnter } from "../store/scanStore";
-import { useHoverCard, type HoverInfo } from "./HoverCard";
-import { KnownIcon } from "./KnownIcon";
-import { badgeHint, KnownTag } from "./KnownTag";
+import type { Children, NodeId, NodeInfo, SkipReason } from "../../lib/api";
+import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../../lib/colors";
+import { formatBytes, formatCount, formatDate, formatPercent } from "../../lib/format";
+import { canEnter } from "../../store/scanStore";
+import { useHoverCard, type HoverInfo } from "../common/HoverCard";
+import { KnownIcon } from "../common/KnownIcon";
+import { badgeHint, KnownTag } from "../common/KnownTag";
 
 const SKIP_ICON: Record<SkipReason, LucideIcon> = {
   reparsePoint: Link2,

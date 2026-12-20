@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { Crumb, NodeId } from "../lib/api";
+import type { Crumb, NodeId } from "../../lib/api";
 
 interface Props {
   crumbs: Crumb[];

@@ -5,12 +5,12 @@ import {
   treemapSquarify,
   type HierarchyRectangularNode,
 } from "d3-hierarchy";
-import type { NodeId, TreemapNode } from "../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR, resolveColor } from "../lib/colors";
-import { formatBytes, formatCount, formatPercent, joinPath } from "../lib/format";
-import { canEnter } from "../store/scanStore";
-import { useThemeStore } from "../store/themeStore";
-import { badgeHint } from "./KnownTag";
+import type { NodeId, TreemapNode } from "../../lib/api";
+import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR, resolveColor } from "../../lib/colors";
+import { formatBytes, formatCount, formatPercent, joinPath } from "../../lib/format";
+import { canEnter } from "../../store/scanStore";
+import { useThemeStore } from "../../store/themeStore";
+import { badgeHint } from "../common/KnownTag";
 
 type Block = HierarchyRectangularNode<TreemapNode>;
 

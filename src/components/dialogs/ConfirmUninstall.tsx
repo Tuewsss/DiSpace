@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PackageX } from "lucide-react";
-import { formatBytes, sentence } from "../lib/format";
-import type { ItemRef } from "./ContextMenu";
+import { formatBytes, sentence } from "../../lib/format";
+import type { ItemRef } from "../browser/ContextMenu";
 
 interface Props {
   item: ItemRef;

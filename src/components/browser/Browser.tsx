@@ -9,24 +9,26 @@ import {
   type NodeId,
   type NodeInfo,
   type TreemapNode,
-} from "../lib/api";
-import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../lib/colors";
-import { formatBytes, formatCount, joinPath, sentence } from "../lib/format";
-import { ctrl, isReload, isTyping, overlayOpen } from "../lib/keys";
-import { canEnter, useScanStore, type FilesView, type Tab } from "../store/scanStore";
+} from "../../lib/api";
+import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../../lib/colors";
+import { formatBytes, formatCount, joinPath, sentence } from "../../lib/format";
+import { ctrl, isReload, isTyping, overlayOpen } from "../../lib/keys";
+import { canEnter, useScanStore, type FilesView, type Tab } from "../../store/scanStore";
 import { Breadcrumb } from "./Breadcrumb";
-import { CleanList } from "./CleanList";
-import { ConfirmTrash } from "./ConfirmTrash";
-import { ConfirmUninstall } from "./ConfirmUninstall";
+import { CleanList } from "../tabs/CleanList";
+import { ConfirmTrash } from "../dialogs/ConfirmTrash";
+import { ConfirmUninstall } from "../dialogs/ConfirmUninstall";
 import { ContextMenu, type ItemRef } from "./ContextMenu";
-import { DuplicatesList } from "./DuplicatesList";
-import { ExtensionsList } from "./ExtensionsList";
-import { FileList } from "./FileList";
-import { KnownList } from "./KnownList";
+import { DuplicatesList } from "../tabs/DuplicatesList";
+import { ExtensionsList } from "../tabs/ExtensionsList";
+import { FileList } from "../tabs/FileList";
+import { KnownList } from "../tabs/KnownList";
 import { RescanBanner } from "./RescanBanner";
-import { StateCard } from "./StateCard";
-import { SummaryPanel } from "./SummaryPanel";
-import { TopFilesList } from "./TopFilesList";
+import { SearchBox } from "./SearchBox";
+import { SearchList } from "../tabs/SearchList";
+import { StateCard } from "../common/StateCard";
+import { SummaryPanel } from "../tabs/SummaryPanel";
+import { TopFilesList } from "../tabs/TopFilesList";
 import { Treemap } from "./Treemap";
 
 const TABS: { id: Tab; label: string }[] = [
@@ -91,6 +93,8 @@ export function Browser() {
     setKnownFilter,
     filesView,
     setFilesView,
+    search,
+    scanPath,
     trash,
     clean,
     startRescan,
@@ -122,6 +126,13 @@ export function Browser() {
     e.preventDefault();
     const item = itemRef(node);
     if (item !== null) setMenu({ x: e.clientX, y: e.clientY, item });
+  };
+
+  // From the search results: show the item in the map and keep the results on screen.
+  const showInMap = (node: NodeInfo) => {
+    if (canEnter(node)) void navigate(node.id);
+    else if (node.parent === useScanStore.getState().currentId) select(node.id);
+    else if (node.parent !== null) void navigate(node.parent, node.id);
   };
 
   const openFileFolder = (file: NodeInfo) => {
@@ -169,9 +180,19 @@ export function Browser() {
   // Enter Delete) work in the "Pastas" tab; the others in any tab.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (overlayOpen() || isTyping(e.target)) return;
+      if (overlayOpen()) return;
+      // Ctrl+F opens the name search, or puts the cursor back in it (also while typing there).
+      if (ctrl(e) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        const { search, setSearch } = useScanStore.getState();
+        if (search === null) setSearch("");
+        else window.dispatchEvent(new Event("dispace:focus-search"));
+        return;
+      }
+      if (isTyping(e.target)) return;
       const state = useScanStore.getState();
-      const items = state.tab === "folders" ? (state.children?.items ?? []) : [];
+      // The list keys move in "Pastas" only while it is on screen (not under the search).
+      const items = state.tab === "folders" && state.search === null ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
       const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5"].indexOf(e.key) : -1;
 
@@ -207,6 +228,8 @@ export function Browser() {
         setConfirm(itemRef(selected));
       } else if (e.key === "Escape" && state.selectedId !== null) {
         state.select(null);
+      } else if (e.key === "Escape" && state.search !== null) {
+        state.setSearch(null);
       } else if (ctrl(e) && e.key.toLowerCase() === "c" && state.selectedId !== null) {
         e.preventDefault();
         copyPath(state.selectedId, state.notify);
@@ -279,6 +302,7 @@ export function Browser() {
           }
         />
         {navLoading && <span className="shrink-0 text-xs text-argila-suave">carregando…</span>}
+        <SearchBox />
       </div>
 
       {(rescanJob !== null || navError !== null) && (
@@ -329,7 +353,18 @@ export function Browser() {
           aria-label={TABS.find((t) => t.id === tab)?.label}
           className="flex w-[360px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-areia-borda bg-papel-claro"
         >
-          {tab === "summary" && (
+          {search !== null && (
+            <SearchList
+              query={search}
+              rootPath={scanPath ?? current.path}
+              version={treeVersion}
+              selectedId={selectedId}
+              onSelect={select}
+              onOpen={showInMap}
+              onContextMenu={openMenu}
+            />
+          )}
+          {search === null && tab === "summary" && (
             <SummaryPanel
               version={treeVersion}
               onShowKnown={(filter) => {
@@ -341,7 +376,7 @@ export function Browser() {
               onOpen={(id) => openNode(id, true)}
             />
           )}
-          {tabBack !== null && tab !== tabBack.tab && (
+          {search === null && tabBack !== null && tab !== tabBack.tab && (
             <button
               type="button"
               onClick={() => void goBack()}
@@ -351,7 +386,7 @@ export function Browser() {
               Voltar ao {TABS.find((t) => t.id === tabBack.tab)?.label}
             </button>
           )}
-          {tab === "folders" && (
+          {search === null && tab === "folders" && (
             <FileList
               page={children}
               parentSize={folder.size}
@@ -364,7 +399,7 @@ export function Browser() {
               onContextMenu={openMenu}
             />
           )}
-          {tab === "files" && (
+          {search === null && tab === "files" && (
             <div role="radiogroup" aria-label="Ver" className="flex shrink-0 gap-1 border-b border-areia bg-areia/40 px-3.5 py-2">
               {FILES_VIEWS.map((v) => (
                 <button
@@ -382,7 +417,7 @@ export function Browser() {
               ))}
             </div>
           )}
-          {tab === "files" && filesView === "largest" && (
+          {search === null && tab === "files" && filesView === "largest" && (
             <TopFilesList
               folderId={folder.id}
               folderPath={current.path}
@@ -395,7 +430,7 @@ export function Browser() {
               onContextMenu={openMenu}
             />
           )}
-          {tab === "files" && filesView === "types" && (
+          {search === null && tab === "files" && filesView === "types" && (
             <ExtensionsList
               folderId={folder.id}
               folderSize={folder.size}
@@ -403,7 +438,7 @@ export function Browser() {
               version={treeVersion}
             />
           )}
-          {tab === "files" && filesView === "duplicates" && (
+          {search === null && tab === "files" && filesView === "duplicates" && (
             <DuplicatesList
               folderId={folder.id}
               folderName={breadcrumb[breadcrumb.length - 1]?.name ?? current.path}
@@ -415,7 +450,7 @@ export function Browser() {
               onContextMenu={openMenu}
             />
           )}
-          {tab === "known" && (
+          {search === null && tab === "known" && (
             <KnownList
               total={result?.totalBytes ?? folder.size}
               version={treeVersion}
@@ -423,7 +458,7 @@ export function Browser() {
               onContextMenu={openKnownMenu}
             />
           )}
-          {tab === "clean" && <CleanList version={treeVersion} />}
+          {search === null && tab === "clean" && <CleanList version={treeVersion} />}
         </section>
       </div>
 

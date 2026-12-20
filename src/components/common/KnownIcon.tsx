@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppWindow, Archive, Gamepad2, Monitor, Store, type LucideIcon } from "lucide-react";
-import { getIcon, type KnownBadge, type KnownKind } from "../lib/api";
+import { getIcon, type KnownBadge, type KnownKind } from "../../lib/api";
 
 /** Drawn when the program has no icon of its own (parts of Windows, most caches). */
 const KIND_ICON: Record<KnownKind, LucideIcon> = {

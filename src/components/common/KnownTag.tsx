@@ -1,4 +1,4 @@
-import type { KnownBadge, KnownKind, KnownSource, Safety } from "../lib/api";
+import type { KnownBadge, KnownKind, KnownSource, Safety } from "../../lib/api";
 
 export const KIND_LABEL: Record<KnownKind, string> = {
   game: "Jogo",

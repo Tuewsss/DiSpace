@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from "react";
 import { FolderOpen, Search } from "lucide-react";
-import { pickFolder } from "../lib/api";
-import { sentence } from "../lib/format";
-import { ctrl, isTyping, overlayOpen } from "../lib/keys";
-import { useScanStore } from "../store/scanStore";
+import { pickFolder } from "../../lib/api";
+import { sentence } from "../../lib/format";
+import { ctrl, isTyping, overlayOpen } from "../../lib/keys";
+import { useScanStore } from "../../store/scanStore";
 import { DriveSelector, driveLetter, scanLabel } from "./DriveSelector";
-import { StateCard } from "./StateCard";
+import { StateCard } from "../common/StateCard";
 
 /** Start screen: pick a drive or a folder to scan. */
 export function Home() {

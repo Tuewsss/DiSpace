@@ -9,12 +9,12 @@ import {
   type Summary,
   type SummaryGroup,
   type SummaryItem,
-} from "../lib/api";
-import { CATEGORY_COLOR } from "../lib/colors";
-import { formatBytes, formatCount, formatDateTime, formatDelta, formatPercent, sentence } from "../lib/format";
-import { useScanStore, type KnownFilter } from "../store/scanStore";
+} from "../../lib/api";
+import { CATEGORY_COLOR } from "../../lib/colors";
+import { formatBytes, formatCount, formatDateTime, formatDelta, formatPercent, sentence } from "../../lib/format";
+import { useScanStore, type KnownFilter } from "../../store/scanStore";
 import { ListMessage } from "./FileList";
-import { KnownIcon } from "./KnownIcon";
+import { KnownIcon } from "../common/KnownIcon";
 
 /** One part of the scan, as a card and as a piece of the bar on top. */
 interface Part {

@@ -32,6 +32,7 @@ const GROUPS: { title: string; items: { keys: string[]; action: string }[] }[] =
       { keys: ["Alt+→", "Mouse ▶"], action: "Avançar" },
       { keys: ["Alt+↑"], action: "Ir para a pasta de cima" },
       { keys: ["Esc"], action: "Tirar a seleção" },
+      { keys: ["Ctrl+F"], action: "Buscar por nome em toda a análise" },
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
       {

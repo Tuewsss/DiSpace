@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import type { ScanEvent } from "../lib/api";
-import { formatBytes, formatClock, formatCount, shortenPath } from "../lib/format";
-import { overlayOpen } from "../lib/keys";
-import type { ScanningEvent } from "../store/scanStore";
-import { useScanStore } from "../store/scanStore";
+import type { ScanEvent } from "../../lib/api";
+import { formatBytes, formatClock, formatCount, shortenPath } from "../../lib/format";
+import { overlayOpen } from "../../lib/keys";
+import type { ScanningEvent } from "../../store/scanStore";
+import { useScanStore } from "../../store/scanStore";
 
 /** Longest path (in characters) that fits the "Lendo agora" box without wrapping. */
 const PATH_CHARS = 70;

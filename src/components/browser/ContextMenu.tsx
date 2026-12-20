@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy, FolderOpen, PackageX, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
-import type { EntryKind, NodeId } from "../lib/api";
+import type { EntryKind, NodeId } from "../../lib/api";
 
 /** The item a context menu or a trash confirmation is about. */
 export interface ItemRef {

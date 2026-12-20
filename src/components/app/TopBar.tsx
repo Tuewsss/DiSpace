@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
-import logoCreme from "../assets/logo-creme.png";
-import logoTerracota from "../assets/logo-terracota.png";
-import { useThemeStore } from "../store/themeStore";
+import logoCreme from "../../assets/logo-creme.png";
+import logoTerracota from "../../assets/logo-terracota.png";
+import { useThemeStore } from "../../store/themeStore";
 
 interface Props {
   /** Shown right after the name (drive pill, status). */

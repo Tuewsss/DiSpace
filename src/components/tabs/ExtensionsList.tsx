@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { topExtensions, type ExtensionStats, type NodeId } from "../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../lib/colors";
-import { formatBytes, formatCount, sentence } from "../lib/format";
+import { topExtensions, type ExtensionStats, type NodeId } from "../../lib/api";
+import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../../lib/colors";
+import { formatBytes, formatCount, sentence } from "../../lib/format";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
-import { useHoverCard } from "./HoverCard";
+import { useHoverCard } from "../common/HoverCard";
 
 /** How many extensions the tab shows; the rest are added together. */
 const LIMIT = 100;

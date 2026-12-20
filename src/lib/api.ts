@@ -117,6 +117,19 @@ export function cancelDuplicates(searchId: ScanId): Promise<void> {
   return invoke<void>("cancel_duplicates", { searchId });
 }
 
+/** Mirrors `search::SearchHits`. */
+export interface SearchHits {
+  /** The largest matches first. */
+  items: FileEntry[];
+  /** Every match, also those not sent. */
+  total: number;
+}
+
+/** Files and folders anywhere in the scan whose name contains `query` (any case). */
+export function searchNames(query: string, limit: number): Promise<SearchHits> {
+  return invoke<SearchHits>("search_names", { query, limit });
+}
+
 /** The ids of `ids` still in the tree. */
 export function aliveNodes(ids: NodeId[]): Promise<NodeId[]> {
   return invoke<NodeId[]>("alive_nodes", { ids });

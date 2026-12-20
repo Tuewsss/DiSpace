@@ -1,6 +1,6 @@
 import { Disc, HardDrive, MemoryStick, Network, Usb } from "lucide-react";
-import type { DriveInfo, DriveKind } from "../lib/api";
-import { formatBytesShort } from "../lib/format";
+import type { DriveInfo, DriveKind } from "../../lib/api";
+import { formatBytesShort } from "../../lib/format";
 
 const KIND_LABEL: Record<DriveKind, string> = {
   fixed: "Disco local",

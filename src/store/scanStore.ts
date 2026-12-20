@@ -107,6 +107,8 @@ interface NavState {
   treeVersion: number;
   rescanJob: RescanJob | null;
   duplicates: DuplicatesJob | null;
+  /** The name search: `null` while closed; the side panel shows its results while open. */
+  search: string | null;
 }
 
 interface ScanState extends NavState {
@@ -156,6 +158,8 @@ interface ScanState extends NavState {
   leaveTab: (tab: Tab) => void;
   setKnownFilter: (filter: KnownFilter) => void;
   setFilesView: (view: FilesView) => void;
+  /** Opens the name search with `text` (`""` = open and empty) or closes it (`null`). */
+  setSearch: (text: string | null) => void;
   setFilesFilter: (filter: FilesFilter) => void;
 
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
@@ -233,6 +237,7 @@ const emptyNav = {
   treeVersion: 0,
   rescanJob: null,
   duplicates: null,
+  search: null,
 } satisfies NavState;
 
 export const useScanStore = create<ScanState>((set, get) => {
@@ -437,10 +442,12 @@ export const useScanStore = create<ScanState>((set, get) => {
     },
 
     select: (id) => set({ selectedId: id }),
-    setTab: (tab) => set({ tab, tabBack: null }),
+    // Picking a tab closes the search, whose results take the tab's place.
+    setTab: (tab) => set({ tab, tabBack: null, search: null }),
     leaveTab: (tab) => set((s) => ({ tab, tabBack: { tab: s.tab, depth: s.history.length } })),
     setKnownFilter: (knownFilter) => set({ knownFilter }),
     setFilesView: (filesView) => set({ filesView }),
+    setSearch: (search) => set({ search }),
     setFilesFilter: (filesFilter) => set({ filesFilter }),
 
     clean: async (ids) => {

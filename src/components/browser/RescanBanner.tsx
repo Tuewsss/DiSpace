@@ -1,6 +1,6 @@
 import { Check, TriangleAlert, X } from "lucide-react";
-import { formatBytes, formatCount, formatDuration, sentence } from "../lib/format";
-import { useScanStore, type RescanJob } from "../store/scanStore";
+import { formatBytes, formatCount, formatDuration, sentence } from "../../lib/format";
+import { useScanStore, type RescanJob } from "../../store/scanStore";
 
 /** Progress and outcome of a folder rescan, shown above the result. */
 export function RescanBanner({ job }: { job: RescanJob }) {

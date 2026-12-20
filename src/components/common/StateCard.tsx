@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { FolderOpen, HardDrive, TriangleAlert } from "lucide-react";
-import { sentence } from "../lib/format";
+import { sentence } from "../../lib/format";
 
 const ICONS = { alert: TriangleAlert, drive: HardDrive, folder: FolderOpen } as const;
 

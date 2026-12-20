@@ -1,10 +1,10 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { topFiles, type Category, type FileEntry, type FileFilter, type NodeId, type NodeInfo } from "../lib/api";
-import { CATEGORIES, CATEGORY_LABEL } from "../lib/colors";
-import { formatBytes, formatCount, formatDate, sentence } from "../lib/format";
-import { useScanStore, type FilesFilter } from "../store/scanStore";
+import { topFiles, type Category, type FileEntry, type FileFilter, type NodeId, type NodeInfo } from "../../lib/api";
+import { CATEGORIES, CATEGORY_LABEL } from "../../lib/colors";
+import { formatBytes, formatCount, formatDate, sentence } from "../../lib/format";
+import { useScanStore, type FilesFilter } from "../../store/scanStore";
 import { itemColor, ListHeader, ListMessage, ListRow } from "./FileList";
-import { useHoverCard } from "./HoverCard";
+import { useHoverCard } from "../common/HoverCard";
 
 /** How many files the tab shows. */
 const LIMIT = 200;

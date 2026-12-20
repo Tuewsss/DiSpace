@@ -1,12 +1,12 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { getKnownItems, type KnownEntry, type KnownKind } from "../lib/api";
-import { CATEGORY_COLOR } from "../lib/colors";
-import { formatDate, sentence } from "../lib/format";
-import { useScanStore, type KnownFilter as Filter } from "../store/scanStore";
+import { getKnownItems, type KnownEntry, type KnownKind } from "../../lib/api";
+import { CATEGORY_COLOR } from "../../lib/colors";
+import { formatDate, sentence } from "../../lib/format";
+import { useScanStore, type KnownFilter as Filter } from "../../store/scanStore";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
-import { useHoverCard } from "./HoverCard";
-import { KnownIcon } from "./KnownIcon";
-import { KIND_LABEL, KnownTag, SAFETY_LABEL, badgeHint } from "./KnownTag";
+import { useHoverCard } from "../common/HoverCard";
+import { KnownIcon } from "../common/KnownIcon";
+import { KIND_LABEL, KnownTag, SAFETY_LABEL, badgeHint } from "../common/KnownTag";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Tudo" },

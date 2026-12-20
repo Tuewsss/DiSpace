@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { getKnownItems, type KnownEntry, type NodeId } from "../lib/api";
-import { CATEGORY_COLOR } from "../lib/colors";
-import { formatBytes, formatCount, sentence } from "../lib/format";
-import { useScanStore } from "../store/scanStore";
+import { getKnownItems, type KnownEntry, type NodeId } from "../../lib/api";
+import { CATEGORY_COLOR } from "../../lib/colors";
+import { formatBytes, formatCount, sentence } from "../../lib/format";
+import { useScanStore } from "../../store/scanStore";
 import { ListMessage, ListRow } from "./FileList";
-import { useHoverCard } from "./HoverCard";
-import { KnownIcon } from "./KnownIcon";
+import { useHoverCard } from "../common/HoverCard";
+import { KnownIcon } from "../common/KnownIcon";
 
 const COLOR = CATEGORY_COLOR.archive;
 

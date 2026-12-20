@@ -18,10 +18,10 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { sentence } from "../lib/format";
-import { useScanStore } from "../store/scanStore";
-import { useThemeStore, type ThemePreference } from "../store/themeStore";
-import { useUpdateStore, type UpdateStatus } from "../store/updateStore";
+import { sentence } from "../../lib/format";
+import { useScanStore } from "../../store/scanStore";
+import { useThemeStore, type ThemePreference } from "../../store/themeStore";
+import { useUpdateStore, type UpdateStatus } from "../../store/updateStore";
 
 const DOCS_URL = "https://dispace.pages.dev/docs/";
 

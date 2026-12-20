@@ -1,11 +1,11 @@
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { Copy, TriangleAlert } from "lucide-react";
-import type { DuplicateGroup, NodeId, NodeInfo } from "../lib/api";
-import { CATEGORY_LABEL } from "../lib/colors";
-import { formatBytes, formatCount, formatDate, formatDuration, sentence, shortenPath } from "../lib/format";
-import { useScanStore, type DuplicatesJob } from "../store/scanStore";
+import type { DuplicateGroup, NodeId, NodeInfo } from "../../lib/api";
+import { CATEGORY_LABEL } from "../../lib/colors";
+import { formatBytes, formatCount, formatDate, formatDuration, sentence, shortenPath } from "../../lib/format";
+import { useScanStore, type DuplicatesJob } from "../../store/scanStore";
 import { itemColor, ListMessage } from "./FileList";
-import { useHoverCard } from "./HoverCard";
+import { useHoverCard } from "../common/HoverCard";
 
 interface Props {
   folderId: NodeId;

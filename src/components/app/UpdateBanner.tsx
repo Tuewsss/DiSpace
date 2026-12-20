@@ -1,6 +1,6 @@
 import { Download, TriangleAlert, X } from "lucide-react";
-import { formatBytes } from "../lib/format";
-import { useUpdateStore } from "../store/updateStore";
+import { formatBytes } from "../../lib/format";
+import { useUpdateStore } from "../../store/updateStore";
 
 /** "New version available" notice, under the top bar; the update is only installed when the user asks. */
 export function UpdateBanner() {

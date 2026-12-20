@@ -178,14 +178,12 @@ function Freeable({ summary, onShowClean }: { summary: Summary; onShowClean: () 
   );
 }
 
-/** Changes shown before "Mostrar mais". */
-const FIRST_CHANGES = 5;
-
 /** "O que cresceu": the change since the previous scan of the same place, folder by folder. */
 function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId) => void }) {
   const keepHistory = useScanStore((s) => s.keepHistory);
   const [growth, setGrowth] = useState<Growth | null | undefined>(undefined);
-  const [all, setAll] = useState(false);
+  // Closed at first: the card stays one line until the user asks for the folders.
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -210,7 +208,6 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
   }
 
   const total = growth.now - growth.before;
-  const shown = all ? growth.changes : growth.changes.slice(0, FIRST_CHANGES);
   return (
     <section aria-label="O que mudou" className="border-b border-areia px-[18px] pb-3.5 pt-1">
       <div className="flex items-center justify-between gap-3">
@@ -229,20 +226,23 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
       {growth.changes.length === 0 ? (
         <p className="m-0 mt-1.5 pl-[23px] text-xs text-argila-suave">Nenhuma pasta mudou mais de 64 MB desde então.</p>
       ) : (
-        <ul className="mt-1.5 flex flex-col pl-3">
-          {shown.map((change) => (
-            <ChangeRow key={change.path} change={change} onOpen={onOpen} />
-          ))}
-        </ul>
-      )}
-      {growth.changes.length > FIRST_CHANGES && (
-        <button
-          type="button"
-          onClick={() => setAll((a) => !a)}
-          className="btn mt-1 rounded-[8px] px-2 py-1 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
-        >
-          {all ? "Mostrar menos" : `Mostrar mais (${formatCount(growth.changes.length - FIRST_CHANGES)})`}
-        </button>
+        <>
+          {open && (
+            <ul className="mt-1.5 flex flex-col pl-3">
+              {growth.changes.map((change) => (
+                <ChangeRow key={change.path} change={change} onOpen={onOpen} />
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="btn ml-[17px] mt-1 rounded-[8px] px-1.5 py-1 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
+          >
+            {open ? "Mostrar menos" : `Mostrar mais (${formatCount(growth.changes.length)})`}
+          </button>
+        </>
       )}
     </section>
   );

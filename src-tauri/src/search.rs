@@ -125,7 +125,11 @@ mod tests {
         for query in ["a", "steam", "ação", ".mp4"] {
             let started = std::time::Instant::now();
             let hits = tree.search_names(query, 200);
-            println!("{query:>6}: {} achados em {:?}", hits.total, started.elapsed());
+            println!(
+                "{query:>6}: {} achados em {:?}",
+                hits.total,
+                started.elapsed()
+            );
         }
     }
 

@@ -15,6 +15,7 @@ use crate::platform::{self, DriveInfo};
 use crate::recognize::{self, KnownEntry, KnownKind, Safety};
 use crate::reports::{ExtensionStats, FileEntry};
 use crate::scanner::{self, ScanEvent};
+use crate::snapshot::{self, Growth, Snapshot};
 use crate::summary::Summary;
 use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
 
@@ -31,6 +32,8 @@ const MAX_TREEMAP_DEPTH: u32 = 4;
 struct Loaded {
     generation: u64,
     tree: ScanTree,
+    /// The snapshot of the previous scan of the same root, for "O que cresceu".
+    previous: Option<Snapshot>,
 }
 
 /// Global state managed by Tauri.
@@ -51,8 +54,9 @@ struct ActiveScan {
 
 /// What a finished scan does with its result.
 enum Target {
-    /// Replace the whole tree.
-    Full,
+    /// Replace the whole tree. With `keep_history`, compare with the snapshot of the last
+    /// scan of the same root and keep a new one.
+    Full { keep_history: bool },
     /// Put the fresh contents into folder `node` of the tree of `generation`.
     Rescan { node: NodeId, generation: u64 },
 }
@@ -142,11 +146,13 @@ fn spawn_scan(
 
 /// Starts scanning `path` in the background and returns at once with the scan id.
 /// Progress, then `done` / `error` / `cancelled`, arrive through `on_event`.
-/// With `with_allocated` the size on disk is measured too (slower).
+/// With `with_allocated` the size on disk is measured too (slower). With `keep_history` a
+/// snapshot is kept for "O que cresceu" (see [`crate::snapshot`]).
 #[tauri::command]
 pub fn start_scan(
     path: String,
     with_allocated: bool,
+    keep_history: bool,
     on_event: Channel<ScanEvent>,
     app: AppHandle,
     state: State<'_, AppState>,
@@ -161,7 +167,7 @@ pub fn start_scan(
         with_allocated,
         cancel,
         on_event,
-        Target::Full,
+        Target::Full { keep_history },
     )
 }
 
@@ -274,6 +280,56 @@ pub fn get_known_items(
 pub async fn get_summary(app: AppHandle) -> Result<Summary, String> {
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     with_tree_blocking(app, move |tree| Ok(tree.summary(home.as_deref()))).await
+}
+
+/// Where the snapshots of "O que cresceu" live: the app's local data folder, which the
+/// uninstaller offers to delete.
+fn snapshot_dir(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|dir| dir.join("snapshots"))
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+/// What grew or shrank since the previous scan of the same root; `None` when there is
+/// nothing to compare with (first scan, or history off). Follows trash and rescans.
+#[tauri::command]
+pub async fn get_growth(app: AppHandle) -> Result<Option<Growth>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let guard = read(&state.tree);
+        let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
+        Ok(loaded
+            .previous
+            .as_ref()
+            .map(|previous| loaded.tree.growth(previous)))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e: AppError| e.to_string())
+}
+
+/// Deletes every snapshot, and the comparison on screen.
+#[tauri::command]
+pub async fn clear_history(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(loaded) = write(&app.state::<AppState>().tree).as_mut() {
+            loaded.previous = None;
+        }
+        match snapshot_dir(&app) {
+            Some(dir) => snapshot::clear(&dir).map_err(AppError::from),
+            None => Ok(()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 /// The icon of a recognized item as PNG bytes, read from the program on disk; empty when it
@@ -481,11 +537,17 @@ fn run_scan(
         let _ = channel.send(event);
     })
     .map(|mut out| {
+        let mut previous = None;
         // A rescan is recognized again after the graft, on the whole tree.
-        if matches!(target, Target::Full) {
+        if let Target::Full { keep_history } = target {
             out.tree.known = recognize::recognize(&out.tree);
+            if keep_history && let Some(dir) = snapshot_dir(app) {
+                previous = snapshot::load(&dir, &out.tree.root_path);
+                // Losing one snapshot only means the next scan has nothing to compare with.
+                let _ = snapshot::save(&dir, &Snapshot::of(&out.tree, unix_now()));
+            }
         }
-        out
+        (out, previous)
     });
 
     let state = app.state::<AppState>();
@@ -499,8 +561,8 @@ fn run_scan(
         // The tree is stored while `active` is still locked, so a newer scan cannot be
         // overwritten by this one.
         match result {
-            Ok(out) if still_active => match target {
-                Target::Full => {
+            Ok((out, previous)) if still_active => match target {
+                Target::Full { .. } => {
                     let event = ScanEvent::Done {
                         root_id: out.tree.root,
                         elapsed_ms,
@@ -513,6 +575,7 @@ fn run_scan(
                     *write(&state.tree) = Some(Loaded {
                         generation,
                         tree: out.tree,
+                        previous,
                     });
                     event
                 }

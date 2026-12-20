@@ -16,6 +16,7 @@ use crate::platform::{self, DriveInfo};
 use crate::recognize::{self, KnownEntry, KnownKind, Safety};
 use crate::reports::{ExtensionStats, FileEntry, FileFilter};
 use crate::scanner::{self, ScanEvent};
+use crate::search::SearchHits;
 use crate::snapshot::{self, Growth, Snapshot};
 use crate::summary::Summary;
 use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
@@ -353,6 +354,12 @@ pub async fn top_files(
         tree.top_files_where(id, limit, filter.unwrap_or_default())
     })
     .await
+}
+
+/// Files and folders anywhere in the scan whose name contains `query`, the `limit` largest first.
+#[tauri::command]
+pub async fn search_names(query: String, limit: u32, app: AppHandle) -> Result<SearchHits, String> {
+    with_tree_blocking(app, move |tree| Ok(tree.search_names(&query, limit))).await
 }
 
 /// Space per file extension below `id`.

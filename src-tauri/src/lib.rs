@@ -6,6 +6,7 @@ pub mod platform;
 pub mod recognize;
 pub mod reports;
 pub mod scanner;
+pub mod search;
 pub mod snapshot;
 pub mod summary;
 pub mod tree;
@@ -56,6 +57,7 @@ pub fn run() {
             commands::find_duplicates,
             commands::cancel_duplicates,
             commands::alive_nodes,
+            commands::search_names,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

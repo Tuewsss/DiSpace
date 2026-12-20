@@ -65,6 +65,7 @@
  */
 :root {
   --passo-titulo: #4a2a1c; /* titles on the "three steps" cards */
+  --botao-claro-hover: #f6dcc6; /* hover of the light button (text stays --botao-claro-texto) */
   --sombra-cartao: rgba(94, 60, 40, 0.45);
 }
 :root[data-theme="dark"] {
@@ -73,6 +74,7 @@
   --passo-numero: #edbb8e;
   --passo-texto: #d9c7af;
   --passo-titulo: #f5ecdf;
+  --botao-claro-hover: #f8e3cf; /* stays light: the button text is dark in both themes */
   --cat-app-data-claro: #81502d; /* deeper, like the app's grandchildren in the dark theme */
   --sombra-cartao: rgba(12, 8, 5, 0.75);
 }
@@ -170,7 +172,7 @@
     background: var(--botao-claro);
   }
   .btn-claro:hover {
-    background: var(--selo-fundo);
+    background: var(--botao-claro-hover);
   }
   .btn-claro:focus-visible {
     outline-color: var(--botao-claro);

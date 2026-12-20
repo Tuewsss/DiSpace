@@ -52,8 +52,8 @@ const SHORTCUTS: { title: string; items: { keys: string[]; action: string }[] }[
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
       {
-        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"],
-        action: "Abas Resumo, Pastas, Maiores arquivos, Por tipo, Jogos e apps e Limpar",
+        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
+        action: "Abas Resumo, Pastas, Arquivos, Jogos e apps e Limpar",
       },
       { keys: ["F5"], action: "Escanear de novo" },
     ],
@@ -237,15 +237,29 @@ export function DocsPage() {
                 <Ui>Pastas</Ui>: a navegação normal, pasta por pasta.
               </li>
               <li>
-                <Ui>Maiores arquivos</Ui>: os arquivos mais pesados dentro da pasta atual, em qualquer nível. O
-                botão <Ui>Grandes e velhos</Ui> mostra só os seus arquivos que têm 100 MB ou mais e não mudam há
-                mais de um ano, que costumam ser instaladores, backups e vídeos esquecidos. Arquivos de jogos e apps
-                reconhecidos e das pastas de programas (Windows, Program Files, ProgramData e AppData) ficam de
-                fora, porque apagá-los quebraria o programa. A lista de tipos ao lado filtra por
-                vídeos, documentos, compactados e os outros tipos do mapa.
-              </li>
-              <li>
-                <Ui>Por tipo</Ui>: quanto espaço cada extensão ocupa (.mp4, .zip, .iso…).
+                <Ui>Arquivos</Ui>: os arquivos da pasta atual, em qualquer nível, com três visões no topo:
+                <Bullets>
+                  <li>
+                    <Ui>Maiores</Ui>: os arquivos mais pesados. O botão <Ui>Grandes e velhos</Ui> mostra só os seus
+                    arquivos que têm 100 MB ou mais e não mudam há mais de um ano, que costumam ser instaladores,
+                    backups e vídeos esquecidos. Arquivos de jogos e apps reconhecidos e das pastas de programas
+                    (Windows, Program Files, ProgramData e AppData) ficam de fora, porque apagá-los quebraria o
+                    programa. A lista de tipos ao lado filtra por vídeos, documentos, compactados e os outros tipos
+                    do mapa.
+                  </li>
+                  <li>
+                    <Ui>Por tipo</Ui>: quanto espaço cada extensão ocupa (.mp4, .zip, .iso…).
+                  </li>
+                  <li>
+                    <Ui>Duplicados</Ui>: arquivos de 1 MB ou mais com exatamente o mesmo conteúdo, mesmo com nomes
+                    diferentes. A busca só começa quando você clica em <Ui>Procurar</Ui>, porque o DiSpace precisa
+                    ler os arquivos: primeiro compara o começo de cada um e só lê inteiros os que continuam iguais.
+                    Numa pasta grande pode levar alguns minutos, e dá para cancelar. Arquivos de programas, jogos,
+                    caches, do Windows e de projetos de programação (como node_modules) ficam de fora, e atalhos
+                    para o mesmo arquivo (hardlinks) não contam como cópia. Em cada grupo, o primeiro é o mais
+                    antigo; apague as cópias que sobram com o botão direito.
+                  </li>
+                </Bullets>
               </li>
               <li>
                 <Ui>Jogos e apps</Ui>: tudo o que o DiSpace reconheceu na análise inteira, do maior para o menor, com

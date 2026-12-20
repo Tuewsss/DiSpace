@@ -126,6 +126,10 @@ impl ScanTree {
                 self.allocated.push(fresh.allocated_of(i as NodeId));
             }
         }
+        // Hard links are only told apart inside the fresh scan: a file that is also linked
+        // from outside the folder counts again here.
+        self.links
+            .extend(fresh.links.iter().map(|(&link, &size)| (shift(link), size)));
 
         if let Some(allocated) = self.allocated.get_mut(id as usize) {
             *allocated = fresh.allocated_of(fresh.root);

@@ -352,11 +352,16 @@ mod tests {
             mib(tree.children.capacity() * std::mem::size_of::<NodeId>()),
             mib(tree.allocated.capacity() * 8),
         );
-        let listing = if std::env::var_os("DISPACE_BENCH_STD").is_some_and(|v| v == "1") {
-            "std::fs::read_dir"
-        } else {
-            "FindFirstFileExW"
+        let listing = match platform::benchmark_listing() {
+            platform::BenchListing::Std => "std::fs::read_dir",
+            platform::BenchListing::Find => "FindFirstFileExW",
+            platform::BenchListing::Ids => "FileIdExtdDirectoryInfo",
         };
+        println!(
+            "hard links: {} extra names, {:.2} GiB counted once",
+            tree.links.len(),
+            tree.hardlink_bytes() as f64 / (1u64 << 30) as f64,
+        );
         println!(
             "{} ({listing}): {:.1} s, {} files, {} dirs, {} skipped, {:.1} GiB, {} nodes",
             root.display(),
@@ -473,6 +478,33 @@ mod tests {
                 .allocated,
             None
         );
+    }
+
+    /// Two names of the same file (a hard link) count its bytes once, in the first one by
+    /// path order; the other shows the real size apart.
+    #[cfg(windows)]
+    #[test]
+    fn hard_links_count_once() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        write_file(&root.join("a/original.bin"), 1_000);
+        write_file(&root.join("c/copy.bin"), 1_000);
+        fs::create_dir_all(root.join("b")).expect("mkdir");
+        fs::hard_link(root.join("a/original.bin"), root.join("b/link.bin")).expect("hard link");
+
+        let out = scan_quiet(root);
+        let tree = &out.tree;
+        assert_eq!(tree.root_node().size, 2_000);
+        assert_eq!(tree.root_node().file_count, 3);
+        let original = id_named(tree, "original.bin");
+        let link = id_named(tree, "link.bin");
+        assert_eq!(tree.nodes[original as usize].size, 1_000);
+        assert_eq!(tree.nodes[link as usize].size, 0);
+        let info = |id| tree.get_node(id).expect("node").node;
+        assert_eq!(info(link).hardlink, Some(1_000));
+        assert_eq!(info(original).hardlink, None);
+        assert_eq!(tree.hardlink_bytes(), 1_000);
+        assert_consistent(tree);
     }
 
     /// A junction pointing at its own parent must not cause a loop.

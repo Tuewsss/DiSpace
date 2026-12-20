@@ -105,14 +105,19 @@ pub struct DirItem {
     pub size: u64,
     /// Last write time as unix seconds (negative before 1970).
     pub modified: Option<i64>,
+    /// The file's ID on its volume: two items with the same ID are hard links to the same
+    /// data. 0 when the listing does not give it.
+    pub file_id: u64,
 }
 
 /// Calls `each` for every item of the folder `path` (not `.` and `..`). Fails only when the
 /// folder itself cannot be listed.
 pub fn list_dir(path: &std::path::Path, each: impl FnMut(DirItem)) -> std::io::Result<()> {
     #[cfg(all(windows, test))]
-    if std_listing_for_benchmark() {
-        return list_dir_std(path, each);
+    match benchmark_listing() {
+        BenchListing::Std => return list_dir_std(path, each),
+        BenchListing::Find => return windows::list_dir_find(path, each),
+        BenchListing::Ids => {}
     }
     #[cfg(windows)]
     {
@@ -124,11 +129,29 @@ pub fn list_dir(path: &std::path::Path, each: impl FnMut(DirItem)) -> std::io::R
     }
 }
 
-/// `DISPACE_BENCH_STD=1` makes the scan benchmark use `std::fs::read_dir`, to compare both.
 #[cfg(all(windows, test))]
-fn std_listing_for_benchmark() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("DISPACE_BENCH_STD").is_some_and(|v| v == "1"))
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BenchListing {
+    Ids,
+    Find,
+    Std,
+}
+
+/// `DISPACE_BENCH_STD=1` makes the scan benchmark use `std::fs::read_dir`, and
+/// `DISPACE_BENCH_FIND=1` the earlier `FindFirstFileExW` listing, to compare them.
+#[cfg(all(windows, test))]
+pub fn benchmark_listing() -> BenchListing {
+    static ON: std::sync::OnceLock<BenchListing> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = |name: &str| std::env::var_os(name).is_some_and(|v| v == "1");
+        if on("DISPACE_BENCH_STD") {
+            BenchListing::Std
+        } else if on("DISPACE_BENCH_FIND") {
+            BenchListing::Find
+        } else {
+            BenchListing::Ids
+        }
+    })
 }
 
 /// Portable listing with `std::fs::read_dir`; items that cannot be read are left out.
@@ -149,6 +172,7 @@ fn list_dir_std(path: &std::path::Path, mut each: impl FnMut(DirItem)) -> std::i
             is_link: file_type.is_symlink(),
             size: metadata.len(),
             modified,
+            file_id: 0,
         });
     }
     Ok(())

@@ -3,6 +3,7 @@
 //! folder's dominant category. It has its own progress counter (one step per folder).
 
 use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -40,6 +41,8 @@ pub(crate) fn build_tree(
         has_allocated,
         progress,
         too_large: false,
+        seen_ids: HashSet::new(),
+        links: HashMap::new(),
     };
     let name = root_path.display().to_string();
     let mut sizes = [0; Category::COUNT];
@@ -53,16 +56,19 @@ pub(crate) fn build_tree(
         mut names,
         mut children,
         allocated,
+        mut links,
         ..
     } = builder;
     // `names` grew by doubling: give the spare room back.
     names.shrink_to_fit();
     children.shrink_to_fit();
+    links.shrink_to_fit();
     Ok(ScanTree {
         nodes,
         names,
         children,
         allocated,
+        links,
         root,
         root_path: root_path.to_path_buf(),
         has_allocated,
@@ -79,6 +85,9 @@ struct Builder<'a> {
     progress: &'a Progress,
     /// Set when the names no longer fit in `u32` offsets (over 4 GiB of names).
     too_large: bool,
+    /// IDs of the files met so far (see [`ScanTree::links`]).
+    seen_ids: HashSet<u64>,
+    links: HashMap<NodeId, u64>,
 }
 
 impl Builder<'_> {
@@ -128,15 +137,26 @@ impl Builder<'_> {
                     size,
                     allocated,
                     modified,
+                    id: file_id,
                 } => {
                     file_count = file_count.saturating_add(1);
                     let category = Category::from_file_name(&name);
-                    sizes[category.index()] += size;
+                    // Another name of a file met before (a hard link): its bytes already
+                    // count there. Files come before folders and the listing is in name
+                    // order, so the copy that counts is always the same one.
+                    let extra_link = size > 0 && file_id != 0 && !self.seen_ids.insert(file_id);
                     let mut node = Node::new(NodeKind::File, Some(id), None);
                     node.modified = modified;
-                    node.size = size;
                     node.category = category;
-                    self.push(node, &name, allocated)
+                    if extra_link {
+                        let child = self.push(node, &name, 0);
+                        self.links.insert(child, size);
+                        child
+                    } else {
+                        sizes[category.index()] += size;
+                        node.size = size;
+                        self.push(node, &name, allocated)
+                    }
                 }
                 Entry::Skipped {
                     name,

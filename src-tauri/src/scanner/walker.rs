@@ -22,6 +22,8 @@ pub(crate) enum Entry {
         /// Size on disk; 0 when the scan does not measure it.
         allocated: u64,
         modified: u32,
+        /// See [`platform::DirItem::file_id`].
+        id: u64,
     },
     Dir {
         name: Box<str>,
@@ -67,6 +69,7 @@ impl Walker<'_> {
                 is_link,
                 size,
                 modified,
+                file_id,
             } = item;
             let modified = pack_time(modified);
             // Junctions, symbolic links and mount points (Windows "name surrogate" reparse
@@ -93,6 +96,7 @@ impl Walker<'_> {
                     size,
                     allocated,
                     modified,
+                    id: file_id,
                 });
             }
         })?;

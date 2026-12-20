@@ -1,6 +1,7 @@
 //! The scan result: an arena of nodes that lives entirely in Rust, plus the queries the UI
 //! uses to look at small pieces of it (the front-end never receives the whole tree).
 
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf, Prefix};
 
 use serde::Serialize;
@@ -145,6 +146,9 @@ pub struct ScanTree {
     /// Size on disk of each node (clusters, compression, cloud files), summed like `size`.
     /// Empty when the scan did not measure it (see [`ScanTree::has_allocated`]).
     pub(crate) allocated: Vec<u64>,
+    /// Hard links: files that are one more name of a file met earlier in the scan, with the
+    /// size they would have had. Their own `size` is 0, so the data counts only once.
+    pub(crate) links: HashMap<NodeId, u64>,
     pub root: NodeId,
     pub root_path: PathBuf,
     /// Whether the size on disk was measured by the scan.
@@ -182,6 +186,8 @@ pub struct NodeInfo {
     pub category: Category,
     /// Set when the entry was recognized (a game, an app, part of Windows...).
     pub known: Option<KnownBadge>,
+    /// For a hard link whose data already counts elsewhere: the file's real size.
+    pub hardlink: Option<u64>,
 }
 
 /// One block of the treemap. Mirrored by `TreemapNode` in `src/lib/api.ts`.
@@ -314,7 +320,17 @@ impl ScanTree {
             modified: node.modified(),
             category: node.category,
             known: self.known.badge(id),
+            hardlink: self.links.get(&id).copied(),
         }
+    }
+
+    /// Bytes not counted twice because of hard links, inside the live tree.
+    pub fn hardlink_bytes(&self) -> u64 {
+        self.links
+            .iter()
+            .filter(|&(&id, _)| self.is_alive(id))
+            .map(|(_, &size)| size)
+            .sum()
     }
 
     /// The subtree of `id`, `depth` levels down, pruned for drawing:
@@ -728,6 +744,7 @@ mod tests {
             modified: None,
             category: Category::Other,
             known: None,
+            hardlink: None,
         };
         let json = serde_json::to_string(&info).expect("json");
         assert!(json.contains(r#""kind":"skipped""#));

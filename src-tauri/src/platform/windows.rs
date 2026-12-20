@@ -1,14 +1,11 @@
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
-use windows::Win32::Foundation::{
-    CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE,
-};
+use windows::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
-    FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetCompressedFileSizeW,
-    GetDiskFreeSpaceExW, GetDiskFreeSpaceW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
-    GetVolumePathNameW, INVALID_FILE_SIZE, OPEN_EXISTING, WIN32_FIND_DATAW,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, GetCompressedFileSizeW, GetDiskFreeSpaceExW,
+    GetDiskFreeSpaceW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW, GetVolumePathNameW,
+    INVALID_FILE_SIZE, OPEN_EXISTING,
 };
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::{
@@ -273,19 +270,145 @@ fn extended_path(path: &Path) -> Vec<u16> {
 }
 
 /// FILETIME (100 ns ticks since 1601) to unix seconds.
-fn filetime_secs(ft: FILETIME) -> Option<i64> {
+#[cfg(test)]
+fn filetime_secs(ft: windows::Win32::Foundation::FILETIME) -> Option<i64> {
     const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
     let ticks = (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
     let ticks = i64::try_from(ticks).ok()?;
     Some((ticks - UNIX_EPOCH_TICKS) / 10_000_000)
 }
 
-/// Lists a folder with `FindFirstFileExW`, calling `each` for every item but `.` and `..`.
+/// Bytes asked from the file system per batch of a folder listing (like
+/// `FIND_FIRST_EX_LARGE_FETCH`). Kept as `u64`s so the entries inside are 8-byte aligned.
+const LIST_BUFFER_WORDS: usize = 64 * 1024 / 8;
+
+/// Lists a folder in batches with `GetFileInformationByHandleEx(FileIdExtdDirectoryInfo)`,
+/// calling `each` for every item but `.` and `..`.
 ///
-/// Faster than `std::fs::read_dir` on a cold disk: `FindExInfoBasic` skips the 8.3 short
-/// names and `FIND_FIRST_EX_LARGE_FETCH` asks the file system for bigger batches per call.
-/// Returns an error only when the folder itself cannot be opened.
+/// It costs the same as `FindFirstFileExW` with `FindExInfoBasic` (one open per folder, no
+/// 8.3 short names, big batches) and also gives each file's ID, which tells hard links apart
+/// without opening every file. Returns an error only when the folder itself cannot be opened.
 pub fn list_dir(path: &Path, mut each: impl FnMut(DirItem)) -> std::io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_EXTD_DIR_INFO, FILE_LIST_DIRECTORY, FILE_SHARE_DELETE,
+        FileIdExtdDirectoryInfo, GetFileInformationByHandleEx,
+    };
+
+    let mut wide = extended_path(path);
+    // A folder opens without the trailing backslash; a drive root (`\\?\C:\`) needs it.
+    if wide.len() > 1 && wide[wide.len() - 2] != u16::from(b':') {
+        wide.pop();
+    }
+    wide.push(0);
+    // SAFETY: `wide` is NUL-terminated and outlives the call; no security attributes or
+    // template are passed. Backup semantics is what lets CreateFileW open a folder.
+    let handle = unsafe {
+        CreateFileW(
+            PCWSTR(wide.as_ptr()),
+            FILE_LIST_DIRECTORY.0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            None,
+        )
+    }
+    .map_err(|err| std::io::Error::from_raw_os_error(win32_code(&err)))?;
+
+    let mut buffer = vec![0u64; LIST_BUFFER_WORDS];
+    let bytes = buffer.len() * 8;
+    let name_at = std::mem::offset_of!(FILE_ID_EXTD_DIR_INFO, FileName);
+    let result = loop {
+        // SAFETY: `handle` is an open folder; `buffer` is writable for `bytes` bytes.
+        let batch = unsafe {
+            GetFileInformationByHandleEx(
+                handle,
+                FileIdExtdDirectoryInfo,
+                buffer.as_mut_ptr().cast(),
+                bytes as u32,
+            )
+        };
+        if let Err(err) = batch {
+            let done = err.code() == ERROR_NO_MORE_FILES.to_hresult()
+                || err.code() == ERROR_FILE_NOT_FOUND.to_hresult();
+            break if done {
+                Ok(())
+            } else {
+                Err(std::io::Error::from_raw_os_error(win32_code(&err)))
+            };
+        }
+        let base = buffer.as_ptr().cast::<u8>();
+        let mut offset = 0usize;
+        while offset + name_at <= bytes {
+            // SAFETY: a whole header fits in the buffer at `offset` (checked above); the read
+            // does not assume alignment.
+            let info = unsafe {
+                base.add(offset)
+                    .cast::<FILE_ID_EXTD_DIR_INFO>()
+                    .read_unaligned()
+            };
+            let units = info.FileNameLength as usize / 2;
+            if offset + name_at + units * 2 > bytes {
+                break;
+            }
+            // SAFETY: the name's `units` UTF-16 units lie inside the buffer (checked above).
+            let name_ptr = unsafe { base.add(offset + name_at) }.cast::<u16>();
+            // SAFETY: each unit read is inside the buffer; the reads do not assume alignment.
+            let unit = |i: usize| unsafe { name_ptr.add(i).read_unaligned() };
+            let dot = u16::from(b'.');
+            let is_dots =
+                (units == 1 && unit(0) == dot) || (units == 2 && unit(0) == dot && unit(1) == dot);
+            if !is_dots {
+                let name: String = char::decode_utf16((0..units).map(unit))
+                    .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+                    .collect();
+                let attributes = info.FileAttributes;
+                let is_reparse = attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0;
+                // Bit 29 of the reparse tag marks "name surrogate" tags (links).
+                let is_link = is_reparse && info.ReparsePointTag & 0x2000_0000 != 0;
+                each(DirItem {
+                    name: name.into(),
+                    is_dir: attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
+                    is_link,
+                    size: u64::try_from(info.EndOfFile).unwrap_or(0),
+                    modified: ticks_secs(info.LastWriteTime),
+                    file_id: fold_file_id(info.FileId.Identifier),
+                });
+            }
+            if info.NextEntryOffset == 0 {
+                break;
+            }
+            offset += info.NextEntryOffset as usize;
+        }
+    };
+    // SAFETY: `handle` came from CreateFileW and is closed exactly once.
+    let _ = unsafe { CloseHandle(handle) };
+    result
+}
+
+/// A 128-bit file ID in 64 bits. On NTFS the upper half is zero, so this is the NTFS file
+/// reference itself; on ReFS both halves are mixed.
+fn fold_file_id(id: [u8; 16]) -> u64 {
+    let mut low = [0u8; 8];
+    let mut high = [0u8; 8];
+    low.copy_from_slice(&id[..8]);
+    high.copy_from_slice(&id[8..]);
+    u64::from_le_bytes(low) ^ u64::from_le_bytes(high).rotate_left(32)
+}
+
+/// FILETIME ticks as one `i64` (as directory listings give them) to unix seconds.
+fn ticks_secs(ticks: i64) -> Option<i64> {
+    const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+    (ticks > 0).then(|| (ticks - UNIX_EPOCH_TICKS) / 10_000_000)
+}
+
+/// The previous listing, with `FindFirstFileExW`; kept for the scan benchmark to compare.
+#[cfg(test)]
+pub fn list_dir_find(path: &Path, mut each: impl FnMut(DirItem)) -> std::io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{
+        FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch,
+        FindFirstFileExW, FindNextFileW, WIN32_FIND_DATAW,
+    };
     let mut pattern = extended_path(path);
     pattern.extend([u16::from(b'*'), 0]);
     let mut data = WIN32_FIND_DATAW::default();
@@ -327,6 +450,7 @@ pub fn list_dir(path: &Path, mut each: impl FnMut(DirItem)) -> std::io::Result<(
                 is_link,
                 size: (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow),
                 modified: filetime_secs(data.ftLastWriteTime),
+                file_id: 0,
             });
         }
         // SAFETY: `handle` is the open search handle; `data` is a live WIN32_FIND_DATAW.

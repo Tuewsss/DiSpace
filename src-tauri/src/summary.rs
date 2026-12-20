@@ -59,6 +59,8 @@ pub struct Summary {
     pub other: u64,
     /// The profile folder, when it is inside the scan (the "Seus arquivos" card opens it).
     pub home_id: Option<NodeId>,
+    /// Bytes of hard links that would have counted twice (not part of `total`).
+    pub hardlinks: u64,
 }
 
 /// Collects items of one group and keeps the largest.
@@ -169,6 +171,7 @@ impl ScanTree {
             personal,
             other: total.saturating_sub(counted),
             home_id,
+            hardlinks: self.hardlink_bytes(),
         }
     }
 

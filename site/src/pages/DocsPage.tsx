@@ -254,6 +254,17 @@ export function DocsPage() {
                 porque os programas precisam delas. O que estiver em uso fica.
               </li>
             </Bullets>
+            <SubTitle>O que cresceu desde a última vez</SubTitle>
+            <p className="m-0">
+              Ao fim de cada análise, o DiSpace guarda o tamanho das pastas principais (até 5 níveis abaixo do que foi
+              escaneado). Na próxima análise do mesmo disco ou pasta, o Resumo mostra quanto mudou desde então e quais
+              pastas mais cresceram ou diminuíram, como a pasta Temp que engordou ou um jogo que foi apagado. Só
+              aparecem mudanças acima de 64 MB, e a pasta mais específica que explica a mudança. Clique numa pasta para
+              abri-la. Esse histórico fica só no seu computador, com menos de 1 MB por disco. Para desligar, abra a
+              engrenagem de <Ui>Configurações</Ui> e, em <Ui>Histórico</Ui>, desmarque{" "}
+              <Ui>Comparar com a análise anterior</Ui>;{" "}
+              <Ui>Apagar histórico</Ui> apaga o que já foi guardado.
+            </p>
             <SubTitle>Jogos, apps e partes do Windows</SubTitle>
             <p className="m-0">
               O DiSpace reconhece os jogos da Steam, Epic Games, GOG, Ubisoft, EA, Riot, Battle.net e do app Xbox,
@@ -323,15 +334,15 @@ export function DocsPage() {
               nuvem quase não ocupam nada.
             </p>
             <p className="m-0">
-              Para ver os dois, abra a engrenagem de <Ui>Configurações</Ui>, no topo da tela, e ligue{" "}
-              <Ui>Medir tamanho em disco</Ui>. Vale a partir do próximo escaneamento, que fica um pouco mais lento.
+              Para ver os dois, abra a engrenagem de <Ui>Configurações</Ui>, no topo da tela, e em{" "}
+              <Ui>Escaneamento</Ui> ligue <Ui>Medir tamanho em disco</Ui>. Vale a partir do próximo escaneamento, que fica um pouco mais lento.
             </p>
           </DocSection>
 
           <DocSection id="tema" title="Tema claro e escuro">
             <p className="m-0">
               O DiSpace tem um tema claro e um escuro, nos mesmos tons de terra. Na engrenagem de{" "}
-              <Ui>Configurações</Ui>, em <Ui>Tema</Ui>, escolha <Ui>Sistema</Ui>, <Ui>Claro</Ui> ou <Ui>Escuro</Ui>.
+              <Ui>Configurações</Ui>, em <Ui>Aparência</Ui> › <Ui>Tema</Ui>, escolha <Ui>Sistema</Ui>, <Ui>Claro</Ui> ou <Ui>Escuro</Ui>.
             </p>
             <p className="m-0">
               Com <Ui>Sistema</Ui>, que é o padrão, o app acompanha o modo claro ou escuro do Windows, inclusive se
@@ -354,7 +365,7 @@ export function DocsPage() {
               </li>
             </Steps>
             <p className="m-0">
-              Na engrenagem de <Ui>Configurações</Ui> dá para procurar na hora, em <Ui>Procurar atualizações</Ui>, ou
+              Na engrenagem de <Ui>Configurações</Ui>, em <Ui>Atualizações</Ui>, dá para procurar na hora, em <Ui>Procurar atualizações</Ui>, ou
               desligar a busca automática, em <Ui>Procurar atualizações ao abrir</Ui>. A busca não envia nada sobre
               os seus arquivos; veja a página de <a href={PAGES.privacy}>privacidade</a>.
             </p>
@@ -452,7 +463,9 @@ export function DocsPage() {
               </li>
             </Steps>
             <p className="m-0">
-              O DiSpace não guarda os resultados dos escaneamentos no computador, então não sobra nada para limpar.
+              O único dado que o DiSpace guarda é o histórico usado para mostrar o que cresceu, com menos de 1 MB por
+              disco. Para não deixar nada para trás, use <Ui>Apagar histórico</Ui> na engrenagem antes de desinstalar,
+              ou marque a opção de apagar os dados do app no desinstalador.
             </p>
           </DocSection>
         </div>

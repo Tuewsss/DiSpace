@@ -22,7 +22,8 @@ export function PrivacyPage() {
               A única conexão que o app faz é procurar versão nova: ao abrir, ele baixa do GitHub um arquivo pequeno
               que diz qual é a versão mais recente. Nada sobre você ou os seus arquivos vai junto. Nessa consulta, o
               GitHub recebe o seu endereço IP, como em qualquer visita a um site dele. Dá para desligar em{" "}
-              <strong>Configurações</strong> › <strong>Procurar atualizações ao abrir</strong>. A versão nova só é
+              <strong>Configurações</strong> › <strong>Atualizações</strong> ›{" "}
+              <strong>Procurar atualizações ao abrir</strong>. A versão nova só é
               baixada e instalada quando você clicar em <strong>Atualizar agora</strong>.
             </li>
             <li>
@@ -30,8 +31,12 @@ export function PrivacyPage() {
               ou conta.
             </li>
             <li>
-              Os resultados ficam só na memória enquanto o app está aberto. Ao fechar, eles somem: nada é gravado no
-              disco. O app só guarda a sua escolha sobre procurar atualizações ao abrir.
+              Os resultados ficam na memória enquanto o app está aberto e somem ao fechar. Para mostrar o que cresceu
+              desde a última vez, o app guarda no seu computador, ao fim de cada análise, um retrato pequeno: o nome e
+              o tamanho das pastas principais (só pastas, nunca o conteúdo dos arquivos). Esse retrato nunca sai do
+              computador. Dá para desligar em <strong>Configurações</strong> › <strong>Histórico</strong> ›{" "}
+              <strong>Comparar com a análise anterior</strong> e apagar o que já foi guardado em{" "}
+              <strong>Apagar histórico</strong>. Fora isso, o app só guarda as suas escolhas nas Configurações.
             </li>
             <li>
               O app só mexe nos seus arquivos quando você pede, e só para mover para a Lixeira do Windows, depois de

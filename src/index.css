@@ -103,6 +103,50 @@
   color-scheme: dark;
 }
 
+/*
+ * A <select> whose open list uses the app colors instead of the Windows ones (customizable
+ * select, Chromium 135+). Older engines ignore `base-select` and get the option colors only.
+ */
+.select-tema option {
+  background: var(--papel-claro);
+  color: var(--argila);
+}
+@supports (appearance: base-select) {
+  .select-tema,
+  .select-tema::picker(select) {
+    appearance: base-select;
+  }
+  .select-tema::picker(select) {
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px solid var(--areia-borda);
+    border-radius: 10px;
+    background: var(--papel-claro);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  }
+  .select-tema::picker-icon {
+    color: var(--argila-media);
+  }
+  .select-tema option {
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .select-tema option::checkmark {
+    display: none;
+  }
+  .select-tema option:hover,
+  .select-tema option:focus-visible {
+    background: var(--linha-hover);
+    outline: none;
+  }
+  .select-tema option:checked {
+    background: var(--selo-fundo);
+    color: var(--selo-texto);
+    font-weight: 600;
+  }
+}
+
 html,
 body,
 #root {

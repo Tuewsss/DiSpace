@@ -99,7 +99,7 @@ export function TopFilesList(props: Props) {
           aria-label="Tipo de arquivo"
           value={filter.category ?? ""}
           onChange={(e) => setFilter({ ...filter, category: e.target.value === "" ? null : (e.target.value as Category) })}
-          className="ml-auto min-w-0 rounded-[8px] border border-areia-borda bg-papel-claro px-2 py-1 text-xs text-argila"
+          className="select-tema ml-auto min-w-0 rounded-[8px] border border-areia-borda bg-papel-claro px-2 py-1 text-xs text-argila"
         >
           <option value="">Todos os tipos</option>
           {CATEGORIES.map((category) => (

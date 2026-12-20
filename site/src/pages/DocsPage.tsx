@@ -318,6 +318,11 @@ export function DocsPage() {
               (junctions e links simbólicos) aparecem com um ícone de link e não são seguidos: assim nada é contado
               duas vezes e a navegação nunca entra em loop.
             </p>
+            <p className="m-0">
+              Um mesmo arquivo também pode ter mais de um nome, em pastas diferentes (hardlink). O espaço conta só no
+              primeiro nome encontrado; os outros aparecem com a etiqueta <Ui>Hardlink</Ui> e 0 B. O{" "}
+              <Ui>Resumo</Ui> mostra no fim quanto espaço deixou de ser contado duas vezes.
+            </p>
           </DocSection>
 
           <DocSection id="acoes" title="Ações sobre um item">
@@ -474,7 +479,9 @@ export function DocsPage() {
             <SubTitle>O tamanho é diferente do que o Explorer mostra</SubTitle>
             <p className="m-0">
               Veja <a href="#tamanho-em-disco">Tamanho em disco</a>. Além disso, arquivos com mais de um nome (hard
-              links) são contados em cada lugar onde aparecem.
+              links) contam uma vez só no DiSpace, enquanto o Explorer soma de novo em cada nome. O Windows usa
+              muito isso na pasta <Path>C:\Windows\WinSxS</Path>, por isso a pasta Windows costuma parecer maior no
+              Explorer.
             </p>
 
             <SubTitle>Encontrou um erro?</SubTitle>

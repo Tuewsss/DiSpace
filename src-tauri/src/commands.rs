@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
+use crate::duplicates::{self, DuplicateEvent};
 use crate::error::{AppError, AppResult};
 use crate::platform::{self, DriveInfo};
 use crate::recognize::{self, KnownEntry, KnownKind, Safety};
@@ -46,6 +47,8 @@ pub struct AppState {
     next_generation: AtomicU64,
     /// At most one scan runs at a time; starting a new one cancels the previous one.
     active: Mutex<Option<ActiveScan>>,
+    /// The search for duplicates, the same way (ids come from `next_scan_id` too).
+    duplicates: Mutex<Option<ActiveScan>>,
     /// Queried by the navigation commands; changed by the trash and rescan actions.
     tree: RwLock<Option<Loaded>>,
 }
@@ -116,9 +119,14 @@ pub async fn list_drives() -> Result<Vec<DriveInfo>, String> {
 
 /// Registers a new scan as the active one, cancelling the previous one.
 fn begin_scan(state: &AppState) -> (ScanId, Arc<AtomicBool>) {
+    begin_job(state, &state.active)
+}
+
+/// Puts a new job in `slot`, cancelling the one that was there.
+fn begin_job(state: &AppState, slot: &Mutex<Option<ActiveScan>>) -> (ScanId, Arc<AtomicBool>) {
     let id = state.next_scan_id.fetch_add(1, Relaxed) + 1;
     let cancel = Arc::new(AtomicBool::new(false));
-    let previous = lock(&state.active).replace(ActiveScan {
+    let previous = lock(slot).replace(ActiveScan {
         id,
         cancel: Arc::clone(&cancel),
     });
@@ -161,6 +169,10 @@ pub fn start_scan(
     state: State<'_, AppState>,
 ) -> Result<ScanId, String> {
     let (id, cancel) = begin_scan(&state);
+    // A search for duplicates of the old tree is no longer wanted.
+    if let Some(search) = lock(&state.duplicates).take() {
+        search.cancel.store(true, Relaxed);
+    }
     // Free the previous tree now instead of holding two trees in memory.
     *write(&state.tree) = None;
     spawn_scan(
@@ -217,6 +229,81 @@ pub fn cancel_scan(scan_id: ScanId, state: State<'_, AppState>) {
     if let Some(active) = lock(&state.active).as_ref().filter(|a| a.id == scan_id) {
         active.cancel.store(true, Relaxed);
     }
+}
+
+/// Starts looking for files with the same content below folder `id` and returns the search
+/// id. Progress, then `done` / `error` / `cancelled`, arrive through `on_event`.
+#[tauri::command]
+pub fn find_duplicates(
+    id: NodeId,
+    on_event: Channel<DuplicateEvent>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ScanId, String> {
+    let (search_id, cancel) = begin_job(&state, &state.duplicates);
+    thread::Builder::new()
+        .name(format!("dispace-duplicates-{search_id}"))
+        .spawn(move || {
+            let event = match run_duplicates(&app, id, &cancel, &on_event) {
+                Ok(Some(event)) => event,
+                Ok(None) => DuplicateEvent::Cancelled,
+                Err(err) => DuplicateEvent::Error {
+                    message: err.to_string(),
+                },
+            };
+            let _ = on_event.send(event);
+        })
+        .map_err(|e| AppError::from(e).to_string())?;
+    Ok(search_id)
+}
+
+/// The search itself; `None` when cancelled (or the tree was replaced meanwhile).
+fn run_duplicates(
+    app: &AppHandle,
+    id: NodeId,
+    cancel: &AtomicBool,
+    channel: &Channel<DuplicateEvent>,
+) -> AppResult<Option<DuplicateEvent>> {
+    let state = app.state::<AppState>();
+    // The tree lock is held only to list the candidates, not while files are read.
+    let (generation, candidates) = {
+        let guard = read(&state.tree);
+        let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
+        (loaded.generation, loaded.tree.duplicate_candidates(id)?)
+    };
+    let emit = |event: DuplicateEvent| {
+        let _ = channel.send(event);
+    };
+    let Some(found) = duplicates::find_equal(candidates, cancel, &emit) else {
+        return Ok(None);
+    };
+    let guard = read(&state.tree);
+    let Some(loaded) = guard.as_ref().filter(|l| l.generation == generation) else {
+        return Ok(None);
+    };
+    let (groups, wasted, group_count) = loaded.tree.duplicate_groups(found);
+    Ok(Some(DuplicateEvent::Done {
+        groups,
+        wasted,
+        group_count,
+    }))
+}
+
+/// Asks the search to stop. Ignored if `search_id` is not the running search.
+#[tauri::command]
+pub fn cancel_duplicates(search_id: ScanId, state: State<'_, AppState>) {
+    if let Some(active) = lock(&state.duplicates)
+        .as_ref()
+        .filter(|a| a.id == search_id)
+    {
+        active.cancel.store(true, Relaxed);
+    }
+}
+
+/// The ids of `ids` still in the tree: the "Duplicados" list drops the files deleted since.
+#[tauri::command]
+pub fn alive_nodes(ids: Vec<NodeId>, state: State<'_, AppState>) -> Result<Vec<NodeId>, String> {
+    with_tree(&state, |tree| Ok(tree.alive_of(&ids))).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

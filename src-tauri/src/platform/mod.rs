@@ -83,6 +83,19 @@ pub fn allocated_size(path: &std::path::Path, cluster: u64) -> Option<u64> {
     }
 }
 
+/// What tells hard links apart from copies: equal for two paths to the same data.
+pub fn file_identity(file: &std::fs::File) -> Option<(u32, u64)> {
+    #[cfg(windows)]
+    {
+        windows::file_identity(file)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = file;
+        None
+    }
+}
+
 /// One item of a folder, with what the folder listing already says about it (no extra I/O).
 pub struct DirItem {
     pub name: Box<str>,

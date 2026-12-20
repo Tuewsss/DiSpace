@@ -1,5 +1,6 @@
 pub mod category;
 pub mod commands;
+pub mod duplicates;
 pub mod error;
 pub mod platform;
 pub mod recognize;
@@ -52,6 +53,9 @@ pub fn run() {
             commands::uninstall,
             commands::open_ransomware_settings,
             commands::rescan,
+            commands::find_duplicates,
+            commands::cancel_duplicates,
+            commands::alive_nodes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

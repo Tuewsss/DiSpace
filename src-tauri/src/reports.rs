@@ -3,7 +3,7 @@
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -92,7 +92,7 @@ impl FileFilter {
 
 /// Where programs keep their files, from the environment: Windows, Program Files,
 /// ProgramData and the user's AppData.
-fn program_paths() -> Vec<PathBuf> {
+pub(crate) fn program_paths() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = [
         "SystemRoot",
         "ProgramFiles",
@@ -119,7 +119,7 @@ struct Tally {
 
 impl ScanTree {
     /// Calls `visit` for every file below `id` (any depth).
-    fn for_each_file(&self, id: NodeId, mut visit: impl FnMut(NodeId, &Node)) {
+    pub(crate) fn for_each_file(&self, id: NodeId, mut visit: impl FnMut(NodeId, &Node)) {
         let mut stack = vec![id];
         while let Some(current) = stack.pop() {
             let Some(node) = self.node(current) else {
@@ -193,7 +193,7 @@ impl ScanTree {
 
     /// The folders whose files belong to programs: recognized games, apps, launchers and parts
     /// of Windows, plus `paths` that are in the tree.
-    fn program_folders(&self, paths: &[PathBuf]) -> HashSet<NodeId> {
+    pub(crate) fn program_folders(&self, paths: &[PathBuf]) -> HashSet<NodeId> {
         let mut out: HashSet<NodeId> = self
             .known
             .items()
@@ -202,11 +202,22 @@ impl ScanTree {
             .map(|item| item.node_id)
             .collect();
         out.extend(paths.iter().filter_map(|path| self.find_path(path)));
+        // Tools keep their programs and data in dot folders of the user folder (.vscode,
+        // .local, .cargo...), never the user's own files.
+        if let Some(home) =
+            std::env::var_os("USERPROFILE").and_then(|h| self.find_path(Path::new(&h)))
+            && let Some(node) = self.node(home)
+        {
+            out.extend(self.children_of(node).iter().copied().filter(|&c| {
+                self.node(c)
+                    .is_some_and(|n| self.name_of(n).starts_with('.'))
+            }));
+        }
         out
     }
 
     /// `id` lies below one of `folders` (never true for an empty set).
-    fn has_ancestor_in(&self, id: NodeId, folders: &HashSet<NodeId>) -> bool {
+    pub(crate) fn has_ancestor_in(&self, id: NodeId, folders: &HashSet<NodeId>) -> bool {
         if folders.is_empty() {
             return false;
         }

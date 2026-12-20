@@ -22,6 +22,20 @@ use windows::core::PCWSTR;
 use super::{DirItem, DriveInfo, DriveKind, DriveMedia};
 use crate::error::AppResult;
 
+/// The volume serial number and file index of an open file: two paths with the same identity
+/// are hard links to the same data.
+pub fn file_identity(file: &std::fs::File) -> Option<(u32, u64)> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle belongs to `file`, open for the whole call; `info` is a valid out pointer.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.ok()?;
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    Some((info.dwVolumeSerialNumber, index))
+}
+
 // Return values of GetDriveTypeW (winbase.h).
 const DRIVE_NO_ROOT_DIR: u32 = 1;
 const DRIVE_REMOVABLE: u32 = 2;

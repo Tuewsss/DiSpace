@@ -49,6 +49,7 @@ const SHORTCUTS: { title: string; items: { keys: string[]; action: string }[] }[
       { keys: ["Alt+→", "Botão avançar do mouse"], action: "Avançar" },
       { keys: ["Alt+↑"], action: "Ir para a pasta de cima" },
       { keys: ["Esc"], action: "Tirar a seleção" },
+      { keys: ["Ctrl+F"], action: "Buscar por nome em toda a análise" },
       { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
       { keys: ["Delete"], action: "Mover o item para a lixeira" },
       {
@@ -222,6 +223,14 @@ export function DocsPage() {
               <Kbd>Enter</Kbd> entram na pasta. Passe o mouse numa linha para ver os detalhes: tipo, número de
               arquivos, data de modificação e, nos itens reconhecidos, o nome da pasta no disco. No topo, o caminho é
               clicável e os botões voltar e avançar funcionam como no navegador.
+            </p>
+            <SubTitle>Busca por nome</SubTitle>
+            <p className="m-0">
+              A lupa no fim da linha do caminho (ou <Kbd>Ctrl+F</Kbd>) abre a busca. Digite parte do nome de um
+              arquivo ou pasta: o painel da direita mostra o que foi encontrado em toda a análise, do maior para o
+              menor, sem diferença entre maiúsculas e minúsculas. Duplo clique mostra o item no mapa e mantém os
+              resultados na tela; o botão direito abre as ações de sempre. <Kbd>Esc</Kbd> ou clicar numa aba fecha
+              a busca.
             </p>
             <SubTitle>As abas</SubTitle>
             <Bullets>

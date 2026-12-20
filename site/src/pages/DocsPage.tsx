@@ -237,7 +237,12 @@ export function DocsPage() {
                 <Ui>Pastas</Ui>: a navegação normal, pasta por pasta.
               </li>
               <li>
-                <Ui>Maiores arquivos</Ui>: os arquivos mais pesados dentro da pasta atual, em qualquer nível.
+                <Ui>Maiores arquivos</Ui>: os arquivos mais pesados dentro da pasta atual, em qualquer nível. O
+                botão <Ui>Grandes e velhos</Ui> mostra só os seus arquivos que têm 100 MB ou mais e não mudam há
+                mais de um ano, que costumam ser instaladores, backups e vídeos esquecidos. Arquivos de jogos e apps
+                reconhecidos e das pastas de programas (Windows, Program Files, ProgramData e AppData) ficam de
+                fora, porque apagá-los quebraria o programa. A lista de tipos ao lado filtra por
+                vídeos, documentos, compactados e os outros tipos do mapa.
               </li>
               <li>
                 <Ui>Por tipo</Ui>: quanto espaço cada extensão ocupa (.mp4, .zip, .iso…).

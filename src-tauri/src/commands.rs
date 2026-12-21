@@ -96,26 +96,49 @@ fn with_tree<T>(state: &AppState, query: impl FnOnce(&ScanTree) -> AppResult<T>)
     query(&loaded.tree)
 }
 
+/// Runs `job` on a worker thread, so slow work never blocks the main thread (synchronous
+/// commands run there), and turns its error into the string the UI receives.
+async fn blocking<T: Send + 'static>(
+    job: impl FnOnce() -> AppResult<T> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(job)
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 /// Same as [`with_tree`], on a worker thread: for queries that walk a whole subtree, so a
-/// big folder never blocks the main thread (synchronous commands run there).
+/// big folder never blocks the main thread.
 async fn with_tree_blocking<T: Send + 'static>(
     app: AppHandle,
     query: impl FnOnce(&ScanTree) -> AppResult<T> + Send + 'static,
 ) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(move || with_tree(&app.state::<AppState>(), query))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    blocking(move || with_tree(&app.state::<AppState>(), query)).await
+}
+
+/// Asks the job in `slot` to stop. Ignored if `id` is not the running job.
+fn cancel_job(slot: &Mutex<Option<ActiveScan>>, id: ScanId) {
+    if let Some(active) = lock(slot).as_ref().filter(|a| a.id == id) {
+        active.cancel.store(true, Relaxed);
+    }
+}
+
+/// Refuses items that must stay (Windows, programs in use...), saying why.
+fn ensure_not_protected(tree: &ScanTree, id: NodeId) -> AppResult<()> {
+    match tree.verdict(id) {
+        Some(verdict) if verdict.safety == Safety::Keep => Err(AppError::Protected {
+            name: verdict.name,
+            note: verdict.note,
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// Off the main thread: a sleeping HD can take seconds to answer, and this also runs
 /// every time the window gets focus back.
 #[tauri::command]
 pub async fn list_drives() -> Result<Vec<DriveInfo>, String> {
-    tauri::async_runtime::spawn_blocking(platform::list_drives)
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    blocking(platform::list_drives).await
 }
 
 /// Registers a new scan as the active one, cancelling the previous one.
@@ -227,9 +250,7 @@ pub fn rescan(
 /// Asks the scan to stop. Ignored if `scan_id` is not the running scan.
 #[tauri::command]
 pub fn cancel_scan(scan_id: ScanId, state: State<'_, AppState>) {
-    if let Some(active) = lock(&state.active).as_ref().filter(|a| a.id == scan_id) {
-        active.cancel.store(true, Relaxed);
-    }
+    cancel_job(&state.active, scan_id);
 }
 
 /// Starts looking for files with the same content below folder `id` and returns the search
@@ -293,12 +314,7 @@ fn run_duplicates(
 /// Asks the search to stop. Ignored if `search_id` is not the running search.
 #[tauri::command]
 pub fn cancel_duplicates(search_id: ScanId, state: State<'_, AppState>) {
-    if let Some(active) = lock(&state.duplicates)
-        .as_ref()
-        .filter(|a| a.id == search_id)
-    {
-        active.cancel.store(true, Relaxed);
-    }
+    cancel_job(&state.duplicates, search_id);
 }
 
 /// The ids of `ids` still in the tree: the "Duplicados" list drops the files deleted since.
@@ -407,7 +423,7 @@ fn unix_now() -> i64 {
 /// nothing to compare with (first scan, or history off). Follows trash and rescans.
 #[tauri::command]
 pub async fn get_growth(app: AppHandle) -> Result<Option<Growth>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let state = app.state::<AppState>();
         let guard = read(&state.tree);
         let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
@@ -417,14 +433,12 @@ pub async fn get_growth(app: AppHandle) -> Result<Option<Growth>, String> {
             .map(|previous| loaded.tree.growth(previous)))
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e: AppError| e.to_string())
 }
 
 /// Deletes every snapshot, and the comparison on screen.
 #[tauri::command]
 pub async fn clear_history(app: AppHandle) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         if let Some(loaded) = write(&app.state::<AppState>().tree).as_mut() {
             loaded.previous = None;
         }
@@ -434,8 +448,6 @@ pub async fn clear_history(app: AppHandle) -> Result<(), String> {
         }
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())
 }
 
 /// The icon of a recognized item as PNG bytes, read from the program on disk; empty when it
@@ -476,14 +488,12 @@ pub fn reveal_in_explorer(id: NodeId, state: State<'_, AppState>) -> Result<(), 
 /// Moves `id` to the Recycle Bin (never deletes for good) and updates the sizes above it.
 #[tauri::command]
 pub async fn move_to_trash(id: NodeId, app: AppHandle) -> Result<TrashOutcome, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let outcome = trash_node(&app.state::<AppState>(), id)?;
         snapshot_after_cleanup(&app);
         Ok(outcome)
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e: AppError| e.to_string())
 }
 
 /// After a cleanup, "O que cresceu" starts over: the tree as it is now becomes the snapshot
@@ -517,14 +527,7 @@ fn trash_node(state: &AppState, id: NodeId) -> AppResult<TrashOutcome> {
         if !matches!(node.kind(), NodeKind::File | NodeKind::Dir) {
             return Err(AppError::NotTrashable);
         }
-        if let Some(verdict) = loaded.tree.verdict(id)
-            && verdict.safety == Safety::Keep
-        {
-            return Err(AppError::Protected {
-                name: verdict.name,
-                note: verdict.note,
-            });
-        }
+        ensure_not_protected(&loaded.tree, id)?;
         let path = loaded
             .tree
             .full_path(id)
@@ -561,7 +564,7 @@ pub struct CleanOutcome {
 /// the folder itself (programs expect `Temp` and their cache folders to exist).
 #[tauri::command]
 pub async fn clean_items(ids: Vec<NodeId>, app: AppHandle) -> Result<CleanOutcome, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let outcome = clean_nodes(&app.state::<AppState>(), &ids)?;
         if outcome.freed_files > 0 || outcome.freed_bytes > 0 {
             snapshot_after_cleanup(&app);
@@ -569,8 +572,6 @@ pub async fn clean_items(ids: Vec<NodeId>, app: AppHandle) -> Result<CleanOutcom
         Ok(outcome)
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e: AppError| e.to_string())
 }
 
 fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
@@ -588,14 +589,7 @@ fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
             if !cleanable || node.kind() != NodeKind::Dir {
                 return Err(AppError::NotCleanable);
             }
-            if let Some(verdict) = tree.verdict(id)
-                && verdict.safety == Safety::Keep
-            {
-                return Err(AppError::Protected {
-                    name: verdict.name,
-                    note: verdict.note,
-                });
-            }
+            ensure_not_protected(tree, id)?;
             for &child in tree.children_of(node) {
                 let movable = tree
                     .node(child)
@@ -651,10 +645,7 @@ pub async fn uninstall(id: NodeId, app: AppHandle) -> Result<(), String> {
             .ok_or(AppError::NoUninstaller)
     })
     .map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || recognize::launch_uninstaller(&how))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    blocking(move || recognize::launch_uninstaller(&how)).await
 }
 
 fn run_scan(

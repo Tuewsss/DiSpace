@@ -46,7 +46,9 @@
     ],
     "windows": {
       "nsis": {
-        "languages": ["PortugueseBR"],
+        "languages": ["PortugueseBR", "English", "Spanish", "French", "SimpChinese", "Arabic", "Hindi", "Indonesian"],
+        "displayLanguageSelector": true,
+        "installerHooks": "installer/hooks.nsh",
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp"

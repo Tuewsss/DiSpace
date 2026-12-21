@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="site/public/og.png" alt="DiSpace, analisador de disco para Windows" width="640">
+  <img src=".github/assets/dispace-teaser.gif" alt="DiSpace, analisador de disco para Windows" width="640">
 </p>
 
 <p align="center">
@@ -163,8 +163,9 @@ src-tauri/              backend (Rust)
     commands.rs         comandos chamados pela interface
   installer/            visual e ganchos do instalador NSIS
 site/                   site https://dispace.pages.dev (Vite + React, Cloudflare Pages)
+video/                  teaser em Remotion (npm run studio / render / gif, dentro da pasta)
 scripts/                bump-version.mjs
-.github/                workflow de release e notas de cada versão
+.github/                workflow de release, notas de cada versão e o GIF do README
 ```
 
 ## Licença

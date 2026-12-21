@@ -135,7 +135,7 @@ export function FaqSection() {
     <section
       id="perguntas"
       aria-labelledby="perguntas-titulo"
-      className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pt-20 sm:gap-10 sm:px-8 sm:pt-24"
+      className="mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-14 sm:gap-10 sm:px-8 sm:pt-24"
     >
       <div ref={head} className="flex max-w-[640px] flex-col gap-3">
         <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>
@@ -148,7 +148,7 @@ export function FaqSection() {
       <div ref={list} className="flex max-w-[860px] flex-col">
         {QUESTIONS.map(({ q, a }, i) => (
           <details key={q} className="reveal-item faq group border-b border-areia-forte" style={stagger(i)}>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[17px] leading-snug font-semibold transition-colors hover:text-destaque-texto sm:text-lg [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-base leading-snug sm:py-5 font-semibold transition-colors hover:text-destaque-texto sm:text-lg [&::-webkit-details-marker]:hidden">
               {q}
               <span
                 aria-hidden="true"
@@ -157,7 +157,7 @@ export function FaqSection() {
                 +
               </span>
             </summary>
-            <p className="m-0 pb-6 text-argila-media">{a}</p>
+            <p className="m-0 pb-5 text-[15px] text-argila-media sm:pb-6 sm:text-[17px]">{a}</p>
           </details>
         ))}
       </div>

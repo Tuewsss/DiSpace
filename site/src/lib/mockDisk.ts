@@ -1,3 +1,5 @@
+import { LOCALE, tr } from "./i18n";
+
 // A made-up C: drive for the interactive preview on the home page. Every name and number here is
 // illustrative: it is not a measurement and must never be presented as one.
 
@@ -37,52 +39,52 @@ export const DISK_CAPACITY_GB = 476;
 
 export const MOCK_ROOT: MockNode = folder("C:\\", "video", [
   folder("Users", "video", [
-    folder("Vídeos", "video", [
-      file("Viagem 2025.mp4", 21, "video"),
-      folder("Gravações de tela", "video", [
-        file("partida-final.mp4", 7.4, "video"),
-        file("tutorial-planilha.mp4", 5.1, "video"),
-        file("reuniao-segunda.mkv", 3.9, "video"),
-        file("bug-do-jogo.mp4", 2.6, "video"),
+    folder(tr("Vídeos", "Videos"), "video", [
+      file(tr("Viagem 2025.mp4", "Trip 2025.mp4"), 21, "video"),
+      folder(tr("Gravações de tela", "Screen recordings"), "video", [
+        file(tr("partida-final.mp4", "final-match.mp4"), 7.4, "video"),
+        file(tr("tutorial-planilha.mp4", "spreadsheet-tutorial.mp4"), 5.1, "video"),
+        file(tr("reuniao-segunda.mkv", "monday-meeting.mkv"), 3.9, "video"),
+        file(tr("bug-do-jogo.mp4", "game-bug.mp4"), 2.6, "video"),
       ]),
-      file("Aniversário da vó.mov", 12, "video"),
-      file("Formatura.mp4", 8, "video"),
-      file("melhores-momentos.mp4", 4, "video"),
+      file(tr("Aniversário da vó.mov", "Grandma's birthday.mov"), 12, "video"),
+      file(tr("Formatura.mp4", "Graduation.mp4"), 8, "video"),
+      file(tr("melhores-momentos.mp4", "highlights.mp4"), 4, "video"),
     ]),
     folder("AppData", "appData", [
-      folder("Cache de música", "appData", 14),
+      folder(tr("Cache de música", "Music cache"), "appData", 14),
       folder("Temp", "other", 11),
-      folder("Cache do navegador", "appData", 9),
-      folder("Shaders dos jogos", "appData", 8),
-      folder("Pacotes de código", "document", 6),
+      folder(tr("Cache do navegador", "Browser cache"), "appData", 9),
+      folder(tr("Shaders dos jogos", "Game shaders"), "appData", 8),
+      folder(tr("Pacotes de código", "Code packages"), "document", 6),
     ]),
-    folder("Documentos", "archive", [
-      file("Backup do celular.zip", 11, "archive"),
-      folder("Faculdade", "document", 7),
-      folder("Livros em PDF", "document", 3),
-      folder("Planilhas", "document", 3),
-      folder("Impostos", "document", 2),
+    folder(tr("Documentos", "Documents"), "archive", [
+      file(tr("Backup do celular.zip", "Phone backup.zip"), 11, "archive"),
+      folder(tr("Faculdade", "College"), "document", 7),
+      folder(tr("Livros em PDF", "PDF books"), "document", 3),
+      folder(tr("Planilhas", "Spreadsheets"), "document", 3),
+      folder(tr("Impostos", "Taxes"), "document", 2),
     ]),
-    folder("Imagens", "image", [
-      folder("Fotos 2024", "image", 9),
-      folder("Fotos 2025", "image", 8),
-      folder("Prints", "image", 3),
-      folder("Papéis de parede", "image", 2),
+    folder(tr("Imagens", "Pictures"), "image", [
+      folder(tr("Fotos 2024", "Photos 2024"), "image", 9),
+      folder(tr("Fotos 2025", "Photos 2025"), "image", 8),
+      folder(tr("Prints", "Screenshots"), "image", 3),
+      folder(tr("Papéis de parede", "Wallpapers"), "image", 2),
     ]),
     folder("OneDrive", "document", 14),
-    folder("Área de Trabalho", "other", 8),
+    folder(tr("Área de Trabalho", "Desktop"), "other", 8),
   ]),
   folder("Games", "appData", [
-    folder("Corrida Turbo", "appData", 38),
-    folder("Mundo Aberto RPG", "appData", [
-      file("dados.pak", 22, "appData"),
-      file("texturas-4k.pak", 8, "appData"),
-      folder("dublagem-pt-br", "other", 3),
+    folder(tr("Corrida Turbo", "Turbo Racing"), "appData", 38),
+    folder(tr("Mundo Aberto RPG", "Open World RPG"), "appData", [
+      file(tr("dados.pak", "data.pak"), 22, "appData"),
+      file(tr("texturas-4k.pak", "textures-4k.pak"), 8, "appData"),
+      folder(tr("dublagem-pt-br", "voice-pack-en"), "other", 3),
       folder("mods", "appDataLight", 1),
     ]),
-    folder("Tiro Tático", "appData", 27),
-    folder("Simulador de Ônibus", "appDataLight", 15),
-    folder("Fazendinha", "appDataLight", 6),
+    folder(tr("Tiro Tático", "Tactical Shooter"), "appData", 27),
+    folder(tr("Simulador de Ônibus", "Bus Simulator"), "appDataLight", 15),
+    folder(tr("Fazendinha", "Little Farm"), "appDataLight", 6),
   ]),
   folder("Windows", "system", [
     folder("System32", "system", 12),
@@ -93,23 +95,23 @@ export const MOCK_ROOT: MockNode = folder("C:\\", "video", [
     folder("Fonts", "document", 1),
   ]),
   folder("Program Files", "document", [
-    folder("Editor de Vídeo Pro", "system", 9),
-    folder("Suíte de Escritório", "document", 7),
-    folder("IDE de Código", "system", 5),
-    folder("Drivers de vídeo", "system", 4),
-    folder("Antivírus", "system", 2),
-    folder("Navegador", "system", 1),
+    folder(tr("Editor de Vídeo Pro", "Video Editor Pro"), "system", 9),
+    folder(tr("Suíte de Escritório", "Office Suite"), "document", 7),
+    folder(tr("IDE de Código", "Code IDE"), "system", 5),
+    folder(tr("Drivers de vídeo", "Graphics drivers"), "system", 4),
+    folder(tr("Antivírus", "Antivirus"), "system", 2),
+    folder(tr("Navegador", "Browser"), "system", 1),
   ]),
   folder("Downloads", "archive", [
-    file("instalador-jogo.iso", 9, "archive"),
-    file("filme-legendado.mkv", 5, "video"),
+    file(tr("instalador-jogo.iso", "game-installer.iso"), 9, "archive"),
+    file(tr("filme-legendado.mkv", "movie-subtitled.mkv"), 5, "video"),
     file("setup-editor.exe", 3, "system"),
-    file("fotos-da-festa.zip", 3, "archive"),
+    file(tr("fotos-da-festa.zip", "party-photos.zip"), 3, "archive"),
     file("drivers.zip", 2, "archive"),
   ]),
   file("pagefile.sys", 16, "image"),
   file("hiberfil.sys", 13, "appDataLight"),
-  folder("outros", "other", [
+  folder(tr("outros", "other"), "other", [
     folder("ProgramData", "system", 5),
     folder("Recovery", "system", 2),
     folder("$Recycle.Bin", "other", 1.5),
@@ -130,6 +132,6 @@ export function nodeAt(path: string[]): MockNode {
 
 export function formatGb(size: number): string {
   if (size < 1) return `${Math.round(size * 1024)} MB`;
-  if (size < 10) return `${size.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
+  if (size < 10) return `${size.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} GB`;
   return `${Math.round(size)} GB`;
 }

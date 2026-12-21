@@ -214,6 +214,26 @@
   transform: none;
 }
 
+/* Language switch (src/lib/languageSwitch.ts): the old page fades out; the new one fades in
+   already in place, without the entrance animations. */
+html.trocando-idioma body {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+html.idioma-chegando body {
+  animation: idioma-aparece 220ms ease both;
+}
+html.idioma-chegando .reveal-item {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+@keyframes idioma-aparece {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Cards that lift under the mouse (translate is separate from the entrance transform). */
 .cartao-vivo:hover {
   translate: 0 -4px;

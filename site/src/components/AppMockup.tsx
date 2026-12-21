@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Logo } from "./Logo";
 import { DISK_CAPACITY_GB, DISK_LABEL, MOCK_ROOT, formatGb, nodeAt, type Category, type MockNode } from "../lib/mockDisk";
 import { squarify } from "../lib/squarify";
+import { tr } from "../lib/i18n";
 
 const CATEGORY_CLASS: Record<Category, string> = {
   video: "bg-cat-video",
@@ -71,7 +72,10 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-const DEFAULT_HINT = "Toque ou clique numa pasta para entrar. Os dados são de exemplo.";
+const DEFAULT_HINT = tr(
+  "Toque ou clique numa pasta para entrar. Os dados são de exemplo.",
+  "Tap or click a folder to open it. The data is just an example.",
+);
 
 function Layer({
   view,
@@ -112,7 +116,7 @@ function Layer({
             key={p.node.name}
             type="button"
             tabIndex={leaving ? -1 : 0}
-            aria-label={`${p.node.name}, ${size}${p.node.kind === "folder" ? ", pasta" : ", arquivo"}`}
+            aria-label={`${p.node.name}, ${size}, ${p.node.kind === "folder" ? tr("pasta", "folder") : tr("arquivo", "file")}`}
             className={`mock-block absolute overflow-hidden rounded-xl border-[3px] border-papel-claro p-2.5 text-left leading-[1.3] font-semibold text-argila [overflow-wrap:anywhere] focus-visible:outline-none sm:p-3 ${CATEGORY_CLASS[p.node.category]} ${opens ? "cursor-pointer" : "cursor-default"}`}
             style={
               {
@@ -197,7 +201,9 @@ export function AppMockup() {
     setHovered(null);
     setNotice(null);
     const target = nodeAt(path);
-    setAnnouncement(`${path.length ? target.name : "Visão geral"}: ${target.children?.length ?? 0} itens.`);
+    setAnnouncement(
+      `${path.length ? target.name : tr("Visão geral", "Overview")}: ${target.children?.length ?? 0} ${tr("itens", "items")}.`,
+    );
     // detail is 0 when the click came from the keyboard (Enter or Space).
     focusAfterNav.current = event ? event.detail === 0 : rootRef.current?.contains(document.activeElement) === true;
   }
@@ -209,8 +215,14 @@ export function AppMockup() {
     }
     const message =
       node.kind === "file"
-        ? `${node.name} é um arquivo. No app, o botão direito traz Abrir no Explorer e Mover para a lixeira.`
-        : `${node.name} fica fechada nesta prévia. No DiSpace de verdade dá para descer até o último arquivo.`;
+        ? tr(
+            `${node.name} é um arquivo. No app, o botão direito traz Abrir no Explorer e Mover para a lixeira.`,
+            `${node.name} is a file. In the app, right-clicking gives you Open in Explorer and Move to Recycle Bin.`,
+          )
+        : tr(
+            `${node.name} fica fechada nesta prévia. No DiSpace de verdade dá para descer até o último arquivo.`,
+            `${node.name} stays closed in this preview. In the real DiSpace you can go all the way down to the last file.`,
+          );
     setNotice(message);
     setAnnouncement(message);
   }
@@ -240,11 +252,15 @@ export function AppMockup() {
     if (hovered) {
       const pct = Math.round((hovered.size / current.size) * 100);
       const where = view.path.length ? current.name : `${DISK_LABEL}\\`;
-      const action = canOpen(hovered) ? "clique para abrir" : hovered.kind === "file" ? "arquivo" : "pasta";
+      const action = canOpen(hovered)
+        ? tr("clique para abrir", "click to open")
+        : hovered.kind === "file"
+          ? tr("arquivo", "file")
+          : tr("pasta", "folder");
       return (
         <>
           <b className="font-semibold text-argila">{hovered.name}</b> · <span className="font-mono">{formatGb(hovered.size)}</span>{" "}
-          · {pct < 1 ? "<1" : pct}% de {where} · {action}
+          · {pct < 1 ? "<1" : pct}% {tr("de", "of")} {where} · {action}
         </>
       );
     }
@@ -259,7 +275,7 @@ export function AppMockup() {
     <div
       ref={rootRef}
       role="group"
-      aria-label="Prévia interativa do DiSpace, com um disco C: de exemplo"
+      aria-label={tr("Prévia interativa do DiSpace, com um disco C: de exemplo", "Interactive preview of DiSpace, with an example C: drive")}
       className="w-full min-w-0 rounded-[22px] border border-areia-borda bg-papel-claro p-3 shadow-flutuante sm:p-4"
     >
       <div className="flex items-center justify-between gap-3 px-1.5 pt-1 pb-3.5" aria-hidden="true">
@@ -270,11 +286,11 @@ export function AppMockup() {
             {DISK_LABEL} {DISK_CAPACITY_GB} GB
           </span>
         </div>
-        <span className="mock-selo rounded-lg bg-selo-fundo px-2.5 py-1 font-mono text-xs text-selo-texto">Concluído</span>
+        <span className="mock-selo rounded-lg bg-selo-fundo px-2.5 py-1 font-mono text-xs text-selo-texto">{tr("Concluído", "Done")}</span>
       </div>
 
       <div className="flex min-h-9 items-center justify-between gap-2 px-1.5 pb-2.5">
-        <nav aria-label="Caminho na prévia" className="min-w-0 text-[13px] text-argila-suave">
+        <nav aria-label={tr("Caminho na prévia", "Path in the preview")} className="min-w-0 text-[13px] text-argila-suave">
           <ol className="m-0 flex list-none flex-wrap items-center gap-x-1 p-0">
             {crumbs.map((crumb, i) => {
               const last = i === crumbs.length - 1;
@@ -301,7 +317,7 @@ export function AppMockup() {
             {view.path.length === 0 && (
               <li className="flex items-center gap-x-1">
                 <span aria-hidden="true">›</span>
-                <b className="text-argila">Visão geral</b>
+                <b className="text-argila">{tr("Visão geral", "Overview")}</b>
               </li>
             )}
           </ol>
@@ -313,7 +329,7 @@ export function AppMockup() {
             className="mock-voltar inline-flex flex-none cursor-pointer items-center gap-1 rounded-lg bg-pilula px-2.5 py-1 text-xs font-semibold text-argila hover:bg-areia-forte"
           >
             <ArrowLeft size={14} strokeWidth={2.25} aria-hidden="true" />
-            Voltar
+            {tr("Voltar", "Back")}
           </button>
         )}
       </div>
@@ -336,7 +352,10 @@ export function AppMockup() {
         {announcement}
       </p>
       <span className="sr-only">
-        Disco de exemplo com {formatGb(MOCK_ROOT.size)} usados de {DISK_CAPACITY_GB} GB.
+        {tr(
+          `Disco de exemplo com ${formatGb(MOCK_ROOT.size)} usados de ${DISK_CAPACITY_GB} GB.`,
+          `Example drive with ${formatGb(MOCK_ROOT.size)} used out of ${DISK_CAPACITY_GB} GB.`,
+        )}
       </span>
     </div>
   );

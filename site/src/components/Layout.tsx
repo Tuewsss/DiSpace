@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { tr } from "../lib/i18n";
+import { useLanguageArrival } from "../lib/languageSwitch";
 import type { PageKey } from "../lib/links";
 import { stagger, useReveal } from "../lib/reveal";
 import { Footer } from "./Footer";
@@ -6,13 +8,14 @@ import { Header } from "./Header";
 
 /** Header, main content and footer shared by every page. */
 export function Layout({ current, children }: { current: PageKey; children: ReactNode }) {
+  useLanguageArrival();
   return (
     <>
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-xl bg-argila px-4 py-3 text-papel focus:not-sr-only focus:fixed focus:top-3 focus:left-3 hover:text-papel"
       >
-        Pular para o conteúdo
+        {tr("Pular para o conteúdo", "Skip to content")}
       </a>
       <Header current={current} />
       <main id="conteudo">{children}</main>

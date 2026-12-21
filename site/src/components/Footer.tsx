@@ -1,33 +1,35 @@
+import { tr } from "../lib/i18n";
 import { GITHUB_RELEASES_URL, LICENSE_URL, NEW_ISSUE_URL, PAGES, REPO_URL } from "../lib/links";
 import { useLatestInstaller } from "../lib/release";
 import { Logo } from "./Logo";
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
-    title: "Produto",
+    title: tr("Produto", "Product"),
     links: [
-      { label: "Recursos", href: PAGES.features },
+      { label: tr("Recursos", "Features"), href: PAGES.features },
       { label: "Download", href: PAGES.download },
-      { label: "Versões e novidades", href: PAGES.versions },
-      { label: "Requisitos do sistema", href: `${PAGES.docs}#requisitos` },
+      // The docs and versions pages are only in Portuguese: the English labels say so.
+      { label: tr("Versões e novidades", "Release notes (Portuguese)"), href: PAGES.versions },
+      { label: tr("Requisitos do sistema", "System requirements (Portuguese)"), href: `${PAGES.docs}#requisitos` },
     ],
   },
   {
-    title: "Ajuda",
+    title: tr("Ajuda", "Help"),
     links: [
-      { label: "Documentação", href: PAGES.docs },
-      { label: "Perguntas frequentes", href: PAGES.faq },
-      { label: "Atalhos de teclado", href: `${PAGES.docs}#atalhos` },
-      { label: "Reportar um problema", href: NEW_ISSUE_URL },
+      { label: tr("Documentação", "Documentation (Portuguese)"), href: PAGES.docs },
+      { label: tr("Perguntas frequentes", "FAQ"), href: PAGES.faq },
+      { label: tr("Atalhos de teclado", "Keyboard shortcuts (Portuguese)"), href: `${PAGES.docs}#atalhos` },
+      { label: tr("Reportar um problema", "Report a problem"), href: NEW_ISSUE_URL },
     ],
   },
   {
-    title: "Projeto",
+    title: tr("Projeto", "Project"),
     links: [
-      { label: "Código-fonte no GitHub", href: REPO_URL },
-      { label: "Todas as versões no GitHub", href: GITHUB_RELEASES_URL },
-      { label: "Licença MIT", href: LICENSE_URL },
-      { label: "Privacidade", href: PAGES.privacy },
+      { label: tr("Código-fonte no GitHub", "Source code on GitHub"), href: REPO_URL },
+      { label: tr("Todas as versões no GitHub", "All releases on GitHub"), href: GITHUB_RELEASES_URL },
+      { label: tr("Licença MIT", "MIT License"), href: LICENSE_URL },
+      { label: tr("Privacidade", "Privacy"), href: PAGES.privacy },
     ],
   },
 ];
@@ -44,11 +46,14 @@ export function Footer() {
             <span className="font-display text-xl font-extrabold tracking-[-0.02em]">DiSpace</span>
           </a>
           <p className="m-0 max-w-[320px] text-[15px] text-argila-media">
-            Analisador de espaço em disco para Windows. Gratuito e de código aberto.
+            {tr(
+              "Analisador de espaço em disco para Windows. Gratuito e de código aberto.",
+              "Disk space analyzer for Windows. Free and open source.",
+            )}
           </p>
           {release && (
             <p className="m-0 text-sm text-argila-suave">
-              Versão atual:{" "}
+              {tr("Versão atual:", "Current version:")}{" "}
               <a href={PAGES.versions} className="font-mono">
                 {release.version}
               </a>
@@ -74,8 +79,18 @@ export function Footer() {
 
       <div className="border-t border-areia-borda">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-x-6 gap-y-2 px-5 py-6 text-sm text-argila-suave sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8">
-          <span>Um projeto de Mateus Monteiro Mendes · 2026 · Distribuído sob a licença MIT</span>
-          <span>Windows é uma marca da Microsoft. O DiSpace não é afiliado à Microsoft.</span>
+          <span>
+            {tr(
+              "Um projeto de Mateus Monteiro Mendes · 2026 · Distribuído sob a licença MIT",
+              "A project by Mateus Monteiro Mendes · 2026 · Released under the MIT License",
+            )}
+          </span>
+          <span>
+            {tr(
+              "Windows é uma marca da Microsoft. O DiSpace não é afiliado à Microsoft.",
+              "Windows is a trademark of Microsoft. DiSpace is not affiliated with Microsoft.",
+            )}
+          </span>
         </div>
       </div>
     </footer>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LOCALE } from "./i18n";
 import { API_BASE } from "./links";
 
 export interface Installer {
@@ -133,15 +134,15 @@ export function useLatestInstaller(): Release | null {
   return latest.status === "ready" && latest.data?.installer ? latest.data : null;
 }
 
-/** "4,8 MB" (pt-BR). */
+/** "4,8 MB" (pt-BR) or "4.8 MB" (en). */
 export function formatSize(bytes: number): string {
   const mb = bytes / (1024 * 1024);
-  return `${mb.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+  return `${mb.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} MB`;
 }
 
-/** "15 de dezembro de 2026". */
+/** "15 de dezembro de 2026" or "December 15, 2026". */
 export function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  return date.toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 }

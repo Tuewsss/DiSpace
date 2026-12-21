@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
-import { PAGES, type PageKey } from "../lib/links";
+import { LANG, tr } from "../lib/i18n";
+import { switchLanguage } from "../lib/languageSwitch";
+import { PAGES, otherLanguageUrl, type PageKey } from "../lib/links";
 import { useTheme, type Theme } from "../lib/theme";
 import { Logo } from "./Logo";
 
 const NAV: { label: string; href: string; page?: PageKey }[] = [
-  { label: "Recursos", href: PAGES.features },
-  { label: "Documentação", href: PAGES.docs, page: "docs" },
-  { label: "Versões", href: PAGES.versions, page: "versions" },
+  { label: tr("Recursos", "Features"), href: PAGES.features },
+  { label: tr("Documentação", "Docs"), href: PAGES.docs, page: "docs" },
+  { label: tr("Versões", "Releases"), href: PAGES.versions, page: "versions" },
 ];
 
 export function Header({ current }: { current: PageKey }) {
@@ -47,10 +49,10 @@ export function Header({ current }: { current: PageKey }) {
           >
             <Logo width={44} className="h-auto w-9 sm:w-11" />
             <span className="font-display text-[22px] font-extrabold tracking-[-0.02em] sm:text-[26px]">DiSpace</span>
-            <span className="sr-only">— página inicial</span>
+            <span className="sr-only">{tr("— página inicial", "— home page")}</span>
           </a>
 
-          <nav aria-label="Principal" className="hidden items-center gap-x-7 font-medium sm:flex">
+          <nav aria-label={tr("Principal", "Main")} className="hidden items-center gap-x-7 font-medium sm:flex">
             {NAV.map(({ label, href, page }) => {
               const active = page === current;
               return (
@@ -64,16 +66,18 @@ export function Header({ current }: { current: PageKey }) {
                 </a>
               );
             })}
+            <LanguageLink current={current} />
             <ThemeButton theme={theme} onToggle={toggleTheme} />
             <a href={PAGES.download} className="btn btn-primario rounded-full px-[22px]">
-              Baixar grátis
+              {tr("Baixar grátis", "Free download")}
             </a>
           </nav>
 
           <div className="flex items-center gap-2 sm:hidden">
+            <LanguageLink current={current} />
             <ThemeButton theme={theme} onToggle={toggleTheme} />
             <a href={PAGES.download} className="btn btn-primario rounded-full px-4 text-[15px]">
-              Baixar
+              {tr("Baixar", "Download")}
             </a>
             <button
               type="button"
@@ -87,13 +91,13 @@ export function Header({ current }: { current: PageKey }) {
               ) : (
                 <Menu size={20} strokeWidth={2.25} aria-hidden="true" />
               )}
-              <span className="sr-only">{open ? "Fechar menu" : "Abrir menu"}</span>
+              <span className="sr-only">{open ? tr("Fechar menu", "Close menu") : tr("Abrir menu", "Open menu")}</span>
             </button>
           </div>
         </div>
 
         {open && (
-          <nav id="menu-celular" aria-label="Principal" className="menu-celular mt-3 sm:hidden">
+          <nav id="menu-celular" aria-label={tr("Principal", "Main")} className="menu-celular mt-3 sm:hidden">
             <ul className="m-0 flex list-none flex-col rounded-[18px] border border-areia-borda bg-papel-claro p-2 shadow-flutuante">
               {NAV.map(({ label, href, page }) => {
                 const active = page === current;
@@ -118,9 +122,33 @@ export function Header({ current }: { current: PageKey }) {
   );
 }
 
+/** Link to the same page in the other language: shows the language it switches to. */
+function LanguageLink({ current }: { current: PageKey }) {
+  const label = LANG === "en" ? "Ver em português" : "View in English";
+  const href = otherLanguageUrl(current);
+  return (
+    <a
+      href={href}
+      onClick={(e) => {
+        // Ctrl/Shift/middle click keep their usual meaning (new tab, new window).
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        switchLanguage(href);
+      }}
+      hrefLang={LANG === "en" ? "pt-BR" : "en"}
+      lang={LANG === "en" ? "pt-BR" : "en"}
+      title={label}
+      className="flex size-11 flex-none items-center justify-center rounded-full border-2 border-borda-botao text-sm font-semibold text-argila no-underline transition-colors hover:bg-areia hover:text-argila"
+    >
+      <span aria-hidden="true">{LANG === "en" ? "PT" : "EN"}</span>
+      <span className="sr-only">{label}</span>
+    </a>
+  );
+}
+
 /** Light/dark switch: shows the theme it switches to. */
 function ThemeButton({ theme, onToggle }: { theme: Theme; onToggle: () => void }) {
-  const label = theme === "dark" ? "Usar tema claro" : "Usar tema escuro";
+  const label = theme === "dark" ? tr("Usar tema claro", "Use light theme") : tr("Usar tema escuro", "Use dark theme");
   return (
     <button
       type="button"

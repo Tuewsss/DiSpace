@@ -1,8 +1,13 @@
 import { Bullets, DocSection } from "../components/Doc";
 import { Layout, PageIntro } from "../components/Layout";
+import { LANG } from "../lib/i18n";
 import { NEW_ISSUE_URL, REPO_URL } from "../lib/links";
 
 export function PrivacyPage() {
+  return LANG === "en" ? <PrivacyEn /> : <PrivacyPt />;
+}
+
+function PrivacyPt() {
   return (
     <Layout current="privacy">
       <PageIntro eyebrow="Privacidade" title="Seus arquivos ficam no seu computador">
@@ -72,6 +77,85 @@ export function PrivacyPage() {
             Se tiver alguma pergunta sobre privacidade, <a href={NEW_ISSUE_URL}>abra um chamado no GitHub</a>.
           </p>
           <p className="m-0 text-sm text-argila-suave">Última atualização: dezembro de 2026.</p>
+        </DocSection>
+      </div>
+    </Layout>
+  );
+}
+
+/** The app's menus are in Portuguese only, so their real names stay, with the meaning next to them. */
+function PrivacyEn() {
+  return (
+    <Layout current="privacy">
+      <PageIntro eyebrow="Privacy" title="Your files stay on your computer">
+        In short: DiSpace has no account, no telemetry, and sends nothing about your files anywhere.
+      </PageIntro>
+
+      <div className="mx-auto flex max-w-[760px] flex-col gap-12 px-5 pb-24 sm:px-8">
+        <DocSection id="app" title="The app">
+          <Bullets>
+            <li>The scan happens entirely on your computer and works offline.</li>
+            <li>
+              To recognize games and programs, the app reads information that is already on your computer: the
+              Windows list of installed programs and the settings files of game stores (Steam, Epic Games, Ubisoft,
+              GOG, Xbox and Roblox). It only reads them, nothing is changed, and none of it leaves your computer.
+            </li>
+            <li>
+              Only when you ask it to look for duplicates does the app read the contents of files, to compare them with
+              each other. The comparison happens on your computer, nothing is stored and nothing leaves it.
+            </li>
+            <li>
+              The only connection the app makes is to check for a new version: when it opens, it downloads a small
+              file from GitHub that says which version is the latest. Nothing about you or your files goes with it. In
+              that request, GitHub receives your IP address, as with any visit to one of its sites. You can turn it off
+              in <strong>Configurações</strong> › <strong>Atualizações</strong> ›{" "}
+              <strong>Procurar atualizações ao abrir</strong> (Settings › Updates › Check for updates on startup). The
+              new version is only downloaded and installed when you click <strong>Atualizar agora</strong> (Update
+              now).
+            </li>
+            <li>
+              The app does not collect or send data: no usage statistics, no automatic error reports, no ads and no
+              account.
+            </li>
+            <li>
+              Results stay in memory while the app is open and are gone when you close it. To show what has grown since
+              your last cleanup, the app keeps a small snapshot on your computer, on the first scan and after each
+              cleanup: the name and size of the main folders (folders only, never the contents of files). This snapshot
+              never leaves your computer. You can turn it off in <strong>Configurações</strong> ›{" "}
+              <strong>Histórico</strong> › <strong>Comparar com a última limpeza</strong> (Settings › History ›
+              Compare with the last cleanup) and erase what was already saved with <strong>Apagar histórico</strong>{" "}
+              (Clear history). Apart from that, the app only stores your choices in Settings.
+            </li>
+            <li>
+              The app only touches your files when you ask it to, and only to move them to the Windows Recycle Bin,
+              after you confirm.
+            </li>
+          </Bullets>
+          <p className="m-0">
+            You do not have to rely on this page alone: the <a href={REPO_URL}>source code</a> is open.
+          </p>
+        </DocSection>
+
+        <DocSection id="site" title="This website">
+          <Bullets>
+            <li>It does not use cookies, trackers or visitor analytics tools.</li>
+            <li>
+              To show the latest version and the notes of each release, your browser queries the public GitHub API. In
+              that request, GitHub receives your IP address, as with any visit to one of its sites.
+            </li>
+            <li>
+              The site is hosted on Cloudflare, which, like any hosting service, logs technical data about visits (such
+              as IP addresses) to run and to protect itself from attacks.
+            </li>
+            <li>Downloads are served by GitHub.</li>
+          </Bullets>
+        </DocSection>
+
+        <DocSection id="contato" title="Questions">
+          <p className="m-0">
+            If you have any question about privacy, <a href={NEW_ISSUE_URL}>open an issue on GitHub</a>.
+          </p>
+          <p className="m-0 text-sm text-argila-suave">Last updated: December 2026.</p>
         </DocSection>
       </div>
     </Layout>

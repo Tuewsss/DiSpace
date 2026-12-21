@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { tr } from "../lib/i18n";
 import { PAGES } from "../lib/links";
 import { stagger, useReveal } from "../lib/reveal";
 
-const QUESTIONS: { q: string; a: ReactNode }[] = [
+const QUESTIONS_PT: { q: string; a: ReactNode }[] = [
   {
     q: "O DiSpace é gratuito?",
     a: (
@@ -61,6 +62,72 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
   },
 ];
 
+const QUESTIONS_EN: { q: string; a: ReactNode }[] = [
+  {
+    q: "Is DiSpace free?",
+    a: <>Yes. It is free, ad-free and open source, under the MIT License. You can read all of its code on GitHub.</>,
+  },
+  {
+    q: "Is the app available in English?",
+    a: (
+      <>
+        Not yet: for now the app's interface is in Portuguese only. It works the same way, and the map, the sizes and
+        the file names speak for themselves.
+      </>
+    ),
+  },
+  {
+    q: "Can it delete my files on its own?",
+    a: (
+      <>
+        No. DiSpace only touches a file when you ask it to, and even then it only moves it to the Windows Recycle Bin,
+        after a confirmation that shows the path and the size. It never deletes anything permanently: you can restore
+        it from the Recycle Bin.
+      </>
+    ),
+  },
+  {
+    q: "Do I need to run it as administrator?",
+    a: (
+      <>
+        No. Without administrator rights, some protected system folders cannot be read. They are shown as having no
+        access and are counted at the bottom of the result, so you know what was left out.
+      </>
+    ),
+  },
+  {
+    q: "Why does Windows show a warning when installing?",
+    a: (
+      <>
+        The installer does not have a digital signature yet, which costs money. Without one, SmartScreen warns about
+        any new program. Click “More info” and then “Run anyway”.{" "}
+        <a href={`${PAGES.docs}#instalacao`}>See the step-by-step guide</a> (in Portuguese).
+      </>
+    ),
+  },
+  {
+    q: "Does DiSpace send my data anywhere?",
+    a: (
+      <>
+        No. The scan happens entirely on your computer and works offline. There is no account, no ads and no
+        telemetry. The only connection is to GitHub, to check for a new version, and you can turn it off.{" "}
+        <a href={PAGES.privacy}>Read the privacy page</a>.
+      </>
+    ),
+  },
+  {
+    q: "Will there be a Mac or Linux version?",
+    a: (
+      <>
+        It is planned, but there is no date yet. When it comes out, it will show up on the{" "}
+        <a href={PAGES.versions}>releases page</a>.
+      </>
+    ),
+  },
+];
+
+const QUESTIONS = tr(QUESTIONS_PT, QUESTIONS_EN);
+
 export function FaqSection() {
   const head = useReveal<HTMLDivElement>();
   const list = useReveal<HTMLDivElement>();
@@ -72,10 +139,10 @@ export function FaqSection() {
     >
       <div ref={head} className="flex max-w-[640px] flex-col gap-3">
         <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>
-          Perguntas frequentes
+          {tr("Perguntas frequentes", "FAQ")}
         </span>
         <h2 id="perguntas-titulo" className="reveal-item titulo-secao" style={stagger(1)}>
-          Antes de baixar.
+          {tr("Antes de baixar.", "Before you download.")}
         </h2>
       </div>
       <div ref={list} className="flex max-w-[860px] flex-col">

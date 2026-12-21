@@ -22,6 +22,8 @@ export default defineConfig({
         docs: page("docs/index.html"),
         versions: page("versoes/index.html"),
         privacy: page("privacidade/index.html"),
+        homeEn: page("en/index.html"),
+        privacyEn: page("en/privacy/index.html"),
         notFound: page("404.html"),
       },
     },

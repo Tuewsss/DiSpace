@@ -73,9 +73,8 @@ export function Header({ current }: { current: PageKey }) {
             </a>
           </nav>
 
+          {/* Phone: only Download and the menu button; language and theme live inside the menu. */}
           <div className="flex items-center gap-2 sm:hidden">
-            <LanguageLink current={current} />
-            <ThemeButton theme={theme} onToggle={toggleTheme} />
             <a href={PAGES.download} className="btn btn-primario rounded-full px-4 text-[15px]">
               {tr("Baixar", "Download")}
             </a>
@@ -114,6 +113,13 @@ export function Header({ current }: { current: PageKey }) {
                   </li>
                 );
               })}
+              <li className="mt-1 flex items-center justify-between gap-3 border-t border-areia-borda px-4 pt-3 pb-1">
+                <span className="text-sm text-argila-suave">{tr("Idioma e tema", "Language and theme")}</span>
+                <span className="flex items-center gap-2">
+                  <LanguageLink current={current} />
+                  <ThemeButton theme={theme} onToggle={toggleTheme} />
+                </span>
+              </li>
             </ul>
           </nav>
         )}

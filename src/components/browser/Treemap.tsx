@@ -36,7 +36,7 @@ const INNER_RADIUS = 9;
 const INNER_TINT = 0.35;
 
 /** "outros (N itens)" for a merged block, the recognized name or the name otherwise. */
-export function blockLabel(node: TreemapNode): string {
+function blockLabel(node: TreemapNode): string {
   if (node.id !== null) return node.known?.name ?? node.name;
   return `outros (${formatCount(node.mergedCount)} ${node.mergedCount === 1 ? "item" : "itens"})`;
 }
@@ -180,7 +180,7 @@ function hitTest(blocks: Block[], x: number, y: number): Block | null {
 }
 
 /** The first-level block that contains `b` (itself when it is first-level). */
-export function topBlock(b: Block): Block {
+function topBlock(b: Block): Block {
   let top = b;
   while (top.depth > 1 && top.parent !== null) top = top.parent;
   return top;

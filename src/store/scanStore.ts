@@ -30,14 +30,14 @@ import {
 } from "../lib/api";
 
 export type ScanningEvent = Extract<ScanEvent, { phase: "scanning" }>;
-export type DoneEvent = Extract<ScanEvent, { phase: "done" }>;
+type DoneEvent = Extract<ScanEvent, { phase: "done" }>;
 
 /** How many children the list asks for at first, and how many more "outros" adds. */
-export const CHILD_PAGE = 200;
+const CHILD_PAGE = 200;
 
 /** Treemap request: grandchildren included, blocks under 0,5% of their parent merged. */
-export const TREEMAP_DEPTH = 2;
-export const TREEMAP_MIN_FRACTION = 0.005;
+const TREEMAP_DEPTH = 2;
+const TREEMAP_MIN_FRACTION = 0.005;
 
 /** A folder can be entered only if it has children; anything else is just selected. */
 export function canEnter(node: Pick<NodeInfo, "kind" | "childCount">): boolean {

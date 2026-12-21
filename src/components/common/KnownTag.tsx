@@ -27,7 +27,7 @@ const STORE: Partial<Record<KnownSource, { tag: string; game: string }>> = {
 };
 
 /** Short text of the tag: the store for games ("Steam", "Epic"...), the kind otherwise. */
-export function tagText(badge: Pick<KnownBadge, "kind" | "source">): string {
+function tagText(badge: Pick<KnownBadge, "kind" | "source">): string {
   const store = STORE[badge.source];
   return badge.kind === "game" && store !== undefined ? store.tag : KIND_LABEL[badge.kind];
 }

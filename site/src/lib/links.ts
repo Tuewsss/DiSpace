@@ -3,7 +3,6 @@
 import { LANG } from "./i18n";
 
 export const REPO_URL = "https://github.com/Tuewsss/DiSpace";
-export const ISSUES_URL = `${REPO_URL}/issues`;
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new`;
 export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 /** GitHub's own page of the latest release: the fallback for every download button. */

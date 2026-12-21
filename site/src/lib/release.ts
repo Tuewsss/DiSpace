@@ -119,7 +119,7 @@ const parseList = (data: unknown): Release[] =>
   Array.isArray(data) ? data.filter(isApiRelease).filter((r) => !r.draft).map(toRelease) : [];
 
 /** Latest stable release (GitHub skips drafts and pre-releases here); `null` data = none yet. */
-export function useLatestRelease(): LoadState<Release | null> {
+function useLatestRelease(): LoadState<Release | null> {
   return useGitHub("/releases/latest", parseLatest);
 }
 

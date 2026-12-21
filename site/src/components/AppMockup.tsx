@@ -336,7 +336,7 @@ export function AppMockup() {
 
       <div
         ref={mapRef}
-        className="relative h-[300px] overflow-hidden rounded-[14px] text-[13px] sm:h-[330px]"
+        className="relative h-[260px] overflow-hidden rounded-[14px] text-[13px] sm:h-[330px]"
         style={zoomVars}
       >
         {leaving && (

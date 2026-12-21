@@ -18,7 +18,8 @@ function SectionTitle({ eyebrow, title, id }: { eyebrow?: string; title: string;
   );
 }
 
-const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: string }[] = [
+/** `short` is the phone version of `text`: one line, same idea. */
+const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: string; short: string }[] = [
   {
     icon: Zap,
     iconColors: "bg-selo-rosa-fundo text-destaque-texto",
@@ -27,6 +28,7 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
       "A varredura roda em paralelo, em Rust, usando todos os núcleos do processador. A tela continua leve enquanto ele trabalha.",
       "The scan runs in parallel, in Rust, using every core of your processor. The window stays responsive while it works.",
     ),
+    short: tr("Usa todos os núcleos do processador.", "Uses every core of your processor."),
   },
   {
     icon: Activity,
@@ -36,6 +38,7 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
       "Nada de barra parada em 99%. Você vê quanto já foi lido e quando ele está só organizando os resultados.",
       "No progress bar frozen at 99%. You see how much has been read, and when it is just sorting the results.",
     ),
+    short: tr("Nada de barra parada em 99%.", "No progress bar frozen at 99%."),
   },
   {
     icon: FolderCheck,
@@ -45,33 +48,38 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
       "Atalhos e junctions do Windows não viram loop. Clicou numa pasta, você entra nela — e volta pelo caminho no topo.",
       "Windows shortcuts and junctions never turn into loops. Click a folder to go into it — and come back with the path at the top.",
     ),
+    short: tr("Atalhos do Windows não viram loop.", "Windows shortcuts never turn into loops."),
   },
 ];
 
 export function WhySection() {
   const cards = useReveal<HTMLDivElement>();
   return (
-    <section aria-labelledby="por-que" className="bg-areia px-5 py-20 sm:px-8 sm:py-[88px]">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-9 sm:gap-10">
+    <section aria-labelledby="por-que" className="bg-areia px-5 py-14 sm:px-8 sm:py-[88px]">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 sm:gap-10">
         <SectionTitle
           id="por-que"
           eyebrow={tr("Por que mais um analisador?", "Why another disk analyzer?")}
           title={tr("Porque os outros travam, se perdem e confundem.", "Because the others freeze, get lost and confuse you.")}
         />
-        <div ref={cards} className="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-4 sm:gap-5">
-          {REASONS.map(({ icon: Icon, iconColors, title, text }, i) => (
+        {/* Phone: compact rows (icon beside the text); from sm up, the full cards. */}
+        <div ref={cards} className="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-3 sm:gap-5">
+          {REASONS.map(({ icon: Icon, iconColors, title, text, short }, i) => (
             <article
               key={title}
-              className="reveal-item cartao-vivo group flex flex-col gap-3 rounded-[20px] bg-papel-claro p-6 sm:p-7"
+              className="reveal-item cartao-vivo group flex items-center gap-4 rounded-[18px] bg-papel-claro p-4 sm:flex-col sm:items-start sm:gap-3 sm:rounded-[20px] sm:p-7"
               style={stagger(i)}
             >
               <div
-                className={`flex size-12 items-center justify-center rounded-[14px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 ${iconColors}`}
+                className={`flex size-11 flex-none items-center justify-center rounded-[14px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 sm:size-12 ${iconColors}`}
               >
-                <Icon size={24} strokeWidth={2} aria-hidden="true" />
+                <Icon size={22} strokeWidth={2} aria-hidden="true" />
               </div>
-              <h3 className="m-0 text-[22px] leading-tight font-bold">{title}</h3>
-              <p className="m-0 text-argila-media">{text}</p>
+              <div className="flex min-w-0 flex-col gap-0.5 sm:gap-3">
+                <h3 className="m-0 text-[17px] leading-tight font-bold sm:text-[22px]">{title}</h3>
+                <p className="m-0 text-[15px] leading-snug text-argila-media sm:hidden">{short}</p>
+                <p className="m-0 text-argila-media max-sm:hidden">{text}</p>
+              </div>
             </article>
           ))}
         </div>
@@ -137,26 +145,31 @@ export function FeaturesSection() {
     <section
       id="recursos"
       aria-labelledby="recursos-titulo"
-      className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 py-20 sm:gap-11 sm:px-8 sm:py-24"
+      className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 py-14 sm:gap-11 sm:px-8 sm:py-24"
     >
       <SectionTitle
         id="recursos-titulo"
         eyebrow={tr("Recursos", "Features")}
         title={tr("Tudo pra achar o que dá pra apagar.", "Everything you need to find what you can delete.")}
       />
+      {/* Phone: two columns of titles only, each a small tile; from sm up, title and description. */}
       <ul
         ref={list}
-        className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-x-10 gap-y-8 p-0 sm:gap-y-9"
+        className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 sm:grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] sm:gap-x-10 sm:gap-y-9"
       >
         {FEATURES.map(({ color, title, text }, i) => (
-          <li key={title} className="reveal-item group flex gap-4" style={stagger(i)}>
+          <li
+            key={title}
+            className="reveal-item group flex items-center gap-2.5 rounded-[14px] bg-papel-claro px-3 py-3 sm:items-start sm:gap-4 sm:rounded-none sm:bg-transparent sm:p-0"
+            style={stagger(i)}
+          >
             <span
               aria-hidden="true"
-              className={`mt-2 size-3 flex-none rounded transition-transform duration-300 group-hover:scale-150 group-hover:rotate-45 ${color}`}
+              className={`size-3 flex-none rounded transition-transform duration-300 group-hover:scale-150 group-hover:rotate-45 sm:mt-2 ${color}`}
             />
-            <div>
-              <h3 className="m-0 mb-1 font-sans text-[19px] font-semibold">{title}</h3>
-              <p className="m-0 text-argila-media">{text}</p>
+            <div className="min-w-0">
+              <h3 className="m-0 font-sans text-[14px] leading-snug font-semibold sm:mb-1 sm:text-[19px]">{title}</h3>
+              <p className="m-0 text-argila-media max-sm:hidden">{text}</p>
             </div>
           </li>
         ))}
@@ -193,16 +206,20 @@ export function StepsSection() {
   const head = useReveal<HTMLHeadingElement>();
   const list = useReveal<HTMLOListElement>();
   return (
-    <section id="como" aria-labelledby="como-titulo" className="bg-damasco px-5 py-20 sm:px-8 sm:py-24">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 sm:gap-11">
+    <section id="como" aria-labelledby="como-titulo" className="bg-damasco px-5 py-14 sm:px-8 sm:py-24">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 sm:gap-11">
         <h2 ref={head} id="como-titulo" className="reveal-item titulo-secao text-balance text-passo-titulo">
           {tr("Três passos. Nenhum mistério.", "Three steps. No mystery.")}
         </h2>
-        <ol ref={list} className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-4 p-0 sm:gap-5">
+        {/* Phone: a row that scrolls sideways, the next card peeking in; from sm up, the grid. */}
+        <ol
+          ref={list}
+          className="-mx-5 my-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:m-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] sm:gap-5 sm:overflow-visible sm:p-0 [&::-webkit-scrollbar]:hidden"
+        >
           {STEPS.map(({ title, text }, i) => (
             <li
               key={title}
-              className="reveal-item cartao-vivo group flex flex-col gap-2.5 rounded-[20px] bg-pessego p-6 sm:p-7"
+              className="reveal-item cartao-vivo group flex w-[78%] flex-none snap-start flex-col gap-2 rounded-[18px] bg-pessego p-5 sm:w-auto sm:gap-2.5 sm:rounded-[20px] sm:p-7"
               style={stagger(i)}
             >
               <span
@@ -211,8 +228,8 @@ export function StepsSection() {
               >
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <h3 className="m-0 text-[22px] leading-tight font-bold text-passo-titulo">{title}</h3>
-              <p className="m-0 text-passo-texto">{text}</p>
+              <h3 className="m-0 text-[19px] leading-tight font-bold text-passo-titulo sm:text-[22px]">{title}</h3>
+              <p className="m-0 text-[15px] leading-snug text-passo-texto sm:text-[17px] sm:leading-[1.6]">{text}</p>
             </li>
           ))}
         </ol>

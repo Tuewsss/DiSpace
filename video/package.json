@@ -1,0 +1,31 @@
+{
+  "name": "dispace-video",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Teaser out/dispace-teaser.mp4",
+    "render:quadrado": "remotion render src/index.ts TeaserQuadrado out/dispace-teaser-quadrado.mp4",
+    "capa": "remotion still src/index.ts Teaser out/capa.png --frame=239",
+    "gif": "remotion render src/index.ts Teaser out/dispace-teaser.gif --codec=gif --every-nth-frame=2 --scale=0.3333333333",
+    "sons": "node scripts/gerar-sons.mjs",
+    "tempos": "node scripts/tempos.ts",
+    "checar": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.2",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@remotion/cli": "4.0.551",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

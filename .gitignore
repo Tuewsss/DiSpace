@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Vídeo (Remotion)
+video/node_modules/
+video/out/
+video/public/audio/*
+!video/public/audio/LEIA-ME.md

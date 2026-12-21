@@ -12,6 +12,7 @@ import {
 } from "../../lib/api";
 import { CATEGORY_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, formatDateTime, formatDelta, formatPercent, sentence } from "../../lib/format";
+import { useLoad } from "../../lib/useLoad";
 import { useScanStore, type KnownFilter } from "../../store/scanStore";
 import { ListMessage } from "./FileList";
 import { KnownIcon } from "../common/KnownIcon";
@@ -42,19 +43,7 @@ interface Props {
 
 /** The whole scan at a glance: games, apps, Windows, the user's files and what can go now. */
 export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders, onOpen }: Props) {
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    getSummary()
-      .then((found) => alive && setSummary(found))
-      .catch((err: unknown) => alive && setError(String(err)));
-    return () => {
-      alive = false;
-    };
-  }, [version]);
+  const { data: summary, error } = useLoad(() => getSummary(), [version]);
 
   if (error !== null) return <ListMessage error>{sentence(`Não deu para montar o resumo: ${error}`)}</ListMessage>;
   if (summary === null) return <ListMessage>Montando o resumo…</ListMessage>;

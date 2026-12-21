@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { topExtensions, type ExtensionStats, type NodeId } from "../../lib/api";
+import { topExtensions, type NodeId } from "../../lib/api";
 import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, sentence } from "../../lib/format";
+import { useLoad } from "../../lib/useLoad";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
 import { useHoverCard } from "../common/HoverCard";
 
@@ -22,20 +22,8 @@ function files(count: number): string {
 
 /** Space per file extension inside the folder on screen. */
 export function ExtensionsList({ folderId, folderSize, showAllocated, version }: Props) {
-  const [stats, setStats] = useState<ExtensionStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: stats, error } = useLoad(() => topExtensions(folderId, LIMIT), [folderId, version]);
   const hover = useHoverCard();
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    topExtensions(folderId, LIMIT)
-      .then((s) => alive && setStats(s))
-      .catch((err: unknown) => alive && setError(String(err)));
-    return () => {
-      alive = false;
-    };
-  }, [folderId, version]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

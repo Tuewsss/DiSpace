@@ -115,6 +115,11 @@ export function formatDelta(bytes: number): string {
   return `${bytes > 0 ? "+" : "−"}${formatBytes(Math.abs(bytes))}`;
 }
 
+/** A path without the user folder, which every user path repeats: "C:\Users\ana\AppData\Local\Temp" → "AppData\Local\Temp". */
+export function withoutUserFolder(path: string): string {
+  return path.replace(/^[a-z]:\\users\\[^\\]+\\/i, "");
+}
+
 /** Joins a folder path and a child name with a single Windows separator. */
 export function joinPath(folder: string, name: string): string {
   return /[\\/]$/.test(folder) ? folder + name : `${folder}\\${name}`;

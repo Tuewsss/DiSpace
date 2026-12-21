@@ -1,7 +1,8 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { type MouseEvent } from "react";
 import { getKnownItems, type KnownEntry, type KnownKind } from "../../lib/api";
 import { CATEGORY_COLOR } from "../../lib/colors";
-import { formatDate, sentence } from "../../lib/format";
+import { formatDate, sentence, withoutUserFolder } from "../../lib/format";
+import { useLoad } from "../../lib/useLoad";
 import { useScanStore, type KnownFilter as Filter } from "../../store/scanStore";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
 import { useHoverCard } from "../common/HoverCard";
@@ -32,17 +33,12 @@ const KIND_COLOR: Record<KnownKind, string> = {
   cache: CATEGORY_COLOR.archive,
 };
 
-/** A path without the user folder ("C:\Users\ana\"), which every user path repeats. */
-function shortPath(path: string): string {
-  return path.replace(/^[a-z]:\\users\\[^\\]+\\/i, "");
-}
-
 /**
  * "Jogo da Steam · jogado em 12/03/2026", "Programa instalado · Discord Inc."; for caches and
  * parts of Windows the tag already says the kind, so the line shows where it is.
  */
 function subtitle(entry: KnownEntry): string {
-  if (entry.kind === "cache" || entry.kind === "system") return shortPath(entry.path);
+  if (entry.kind === "cache" || entry.kind === "system") return withoutUserFolder(entry.path);
   const parts = [badgeHint(entry)];
   if (entry.publisher !== null) parts.push(entry.publisher);
   if (entry.lastUsed !== null) parts.push(`jogado em ${formatDate(entry.lastUsed)}`);
@@ -62,23 +58,11 @@ interface Props {
 
 /** Everything DiSpace recognized in the scan (not only in the folder on screen). */
 export function KnownList({ total, version, onOpen, onContextMenu }: Props) {
-  const [items, setItems] = useState<KnownEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: items, error } = useLoad(() => getKnownItems(), [version]);
   // In the store, so the "Resumo" cards can open the tab already filtered.
   const filter = useScanStore((s) => s.knownFilter);
   const setFilter = useScanStore((s) => s.setKnownFilter);
   const hover = useHoverCard();
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    getKnownItems()
-      .then((list) => alive && setItems(list))
-      .catch((err: unknown) => alive && setError(String(err)));
-    return () => {
-      alive = false;
-    };
-  }, [version]);
 
   const shown = items?.filter((entry) => matches(filter, entry.kind)) ?? [];
 

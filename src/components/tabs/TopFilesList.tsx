@@ -1,7 +1,8 @@
-import { useEffect, useState, type MouseEvent } from "react";
-import { topFiles, type Category, type FileEntry, type FileFilter, type NodeId, type NodeInfo } from "../../lib/api";
+import { type MouseEvent } from "react";
+import { topFiles, type Category, type FileFilter, type NodeId, type NodeInfo } from "../../lib/api";
 import { CATEGORIES, CATEGORY_LABEL } from "../../lib/colors";
 import { formatBytes, formatCount, formatDate, sentence } from "../../lib/format";
+import { useLoad } from "../../lib/useLoad";
 import { useScanStore, type FilesFilter } from "../../store/scanStore";
 import { itemColor, ListHeader, ListMessage, ListRow } from "./FileList";
 import { useHoverCard } from "../common/HoverCard";
@@ -51,21 +52,13 @@ export function TopFilesList(props: Props) {
   const { folderId, folderPath, folderSize, showAllocated, version, selectedId } = props;
   const filter = useScanStore((s) => s.filesFilter);
   const setFilter = useScanStore((s) => s.setFilesFilter);
-  const [files, setFiles] = useState<FileEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A new filter clears the list, so the old one never reads as the filtered result.
+  const { data: files, error } = useLoad(
+    () => topFiles(folderId, LIMIT, toFilter(filter)),
+    [folderId, version, filter],
+    true,
+  );
   const hover = useHoverCard();
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    setFiles(null);
-    topFiles(folderId, LIMIT, toFilter(filter))
-      .then((list) => alive && setFiles(list))
-      .catch((err: unknown) => alive && setError(String(err)));
-    return () => {
-      alive = false;
-    };
-  }, [folderId, version, filter]);
 
   const total = files?.reduce((sum, entry) => sum + entry.node.size, 0) ?? 0;
   const kind = filter.category === null ? "arquivo" : CATEGORY_LABEL[filter.category].toLowerCase();

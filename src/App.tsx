@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Browser } from "./components/browser/Browser";
 import { driveLetter, scanLabel } from "./components/home/DriveSelector";
 import { Home } from "./components/home/Home";
@@ -23,7 +24,20 @@ const HINT = {
 
 export default function App() {
   const { drives, loadDrives, scanRunning, scanPath, scanEvent, lastScanning, startScan, goHome, result, notice } =
-    useScanStore();
+    useScanStore(
+      useShallow((s) => ({
+        drives: s.drives,
+        loadDrives: s.loadDrives,
+        scanRunning: s.scanRunning,
+        scanPath: s.scanPath,
+        scanEvent: s.scanEvent,
+        lastScanning: s.lastScanning,
+        startScan: s.startScan,
+        goHome: s.goHome,
+        result: s.result,
+        notice: s.notice,
+      })),
+    );
   const shortcutsOpen = useScanStore((s) => s.shortcutsOpen);
   const setShortcutsOpen = useScanStore((s) => s.setShortcutsOpen);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), [setShortcutsOpen]);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { ChevronLeft } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import {
   getNode,
   revealInExplorer,
@@ -99,7 +100,40 @@ export function Browser() {
     clean,
     startRescan,
     notify,
-  } = useScanStore();
+  } = useScanStore(
+    useShallow((s) => ({
+      result: s.result,
+      current: s.current,
+      children: s.children,
+      treemap: s.treemap,
+      breadcrumb: s.breadcrumb,
+      history: s.history,
+      future: s.future,
+      selectedId: s.selectedId,
+      navLoading: s.navLoading,
+      navError: s.navError,
+      tab: s.tab,
+      treeVersion: s.treeVersion,
+      rescanJob: s.rescanJob,
+      navigate: s.navigate,
+      goBack: s.goBack,
+      goForward: s.goForward,
+      showMore: s.showMore,
+      select: s.select,
+      tabBack: s.tabBack,
+      setTab: s.setTab,
+      leaveTab: s.leaveTab,
+      setKnownFilter: s.setKnownFilter,
+      filesView: s.filesView,
+      setFilesView: s.setFilesView,
+      search: s.search,
+      scanPath: s.scanPath,
+      trash: s.trash,
+      clean: s.clean,
+      startRescan: s.startRescan,
+      notify: s.notify,
+    })),
+  );
 
   const [menu, setMenu] = useState<{ x: number; y: number; item: ItemRef } | null>(null);
   // First-level item under the mouse in the treemap; its list row is highlighted.
@@ -194,7 +228,7 @@ export function Browser() {
       // The list keys move in "Pastas" only while it is on screen (not under the search).
       const items = state.tab === "folders" && state.search === null ? (state.children?.items ?? []) : [];
       const selected = items.find((n) => n.id === state.selectedId);
-      const tabKey = ctrl(e) ? ["1", "2", "3", "4", "5"].indexOf(e.key) : -1;
+      const tabKey = ctrl(e) ? TABS.findIndex((_, i) => e.key === String(i + 1)) : -1;
 
       if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")) {
         e.preventDefault();
@@ -353,7 +387,7 @@ export function Browser() {
           aria-label={TABS.find((t) => t.id === tab)?.label}
           className="flex w-[360px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-areia-borda bg-papel-claro"
         >
-          {search !== null && (
+          {search !== null ? (
             <SearchList
               query={search}
               rootPath={scanPath ?? current.path}
@@ -363,102 +397,105 @@ export function Browser() {
               onOpen={showInMap}
               onContextMenu={openMenu}
             />
-          )}
-          {search === null && tab === "summary" && (
-            <SummaryPanel
-              version={treeVersion}
-              onShowKnown={(filter) => {
-                setKnownFilter(filter);
-                leaveTab("known");
-              }}
-              onShowClean={() => leaveTab("clean")}
-              onShowFolders={() => leaveTab("folders")}
-              onOpen={(id) => openNode(id, true)}
-            />
-          )}
-          {search === null && tabBack !== null && tab !== tabBack.tab && (
-            <button
-              type="button"
-              onClick={() => void goBack()}
-              className="btn flex shrink-0 items-center gap-1 border-b border-areia px-3.5 py-2 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
-            >
-              <ChevronLeft size={14} strokeWidth={2.5} aria-hidden />
-              Voltar ao {TABS.find((t) => t.id === tabBack.tab)?.label}
-            </button>
-          )}
-          {search === null && tab === "folders" && (
-            <FileList
-              page={children}
-              parentSize={folder.size}
-              showAllocated={showAllocated}
-              selectedId={selectedId}
-              highlightId={hoverId}
-              onSelect={select}
-              onEnter={enter}
-              onShowMore={() => void showMore()}
-              onContextMenu={openMenu}
-            />
-          )}
-          {search === null && tab === "files" && (
-            <div role="radiogroup" aria-label="Ver" className="flex shrink-0 gap-1 border-b border-areia bg-areia/40 px-3.5 py-2">
-              {FILES_VIEWS.map((v) => (
+          ) : (
+            <>
+              {tab === "summary" && (
+                <SummaryPanel
+                  version={treeVersion}
+                  onShowKnown={(filter) => {
+                    setKnownFilter(filter);
+                    leaveTab("known");
+                  }}
+                  onShowClean={() => leaveTab("clean")}
+                  onShowFolders={() => leaveTab("folders")}
+                  onOpen={(id) => openNode(id, true)}
+                />
+              )}
+              {tabBack !== null && tab !== tabBack.tab && (
                 <button
-                  key={v.id}
                   type="button"
-                  role="radio"
-                  aria-checked={filesView === v.id}
-                  onClick={() => setFilesView(v.id)}
-                  className={`btn flex-1 rounded-[8px] px-2.5 py-1 text-xs ${
-                    filesView === v.id ? "bg-papel-claro font-semibold text-argila" : "text-argila-media hover:bg-papel-claro/60"
-                  }`}
+                  onClick={() => void goBack()}
+                  className="btn flex shrink-0 items-center gap-1 border-b border-areia px-3.5 py-2 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
                 >
-                  {v.label}
+                  <ChevronLeft size={14} strokeWidth={2.5} aria-hidden />
+                  Voltar ao {TABS.find((t) => t.id === tabBack.tab)?.label}
                 </button>
-              ))}
-            </div>
+              )}
+              {tab === "folders" && (
+                <FileList
+                  page={children}
+                  parentSize={folder.size}
+                  showAllocated={showAllocated}
+                  selectedId={selectedId}
+                  highlightId={hoverId}
+                  onSelect={select}
+                  onEnter={enter}
+                  onShowMore={() => void showMore()}
+                  onContextMenu={openMenu}
+                />
+              )}
+              {tab === "files" && (
+                <div role="radiogroup" aria-label="Ver" className="flex shrink-0 gap-1 border-b border-areia bg-areia/40 px-3.5 py-2">
+                  {FILES_VIEWS.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={filesView === v.id}
+                      onClick={() => setFilesView(v.id)}
+                      className={`btn flex-1 rounded-[8px] px-2.5 py-1 text-xs ${
+                        filesView === v.id ? "bg-papel-claro font-semibold text-argila" : "text-argila-media hover:bg-papel-claro/60"
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {tab === "files" && filesView === "largest" && (
+                <TopFilesList
+                  folderId={folder.id}
+                  folderPath={current.path}
+                  folderSize={folder.size}
+                  showAllocated={showAllocated}
+                  version={treeVersion}
+                  selectedId={selectedId}
+                  onSelect={select}
+                  onOpen={openFileFolder}
+                  onContextMenu={openMenu}
+                />
+              )}
+              {tab === "files" && filesView === "types" && (
+                <ExtensionsList
+                  folderId={folder.id}
+                  folderSize={folder.size}
+                  showAllocated={showAllocated}
+                  version={treeVersion}
+                />
+              )}
+              {tab === "files" && filesView === "duplicates" && (
+                <DuplicatesList
+                  folderId={folder.id}
+                  folderName={breadcrumb[breadcrumb.length - 1]?.name ?? current.path}
+                  folderPath={current.path}
+                  version={treeVersion}
+                  selectedId={selectedId}
+                  onSelect={select}
+                  onOpen={openFileFolder}
+                  onContextMenu={openMenu}
+                />
+              )}
+              {tab === "known" && (
+                <KnownList
+                  total={result?.totalBytes ?? folder.size}
+                  version={treeVersion}
+                  onOpen={(entry) => openNode(entry.nodeId)}
+                  onContextMenu={openKnownMenu}
+                />
+              )}
+              {tab === "clean" && <CleanList version={treeVersion} />}
+            </>
           )}
-          {search === null && tab === "files" && filesView === "largest" && (
-            <TopFilesList
-              folderId={folder.id}
-              folderPath={current.path}
-              folderSize={folder.size}
-              showAllocated={showAllocated}
-              version={treeVersion}
-              selectedId={selectedId}
-              onSelect={select}
-              onOpen={openFileFolder}
-              onContextMenu={openMenu}
-            />
-          )}
-          {search === null && tab === "files" && filesView === "types" && (
-            <ExtensionsList
-              folderId={folder.id}
-              folderSize={folder.size}
-              showAllocated={showAllocated}
-              version={treeVersion}
-            />
-          )}
-          {search === null && tab === "files" && filesView === "duplicates" && (
-            <DuplicatesList
-              folderId={folder.id}
-              folderName={breadcrumb[breadcrumb.length - 1]?.name ?? current.path}
-              folderPath={current.path}
-              version={treeVersion}
-              selectedId={selectedId}
-              onSelect={select}
-              onOpen={openFileFolder}
-              onContextMenu={openMenu}
-            />
-          )}
-          {search === null && tab === "known" && (
-            <KnownList
-              total={result?.totalBytes ?? folder.size}
-              version={treeVersion}
-              onOpen={(entry) => openNode(entry.nodeId)}
-              onContextMenu={openKnownMenu}
-            />
-          )}
-          {search === null && tab === "clean" && <CleanList version={treeVersion} />}
         </section>
       </div>
 

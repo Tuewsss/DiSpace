@@ -159,19 +159,7 @@ mod tests {
 
     use super::*;
     use crate::scanner;
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
-
-    fn scan(root: &Path) -> ScanTree {
-        scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree
-    }
+    use crate::test_support::{scan_tree, write_file};
 
     fn find(tree: &ScanTree, name: &str) -> NodeId {
         tree.nodes
@@ -222,7 +210,7 @@ mod tests {
         write_file(&root.join("a/b/big.bin"), 5_000);
         write_file(&root.join("a/b/small.bin"), 1_000);
         write_file(&root.join("c/mid.bin"), 4_000);
-        let mut tree = scan(root);
+        let mut tree = scan_tree(root);
         let (a, b, big) = (find(&tree, "a"), find(&tree, "b"), find(&tree, "big.bin"));
         // Before: a (6.000) comes before c (4.000).
         assert_eq!(first_children(&tree)[0], a);
@@ -257,7 +245,7 @@ mod tests {
     fn detach_refuses_the_root_and_dead_entries() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_file(&dir.path().join("f.bin"), 10);
-        let mut tree = scan(dir.path());
+        let mut tree = scan_tree(dir.path());
         assert!(matches!(
             tree.detach(tree.root),
             Err(AppError::RootNotAllowed)
@@ -274,7 +262,7 @@ mod tests {
         write_file(&root.join("data/old.bin"), 3_000);
         write_file(&root.join("data/sub/keep.bin"), 1_000);
         write_file(&root.join("other/x.bin"), 2_000);
-        let mut tree = scan(root);
+        let mut tree = scan_tree(root);
         let data = find(&tree, "data");
         let old = find(&tree, "old.bin");
 
@@ -282,7 +270,7 @@ mod tests {
         fs::remove_file(root.join("data/old.bin")).expect("remove");
         write_file(&root.join("data/new.bin"), 7_000);
         write_file(&root.join("data/sub/deep/more.bin"), 500);
-        let fresh = scan(&root.join("data"));
+        let fresh = scan_tree(&root.join("data"));
         tree.graft(data, fresh).expect("graft");
 
         assert!(!tree.is_alive(old));

@@ -497,24 +497,9 @@ fn normalize(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::sync::atomic::AtomicBool;
 
     use super::*;
-    use crate::scanner;
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
-
-    fn scan(root: &Path) -> ScanTree {
-        scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree
-    }
+    use crate::test_support::{scan_tree, write_file};
 
     #[test]
     fn matches_candidates_with_the_tree_first_one_winning() {
@@ -525,7 +510,7 @@ mod tests {
             100,
         );
         write_file(&root.join("Games/Other/app.exe"), 10);
-        let tree = scan(root);
+        let tree = scan_tree(root);
 
         // Different case than on disk: Windows paths are case-insensitive.
         let portal = root.join("games").join("STEAM/steamapps/common/portal 2");
@@ -581,7 +566,7 @@ mod tests {
         write_file(&root.join("User Data/Default/Cache/a"), 10);
         write_file(&root.join("User Data/Profile 1/Cache/b"), 10);
         write_file(&root.join("User Data/Profile 2/other/c"), 10);
-        let tree = scan(root);
+        let tree = scan_tree(root);
         let caches = tree.find_pattern(&root.join("User Data").join("*").join("Cache"));
         assert_eq!(caches.len(), 2);
         let known = index(
@@ -621,7 +606,7 @@ mod tests {
         write_file(&root.join("Windows/Temp/old.tmp"), 10);
         write_file(&root.join("Games/Portal 2/portal2.exe"), 10);
         write_file(&root.join("Docs/a.txt"), 10);
-        let mut tree = scan(root);
+        let mut tree = scan_tree(root);
         let rule = |rel: &str, name: &str, kind, safety| {
             Candidate::new(root.join(rel), name, kind, Source::Rule).safety(safety, "Porque sim.")
         };

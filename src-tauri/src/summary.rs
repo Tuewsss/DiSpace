@@ -220,19 +220,10 @@ impl ScanTree {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::sync::atomic::AtomicBool;
 
     use super::*;
     use crate::recognize::{Candidate, Source, index};
-    use crate::scanner;
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
+    use crate::test_support::{scan_tree, write_file};
 
     #[test]
     fn every_byte_is_counted_once() {
@@ -251,9 +242,7 @@ mod tests {
         write_file(&root.join("Users/ana/AppData/Local/Cache/c.bin"), 7);
         write_file(&root.join("Users/ana/Documents/Shaders/s.bin"), 3);
         write_file(&root.join("Other/thing.bin"), 1);
-        let mut tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let mut tree = scan_tree(root);
         let candidate =
             |rel: &str, name: &str, kind| Candidate::new(root.join(rel), name, kind, Source::Rule);
         tree.known = index(

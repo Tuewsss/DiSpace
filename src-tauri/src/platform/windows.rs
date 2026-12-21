@@ -269,15 +269,6 @@ fn extended_path(path: &Path) -> Vec<u16> {
     out
 }
 
-/// FILETIME (100 ns ticks since 1601) to unix seconds.
-#[cfg(test)]
-fn filetime_secs(ft: windows::Win32::Foundation::FILETIME) -> Option<i64> {
-    const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
-    let ticks = (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
-    let ticks = i64::try_from(ticks).ok()?;
-    Some((ticks - UNIX_EPOCH_TICKS) / 10_000_000)
-}
-
 /// Bytes asked from the file system per batch of a folder listing (like
 /// `FIND_FIRST_EX_LARGE_FETCH`). Kept as `u64`s so the entries inside are 8-byte aligned.
 const LIST_BUFFER_WORDS: usize = 64 * 1024 / 8;
@@ -400,71 +391,6 @@ fn fold_file_id(id: [u8; 16]) -> u64 {
 fn ticks_secs(ticks: i64) -> Option<i64> {
     const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
     (ticks > 0).then(|| (ticks - UNIX_EPOCH_TICKS) / 10_000_000)
-}
-
-/// The previous listing, with `FindFirstFileExW`; kept for the scan benchmark to compare.
-#[cfg(test)]
-pub fn list_dir_find(path: &Path, mut each: impl FnMut(DirItem)) -> std::io::Result<()> {
-    use windows::Win32::Storage::FileSystem::{
-        FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch,
-        FindFirstFileExW, FindNextFileW, WIN32_FIND_DATAW,
-    };
-    let mut pattern = extended_path(path);
-    pattern.extend([u16::from(b'*'), 0]);
-    let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated and outlives the call; `data` is a live
-    // WIN32_FIND_DATAW, which is what FindExInfoBasic writes. No search filter is passed.
-    let handle = unsafe {
-        FindFirstFileExW(
-            PCWSTR(pattern.as_ptr()),
-            FindExInfoBasic,
-            std::ptr::from_mut(&mut data).cast(),
-            FindExSearchNameMatch,
-            None,
-            FIND_FIRST_EX_LARGE_FETCH,
-        )
-    };
-    let handle = match handle {
-        Ok(handle) => handle,
-        // An empty folder (only possible for a drive root) has nothing to list.
-        Err(err) if err.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Ok(()),
-        Err(err) => return Err(std::io::Error::from_raw_os_error(win32_code(&err))),
-    };
-
-    let result = loop {
-        let len = data
-            .cFileName
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(data.cFileName.len());
-        let name = &data.cFileName[..len];
-        let dot = u16::from(b'.');
-        if name != [dot] && name != [dot, dot] {
-            let attributes = data.dwFileAttributes;
-            let is_reparse = attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0;
-            // dwReserved0 holds the reparse tag; bit 29 marks "name surrogate" tags (links).
-            let is_link = is_reparse && data.dwReserved0 & 0x2000_0000 != 0;
-            each(DirItem {
-                name: String::from_utf16_lossy(name).into(),
-                is_dir: attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
-                is_link,
-                size: (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow),
-                modified: filetime_secs(data.ftLastWriteTime),
-                file_id: 0,
-            });
-        }
-        // SAFETY: `handle` is the open search handle; `data` is a live WIN32_FIND_DATAW.
-        if let Err(err) = unsafe { FindNextFileW(handle, &mut data) } {
-            break if err.code() == ERROR_NO_MORE_FILES.to_hresult() {
-                Ok(())
-            } else {
-                Err(std::io::Error::from_raw_os_error(win32_code(&err)))
-            };
-        }
-    };
-    // SAFETY: `handle` came from FindFirstFileExW and is closed exactly once.
-    let _ = unsafe { FindClose(handle) };
-    result
 }
 
 /// The Win32 error code inside a `windows` error (HRESULT 0x8007xxxx), for `io::Error`.

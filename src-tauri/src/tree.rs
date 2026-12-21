@@ -124,11 +124,6 @@ impl Node {
         (self.modified != 0).then_some(i64::from(self.modified))
     }
 
-    /// Number of direct children.
-    pub fn child_count(&self) -> u32 {
-        self.child_count
-    }
-
     pub(crate) fn child_range(&self) -> std::ops::Range<usize> {
         let first = self.first_child as usize;
         first..first + self.child_count as usize
@@ -610,24 +605,9 @@ fn same_component(a: Component, b: Component) -> bool {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
-    use std::sync::atomic::AtomicBool;
 
     use super::*;
-    use crate::scanner;
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
-
-    fn scan(root: &Path) -> ScanTree {
-        scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan should succeed")
-            .tree
-    }
+    use crate::test_support::{scan_tree, write_file};
 
     /// Milestone 2 criterion: go 10+ levels down and back up again, never "entering the same
     /// folder". Each level holds a big file next to the next folder, so the folder is not
@@ -642,7 +622,7 @@ mod tests {
             path.push(format!("level{level}"));
         }
         write_file(&path.join("leaf.txt"), 1);
-        let tree = scan(dir.path());
+        let tree = scan_tree(dir.path());
 
         let mut stack = vec![tree.root];
         for level in 0..DEPTH {
@@ -689,7 +669,7 @@ mod tests {
         }
         write_file(&root.join("sub/x.bin"), 50);
         write_file(&root.join("sub/y.bin"), 50);
-        let tree = scan(root);
+        let tree = scan_tree(root);
 
         let page = tree.get_children(tree.root, 2).expect("children");
         let names: Vec<&str> = page.items.iter().map(|c| c.name.as_str()).collect();
@@ -722,7 +702,7 @@ mod tests {
     fn unknown_ids_are_errors() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_file(&dir.path().join("a.bin"), 1);
-        let tree = scan(dir.path());
+        let tree = scan_tree(dir.path());
         let bad = tree.nodes.len() as NodeId;
         assert!(matches!(tree.get_node(bad), Err(AppError::NodeNotFound(id)) if id == bad));
         assert!(tree.get_children(bad, 10).is_err());
@@ -783,7 +763,7 @@ mod tests {
         }
         write_file(&root.join("empty.txt"), 0);
         fs::create_dir(root.join("empty-dir")).expect("mkdir");
-        let tree = scan(root);
+        let tree = scan_tree(root);
 
         let map = tree.get_treemap(tree.root, 2, 0.005).expect("treemap");
         assert_treemap(&map, 2);
@@ -822,7 +802,7 @@ mod tests {
         let root = dir.path();
         write_file(&root.join("Program Files/Ação/app.exe"), 10);
         write_file(&root.join("Program Files/Other/x"), 10);
-        let tree = scan(root);
+        let tree = scan_tree(root);
 
         let app = tree
             .find_path(&root.join("PROGRAM FILES").join("AÇÃO").join("app.EXE"))
@@ -871,7 +851,7 @@ mod tests {
         write_file(&root.join("media/cover.png"), 1_000);
         write_file(&root.join("media/sub/notes.pdf"), 4_500);
         write_file(&root.join("game/data.pak"), 10);
-        let tree = scan(root);
+        let tree = scan_tree(root);
 
         let category_of = |name: &str| {
             tree.nodes

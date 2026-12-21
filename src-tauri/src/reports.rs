@@ -134,6 +134,7 @@ impl ScanTree {
     }
 
     /// The `limit` largest files below `id`, largest first.
+    #[cfg(test)]
     pub fn top_files(&self, id: NodeId, limit: u32) -> AppResult<Vec<FileEntry>> {
         self.top_files_where(id, limit, FileFilter::default())
     }
@@ -284,18 +285,9 @@ impl ScanTree {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
-    use std::sync::atomic::AtomicBool;
 
     use super::*;
-    use crate::scanner;
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
+    use crate::test_support::{scan_tree, write_file};
 
     fn sample() -> (tempfile::TempDir, ScanTree) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -306,9 +298,7 @@ mod tests {
         write_file(&root.join("notes.txt"), 500);
         write_file(&root.join("README"), 100);
         write_file(&root.join("x/y/z/old.jpg"), 2_000);
-        let tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let tree = scan_tree(root);
         (dir, tree)
     }
 
@@ -363,9 +353,7 @@ mod tests {
             Some(SystemTime::UNIX_EPOCH + Duration::from_secs(315_532_800)),
         );
         age("Games/Portal/pak01.vpk", 7_000, Some(two_years_ago));
-        let mut tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let mut tree = scan_tree(root);
         tree.known = crate::recognize::index(
             &tree,
             vec![crate::recognize::Candidate::new(

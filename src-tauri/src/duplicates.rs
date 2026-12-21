@@ -404,14 +404,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::scanner;
-
-    fn write(path: &Path, bytes: &[u8]) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, bytes).expect("write file");
-    }
+    use crate::test_support::{scan_tree, write_bytes};
 
     #[test]
     fn finds_copies_and_ignores_look_alikes() {
@@ -419,34 +412,32 @@ mod tests {
         let root = dir.path();
         let mb = MIN_SIZE as usize;
         let video: Vec<u8> = (0..2 * mb).map(|i| (i % 251) as u8).collect();
-        write(&root.join("Videos/ferias.mp4"), &video);
-        write(&root.join("Backup/ferias (1).mp4"), &video);
-        write(&root.join("Downloads/ferias.mp4"), &video);
+        write_bytes(&root.join("Videos/ferias.mp4"), &video);
+        write_bytes(&root.join("Backup/ferias (1).mp4"), &video);
+        write_bytes(&root.join("Downloads/ferias.mp4"), &video);
         // Same size and beginning, different end: not a copy.
         let mut other = video.clone();
         *other.last_mut().expect("byte") ^= 1;
-        write(&root.join("Downloads/outro.mp4"), &other);
+        write_bytes(&root.join("Downloads/outro.mp4"), &other);
         // The same package in two projects: managed by the tools, not the user's copies.
         let package = vec![9u8; mb];
-        write(&root.join("Dev/a/node_modules/x/bin.node"), &package);
-        write(&root.join("Dev/b/node_modules/x/bin.node"), &package);
+        write_bytes(&root.join("Dev/a/node_modules/x/bin.node"), &package);
+        write_bytes(&root.join("Dev/b/node_modules/x/bin.node"), &package);
         // Build output next to its project file.
         let lib = vec![5u8; mb];
-        write(&root.join("Dev/rs/Cargo.toml"), b"[package]");
-        write(&root.join("Dev/rs/target/debug/a.lib"), &lib);
-        write(&root.join("Dev/rs/target/release/a.lib"), &lib);
+        write_bytes(&root.join("Dev/rs/Cargo.toml"), b"[package]");
+        write_bytes(&root.join("Dev/rs/target/debug/a.lib"), &lib);
+        write_bytes(&root.join("Dev/rs/target/release/a.lib"), &lib);
         // Copies too small to count.
-        write(&root.join("a.txt"), b"igual");
-        write(&root.join("b.txt"), b"igual");
+        write_bytes(&root.join("a.txt"), b"igual");
+        write_bytes(&root.join("b.txt"), b"igual");
         // Hard link: the same data under another name, not a copy.
         let doc = vec![7u8; mb];
-        write(&root.join("Docs/relatorio.pdf"), &doc);
+        write_bytes(&root.join("Docs/relatorio.pdf"), &doc);
         fs::hard_link(root.join("Docs/relatorio.pdf"), root.join("Docs/link.pdf"))
             .expect("hard link");
 
-        let tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let tree = scan_tree(root);
         let candidates = tree.duplicate_candidates(tree.root).expect("candidates");
         let found = find_equal(candidates, &AtomicBool::new(false), &|_| {}).expect("found");
         let (groups, wasted, count) = tree.duplicate_groups(found);
@@ -475,9 +466,7 @@ mod tests {
     #[ignore]
     fn duplicates_of_system_drive() {
         let started = Instant::now();
-        let mut tree = scanner::scan(Path::new("C:\\"), false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let mut tree = scan_tree(Path::new("C:\\"));
         tree.known = crate::recognize::recognize(&tree);
         let candidates = tree.duplicate_candidates(tree.root).expect("candidates");
         let found = find_equal(candidates, &AtomicBool::new(false), &|_| {}).expect("found");
@@ -499,11 +488,9 @@ mod tests {
     fn stops_when_cancelled() {
         let dir = tempfile::tempdir().expect("tempdir");
         let data = vec![1u8; MIN_SIZE as usize];
-        write(&dir.path().join("a.bin"), &data);
-        write(&dir.path().join("b.bin"), &data);
-        let tree = scanner::scan(dir.path(), false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        write_bytes(&dir.path().join("a.bin"), &data);
+        write_bytes(&dir.path().join("b.bin"), &data);
+        let tree = scan_tree(dir.path());
         let candidates = tree.duplicate_candidates(tree.root).expect("candidates");
         assert_eq!(candidates.len(), 1);
         assert!(find_equal(candidates, &AtomicBool::new(true), &|_| {}).is_none());

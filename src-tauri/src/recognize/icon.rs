@@ -287,10 +287,9 @@ mod extract {
 mod tests {
     use std::fs;
     use std::path::Path;
-    use std::sync::atomic::AtomicBool;
 
     use super::*;
-    use crate::scanner;
+    use crate::test_support::scan_tree;
 
     #[test]
     fn reads_display_icon_values() {
@@ -336,9 +335,7 @@ mod tests {
     }
 
     fn pick(root: &Path, name: &str) -> Option<String> {
-        let tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let tree = scan_tree(root);
         best_exe(&tree, tree.root, name).map(|icon| {
             icon.path
                 .file_name()

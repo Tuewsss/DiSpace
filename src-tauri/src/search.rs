@@ -101,27 +101,16 @@ impl ScanTree {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use crate::test_support::{scan_tree, write_file};
+
     use std::path::Path;
-    use std::sync::atomic::AtomicBool;
-
-    use crate::scanner;
-
-    fn write(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
 
     /// Time of a search over the system drive:
     /// `cargo test --release search_system_drive -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn search_system_drive() {
-        let tree = scanner::scan(Path::new("C:\\"), false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        let tree = scan_tree(Path::new("C:\\"));
         for query in ["a", "steam", "ação", ".mp4"] {
             let started = std::time::Instant::now();
             let hits = tree.search_names(query, 200);
@@ -137,13 +126,11 @@ mod tests {
     fn finds_files_and_folders_by_part_of_the_name() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path();
-        write(&root.join("Fotos/Férias 2025/praia.JPG"), 300);
-        write(&root.join("Fotos/Férias 2025/praia (1).jpg"), 100);
-        write(&root.join("Docs/Praia.txt"), 50);
-        write(&root.join("Docs/notas.txt"), 10);
-        let tree = scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree;
+        write_file(&root.join("Fotos/Férias 2025/praia.JPG"), 300);
+        write_file(&root.join("Fotos/Férias 2025/praia (1).jpg"), 100);
+        write_file(&root.join("Docs/Praia.txt"), 50);
+        write_file(&root.join("Docs/notas.txt"), 10);
+        let tree = scan_tree(root);
 
         let names = |query: &str, limit: u32| -> (Vec<String>, u32) {
             let hits = tree.search_names(query, limit);

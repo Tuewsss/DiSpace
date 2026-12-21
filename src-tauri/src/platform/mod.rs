@@ -114,10 +114,8 @@ pub struct DirItem {
 /// folder itself cannot be listed.
 pub fn list_dir(path: &std::path::Path, each: impl FnMut(DirItem)) -> std::io::Result<()> {
     #[cfg(all(windows, test))]
-    match benchmark_listing() {
-        BenchListing::Std => return list_dir_std(path, each),
-        BenchListing::Find => return windows::list_dir_find(path, each),
-        BenchListing::Ids => {}
+    if bench_with_std() {
+        return list_dir_std(path, each);
     }
     #[cfg(windows)]
     {
@@ -129,29 +127,12 @@ pub fn list_dir(path: &std::path::Path, each: impl FnMut(DirItem)) -> std::io::R
     }
 }
 
+/// `DISPACE_BENCH_STD=1` makes the scan benchmark list folders with `std::fs::read_dir`,
+/// to compare it with the Windows listing.
 #[cfg(all(windows, test))]
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum BenchListing {
-    Ids,
-    Find,
-    Std,
-}
-
-/// `DISPACE_BENCH_STD=1` makes the scan benchmark use `std::fs::read_dir`, and
-/// `DISPACE_BENCH_FIND=1` the earlier `FindFirstFileExW` listing, to compare them.
-#[cfg(all(windows, test))]
-pub fn benchmark_listing() -> BenchListing {
-    static ON: std::sync::OnceLock<BenchListing> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        let on = |name: &str| std::env::var_os(name).is_some_and(|v| v == "1");
-        if on("DISPACE_BENCH_STD") {
-            BenchListing::Std
-        } else if on("DISPACE_BENCH_FIND") {
-            BenchListing::Find
-        } else {
-            BenchListing::Ids
-        }
-    })
+pub fn bench_with_std() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("DISPACE_BENCH_STD").is_some_and(|v| v == "1"))
 }
 
 /// Portable listing with `std::fs::read_dir`; items that cannot be read are left out.

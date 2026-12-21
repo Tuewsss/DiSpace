@@ -404,31 +404,17 @@ impl ScanTree {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicBool;
 
     use super::*;
-    use crate::scanner;
+    use crate::test_support::{scan_tree, write_file};
 
     const MB: usize = 1 << 20;
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
-
-    fn scan(root: &Path) -> ScanTree {
-        scanner::scan(root, false, &AtomicBool::new(false), |_| {})
-            .expect("scan")
-            .tree
-    }
 
     /// Manual: `cargo test --release -- --ignored --nocapture snapshot_of_system_drive`.
     #[test]
     #[ignore]
     fn snapshot_of_system_drive() {
-        let tree = scan(Path::new("C:\\"));
+        let tree = scan_tree(Path::new("C:\\"));
         let started = std::time::Instant::now();
         let snapshot = Snapshot::of(&tree, 0, Reason::FirstScan);
         let built = started.elapsed();
@@ -451,7 +437,7 @@ mod tests {
         write_file(&root.join("Big/a.bin"), 2 * MB);
         write_file(&root.join("Small/a.bin"), 10);
         write_file(&root.join("Big/1/2/3/4/5/deep.bin"), 2 * MB);
-        let tree = scan(&root);
+        let tree = scan_tree(&root);
         let snapshot = Snapshot::of(&tree, 1_700_000_000, Reason::Cleanup);
         let paths: Vec<&str> = snapshot.entries.iter().map(|(p, _)| p.as_str()).collect();
         assert!(paths.contains(&"") && paths.contains(&"Big") && paths.contains(&r"Big\1\2\3"));
@@ -490,14 +476,14 @@ mod tests {
         write_file(&root.join("Users/ana/Docs/a.bin"), 2 * MB);
         write_file(&root.join("Games/Old/game.bin"), 100 * MB);
         write_file(&root.join("Stable/s.bin"), 5 * MB);
-        let before = Snapshot::of(&scan(root), 42, Reason::Cleanup);
+        let before = Snapshot::of(&scan_tree(root), 42, Reason::Cleanup);
 
         // Temp grows by 200 MB, a new game arrives, the old one is gone, Docs grows a bit.
         write_file(&root.join("Users/ana/AppData/Local/Temp/new.bin"), 200 * MB);
         write_file(&root.join("Games/New/game.bin"), 80 * MB);
         fs::remove_dir_all(root.join("Games/Old")).expect("remove");
         write_file(&root.join("Users/ana/Docs/b.bin"), 3 * MB);
-        let tree = scan(root);
+        let tree = scan_tree(root);
         let growth = tree.growth(&before);
 
         assert_eq!((growth.previous_at, growth.since), (42, Reason::Cleanup));

@@ -9,6 +9,8 @@ pub mod scanner;
 pub mod search;
 pub mod snapshot;
 pub mod summary;
+#[cfg(test)]
+mod test_support;
 pub mod tree;
 pub mod tree_edit;
 

@@ -142,14 +142,8 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+    use crate::test_support::write_file;
     use crate::tree::{NodeKind, SkipReason};
-
-    fn write_file(path: &Path, size: usize) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(path, vec![0u8; size]).expect("write file");
-    }
 
     fn scan_quiet(root: &Path) -> ScanOutput {
         scan(root, false, &AtomicBool::new(false), |_| {}).expect("scan should succeed")
@@ -322,7 +316,7 @@ mod tests {
     /// Manual benchmark of the whole system drive (not run by default):
     /// `cargo test --release -- --ignored --nocapture scan_system_drive`
     /// With `DISPACE_BENCH_STD=1` it lists folders with `std::fs::read_dir` instead of
-    /// `FindFirstFileExW`, to compare both (on a cold disk, right after a restart).
+    /// `GetFileInformationByHandleEx`, to compare both (on a cold disk, right after a restart).
     /// It also prints the memory of the test process: peak during the scan, and what is
     /// left afterwards while only the finished tree is alive.
     #[cfg(windows)]
@@ -352,10 +346,10 @@ mod tests {
             mib(tree.children.capacity() * std::mem::size_of::<NodeId>()),
             mib(tree.allocated.capacity() * 8),
         );
-        let listing = match platform::benchmark_listing() {
-            platform::BenchListing::Std => "std::fs::read_dir",
-            platform::BenchListing::Find => "FindFirstFileExW",
-            platform::BenchListing::Ids => "FileIdExtdDirectoryInfo",
+        let listing = if platform::bench_with_std() {
+            "std::fs::read_dir"
+        } else {
+            "FileIdExtdDirectoryInfo"
         };
         println!(
             "hard links: {} extra names, {:.2} GiB counted once",

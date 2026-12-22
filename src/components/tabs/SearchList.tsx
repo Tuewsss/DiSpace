@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { File, Folder, Search } from "lucide-react";
 import { searchNames, type NodeId, type NodeInfo, type SearchHits } from "../../lib/api";
-import { CATEGORY_LABEL } from "../../lib/colors";
+import { useT } from "../../i18n";
 import { formatBytes, formatCount, formatDate, sentence } from "../../lib/format";
 import { useHoverCard } from "../common/HoverCard";
 import { itemColor, ListMessage } from "./FileList";
@@ -43,6 +43,8 @@ export function SearchList({ query, rootPath, version, selectedId, onSelect, onO
   const [hits, setHits] = useState<SearchHits | null>(null);
   const [error, setError] = useState<string | null>(null);
   const hover = useHoverCard();
+  const t = useT();
+  const m = t.searchResults;
 
   useEffect(() => {
     if (text === "") {
@@ -74,34 +76,29 @@ export function SearchList({ query, rootPath, version, selectedId, onSelect, onO
     <div className="flex min-h-0 flex-1 flex-col">
       {hover.card}
       <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-areia px-[18px] py-3.5 text-xs">
-        <span className="font-semibold text-argila-suave">Busca por nome</span>
+        <span className="font-semibold text-argila-suave">{m.title}</span>
         {hits !== null && text !== "" && (
           <span className="text-argila-suave">
-            {hits.total === 0
-              ? "nada encontrado"
-              : `${formatCount(hits.total)} ${hits.total === 1 ? "resultado" : "resultados"}`}
+            {hits.total === 0 ? m.nothing : m.count(hits.total, formatCount(hits.total))}
           </span>
         )}
       </div>
 
       {error !== null ? (
-        <ListMessage error>{sentence(`Não deu para buscar: ${error}`)}</ListMessage>
+        <ListMessage error>{sentence(m.failed(error))}</ListMessage>
       ) : text === "" ? (
         <div className="flex flex-col items-center gap-2 px-8 py-10 text-center">
           <Search size={22} strokeWidth={1.75} aria-hidden className="text-argila-suave" />
-          <p className="m-0 text-sm text-argila-media">Digite parte do nome de um arquivo ou pasta.</p>
-          <p className="m-0 text-xs text-argila-suave">
-            A busca vale para toda a análise, sem diferença entre maiúsculas e minúsculas. Os maiores aparecem
-            primeiro.
-          </p>
+          <p className="m-0 text-sm text-argila-media">{m.emptyTitle}</p>
+          <p className="m-0 text-xs text-argila-suave">{m.emptyText}</p>
         </div>
       ) : hits === null ? (
-        <ListMessage>Buscando…</ListMessage>
+        <ListMessage>{m.searching}</ListMessage>
       ) : hits.items.length === 0 ? (
-        <ListMessage>Nenhum arquivo ou pasta com “{text}” no nome.</ListMessage>
+        <ListMessage>{m.none(text)}</ListMessage>
       ) : (
         <>
-          <ul className="min-h-0 flex-1 overflow-auto" aria-label="Resultados da busca">
+          <ul className="min-h-0 flex-1 overflow-auto" aria-label={m.list}>
             {hits.items.map(({ node, folder }) => {
               const selected = node.id === selectedId;
               const isDir = node.kind === "dir";
@@ -120,9 +117,9 @@ export function SearchList({ query, rootPath, version, selectedId, onSelect, onO
                     title: node.name,
                     path: folder,
                     lines: [
-                      isDir ? `Pasta · ${formatCount(node.fileCount)} arquivos` : CATEGORY_LABEL[node.category],
-                      node.modified !== null ? `Modificado em ${formatDate(node.modified)}` : null,
-                      isDir ? "Duplo clique abre a pasta no mapa" : "Duplo clique mostra o arquivo no mapa",
+                      isDir ? m.folder(formatCount(node.fileCount)) : t.categories[node.category],
+                      node.modified !== null ? t.lists.modified(formatDate(node.modified)) : null,
+                      isDir ? m.openFolder : m.showFile,
                     ],
                   })}
                   className={`flex cursor-default items-center gap-2.5 border-b border-areia/60 px-[18px] py-2.5 ${
@@ -143,7 +140,7 @@ export function SearchList({ query, rootPath, version, selectedId, onSelect, onO
           </ul>
           {hits.total > hits.items.length && (
             <p className="m-0 shrink-0 border-t border-areia px-[18px] py-2 text-xs text-argila-suave">
-              Mostrando os {formatCount(hits.items.length)} maiores. Digite mais para afinar a busca.
+              {m.showing(formatCount(hits.items.length))}
             </p>
           )}
         </>

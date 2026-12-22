@@ -9,6 +9,7 @@ import {
   type TrashOutcome,
   type Verdict,
 } from "../../lib/api";
+import { useT, type Messages } from "../../i18n";
 import { formatBytes, formatCount, sentence } from "../../lib/format";
 import type { ItemRef } from "../browser/ContextMenu";
 
@@ -34,13 +35,6 @@ function modeOf(details: NodeDetails | null): Mode {
   return verdict.safety === "caution" ? "caution" : "trash";
 }
 
-const TITLE: Record<Mode, string> = {
-  trash: "Mover para a lixeira?",
-  caution: "Mover para a lixeira?",
-  clean: "Esvaziar esta pasta?",
-  keep: "Este item é protegido",
-};
-
 const ICON: Record<Mode, LucideIcon> = {
   trash: Trash2,
   caution: TriangleAlert,
@@ -49,9 +43,9 @@ const ICON: Record<Mode, LucideIcon> = {
 };
 
 /** "Dead by Daylight", "faz parte de Dead by Daylight", "contém Windows". */
-function whose(verdict: Verdict): string {
-  if (verdict.relation === "partOf") return `faz parte de ${verdict.name}`;
-  if (verdict.relation === "holds") return `contém ${verdict.name}`;
+function whose(t: Messages, verdict: Verdict): string {
+  if (verdict.relation === "partOf") return t.trash.partOf(verdict.name);
+  if (verdict.relation === "holds") return t.trash.holds(verdict.name);
   return verdict.name;
 }
 
@@ -66,6 +60,8 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const t = useT();
+  const m = t.trash;
 
   useEffect(() => {
     cancelRef.current?.focus();
@@ -102,22 +98,21 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
   const facts = [
     details?.path ?? item.name,
     formatBytes(node?.size ?? item.size),
-    item.kind === "dir" && node !== undefined ? `${formatCount(node.fileCount)} arquivos` : null,
+    item.kind === "dir" && node !== undefined ? m.files(formatCount(node.fileCount)) : null,
   ].filter((fact) => fact !== null);
   const Icon = ICON[mode];
 
-  const trash = () =>
-    run(async () => `${formatBytes((await onTrash()).freedBytes)} movidos para a lixeira`);
+  const trash = () => run(async () => m.moved(formatBytes((await onTrash()).freedBytes)));
   const clean = () =>
     run(async () => {
       const outcome = await onClean();
-      const left = outcome.left > 0 ? ` · ${formatCount(outcome.left)} em uso ficaram` : "";
-      return `${formatBytes(outcome.freedBytes)} movidos para a lixeira${left}`;
+      const left = outcome.left > 0 ? m.left(formatCount(outcome.left)) : "";
+      return m.moved(formatBytes(outcome.freedBytes)) + left;
     });
   const openUninstaller = () =>
     run(async () => {
       await onUninstall();
-      return "Desinstalador aberto. Quando terminar, re-escaneie a pasta para ver o espaço liberado";
+      return m.uninstallerOpened;
     });
 
   return (
@@ -134,7 +129,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
             <Icon size={22} strokeWidth={2} aria-hidden />
           </div>
           <h2 id="trash-title" className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-            {TITLE[mode]}
+            {m.title[mode]}
           </h2>
         </div>
 
@@ -146,7 +141,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
         {verdict !== null && mode !== "trash" && mode !== "clean" && (
           <div className="flex flex-col gap-1 rounded-xl bg-selo-fundo px-4 py-3 text-sm text-selo-texto">
             <span className="font-semibold">
-              {mode === "keep" ? "Não mexer" : "Cuidado"}: {whose(verdict)}
+              {mode === "keep" ? m.keep : m.caution}: {whose(t, verdict)}
             </span>
             {verdict.note !== null && <span className="text-argila-media">{verdict.note}</span>}
           </div>
@@ -154,32 +149,29 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
 
         <p id="trash-note" className="text-argila-media">
           {mode === "keep"
-            ? "O DiSpace não move isso para a lixeira, para não quebrar o Windows ou um programa."
+            ? m.noteKeep
             : mode === "clean"
-              ? "O conteúdo vai para a Lixeira e a pasta continua, porque o programa precisa dela. O que estiver em uso fica."
+              ? m.noteClean
               : verdict?.canUninstall === true
-                ? "O melhor é desinstalar: assim nada fica para trás. Mover para a lixeira também funciona, mas pode deixar restos."
-                : "Nada é apagado de vez: você pode restaurar tudo pela Lixeira do Windows."}
+                ? m.noteUninstall
+                : m.noteTrash}
         </p>
 
         {error !== null && (
           <div role="alert" className="flex flex-col gap-2.5 rounded-xl bg-selo-fundo px-3.5 py-3 text-sm text-selo-texto">
             <p className="break-words [overflow-wrap:anywhere]">
-              {sentence(`Não deu para ${mode === "clean" ? "esvaziar" : "continuar"}: ${error}`)}
+              {sentence(mode === "clean" ? m.failedClean(error) : m.failed(error))}
             </p>
             {isBlockedByDefender(error) && (
               <>
-                <p className="text-argila-media">
-                  Em Segurança do Windows, abra “Proteção contra ransomware” › “Permitir um aplicativo pelo Acesso
-                  controlado a pastas” e adicione o DiSpace.
-                </p>
+                <p className="text-argila-media">{m.defenderHint}</p>
                 <button
                   type="button"
                   onClick={() => openRansomwareSettings().catch((err: unknown) => setError(String(err)))}
                   className="btn btn-aviso self-start rounded-[10px] px-3.5 py-2 text-[13px]"
                 >
                   <ShieldCheck size={16} strokeWidth={2} aria-hidden />
-                  Abrir proteção contra ransomware
+                  {m.openRansomware}
                 </button>
               </>
             )}
@@ -194,7 +186,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
             disabled={busy}
             className="btn btn-secundario rounded-xl px-[22px] py-[11px]"
           >
-            {mode === "keep" ? "Fechar" : "Cancelar"}
+            {mode === "keep" ? m.close : m.cancel}
           </button>
           {mode === "clean" && (
             <button
@@ -203,7 +195,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
               disabled={busy}
               className="btn btn-primario rounded-xl px-[22px] py-[13px]"
             >
-              {busy ? "Esvaziando…" : "Esvaziar pasta"}
+              {busy ? m.emptying : m.emptyFolder}
             </button>
           )}
           {(mode === "trash" || mode === "caution") && (
@@ -215,7 +207,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
                 verdict?.canUninstall === true ? "btn-secundario" : "btn-primario"
               }`}
             >
-              {busy ? "Movendo…" : mode === "caution" ? "Mover mesmo assim" : "Mover para a lixeira"}
+              {busy ? m.moving : mode === "caution" ? m.moveAnyway : m.move}
             </button>
           )}
           {mode === "caution" && verdict?.canUninstall === true && (
@@ -226,7 +218,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
               className="btn btn-primario rounded-xl px-[22px] py-[13px]"
             >
               <PackageX size={17} strokeWidth={2} aria-hidden />
-              Desinstalar
+              {m.uninstall}
             </button>
           )}
         </div>

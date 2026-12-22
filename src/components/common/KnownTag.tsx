@@ -1,58 +1,53 @@
-import type { KnownBadge, KnownKind, KnownSource, Safety } from "../../lib/api";
+import type { KnownBadge, KnownSource } from "../../lib/api";
+import { useT, type Messages } from "../../i18n";
 
-export const KIND_LABEL: Record<KnownKind, string> = {
-  game: "Jogo",
-  app: "App",
-  launcher: "Launcher",
-  system: "Sistema",
-  cache: "Cache",
+/** The game stores and the short tag of their games (brand names, the same in every language). */
+const STORE_TAG: Partial<Record<KnownSource, string>> = {
+  steam: "Steam",
+  epic: "Epic",
+  gog: "GOG",
+  ubisoft: "Ubisoft",
+  ea: "EA",
+  riot: "Riot",
+  battleNet: "Battle.net",
+  xbox: "Xbox",
 };
 
-export const SAFETY_LABEL: Record<Safety, string> = {
-  safe: "Pode limpar",
-  caution: "Cuidado",
-  keep: "Não mexer",
-};
+type StoreSource = keyof Messages["known"]["storeGame"];
 
-/** The game stores: the tag text and the hover line of their games. */
-const STORE: Partial<Record<KnownSource, { tag: string; game: string }>> = {
-  steam: { tag: "Steam", game: "Jogo da Steam" },
-  epic: { tag: "Epic", game: "Jogo da Epic Games" },
-  gog: { tag: "GOG", game: "Jogo da GOG" },
-  ubisoft: { tag: "Ubisoft", game: "Jogo da Ubisoft" },
-  ea: { tag: "EA", game: "Jogo da EA" },
-  riot: { tag: "Riot", game: "Jogo da Riot Games" },
-  battleNet: { tag: "Battle.net", game: "Jogo do Battle.net" },
-  xbox: { tag: "Xbox", game: "Jogo do app Xbox" },
-};
+function isStore(source: KnownSource): source is KnownSource & StoreSource {
+  return STORE_TAG[source] !== undefined;
+}
 
 /** Short text of the tag: the store for games ("Steam", "Epic"...), the kind otherwise. */
-function tagText(badge: Pick<KnownBadge, "kind" | "source">): string {
-  const store = STORE[badge.source];
-  return badge.kind === "game" && store !== undefined ? store.tag : KIND_LABEL[badge.kind];
+function tagText(t: Messages, badge: Pick<KnownBadge, "kind" | "source">): string {
+  const store = STORE_TAG[badge.source];
+  return badge.kind === "game" && store !== undefined ? store : t.known.kind[badge.kind];
 }
 
 /** One line for hover texts: "Jogo da Steam", "Programa instalado", "Parte do Windows"... */
-export function badgeHint(badge: Pick<KnownBadge, "kind" | "source">): string {
+export function badgeHint(t: Messages, badge: Pick<KnownBadge, "kind" | "source">): string {
+  const m = t.known;
   switch (badge.kind) {
     case "game":
-      return STORE[badge.source]?.game ?? "Jogo instalado";
+      return isStore(badge.source) ? m.storeGame[badge.source] : m.gameInstalled;
     case "launcher":
-      return "Launcher de jogos";
+      return m.launcher;
     case "app":
-      return "Programa instalado";
+      return m.app;
     case "system":
-      return "Parte do Windows";
+      return m.system;
     case "cache":
-      return "Cache";
+      return m.cache;
   }
 }
 
 /** Small tag next to the name of a recognized item. */
 export function KnownTag({ badge }: { badge: Pick<KnownBadge, "kind" | "source"> }) {
+  const t = useT();
   return (
     <span className="shrink-0 rounded-md bg-areia px-1.5 py-px text-[11px] font-semibold text-argila-media">
-      {tagText(badge)}
+      {tagText(t, badge)}
     </span>
   );
 }

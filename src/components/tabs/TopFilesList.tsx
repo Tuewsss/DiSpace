@@ -1,6 +1,7 @@
 import { type MouseEvent } from "react";
 import { topFiles, type Category, type FileFilter, type NodeId, type NodeInfo } from "../../lib/api";
-import { CATEGORIES, CATEGORY_LABEL } from "../../lib/colors";
+import { useT } from "../../i18n";
+import { CATEGORIES } from "../../lib/colors";
 import { formatBytes, formatCount, formatDate, sentence } from "../../lib/format";
 import { useLoad } from "../../lib/useLoad";
 import { useScanStore, type FilesFilter } from "../../store/scanStore";
@@ -59,18 +60,20 @@ export function TopFilesList(props: Props) {
     true,
   );
   const hover = useHoverCard();
+  const t = useT();
+  const m = t.topFiles;
 
   const total = files?.reduce((sum, entry) => sum + entry.node.size, 0) ?? 0;
-  const kind = filter.category === null ? "arquivo" : CATEGORY_LABEL[filter.category].toLowerCase();
+  const categoryLabel = filter.category === null ? null : t.categories[filter.category];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {hover.card}
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-areia px-3.5 py-2.5">
-        <div role="radiogroup" aria-label="Mostrar" className="flex gap-1">
+        <div role="radiogroup" aria-label={m.show} className="flex gap-1">
           {[
-            { old: false, label: "Todos" },
-            { old: true, label: "Grandes e velhos" },
+            { old: false, label: m.all },
+            { old: true, label: m.old },
           ].map((option) => (
             <button
               key={option.label}
@@ -89,15 +92,15 @@ export function TopFilesList(props: Props) {
           ))}
         </div>
         <select
-          aria-label="Tipo de arquivo"
+          aria-label={m.type}
           value={filter.category ?? ""}
           onChange={(e) => setFilter({ ...filter, category: e.target.value === "" ? null : (e.target.value as Category) })}
           className="select-tema ml-auto min-w-0 rounded-[8px] border border-areia-borda bg-papel-claro px-2 py-1 text-xs text-argila"
         >
-          <option value="">Todos os tipos</option>
+          <option value="">{m.allTypes}</option>
           {CATEGORIES.map((category) => (
             <option key={category} value={category}>
-              {CATEGORY_LABEL[category]}
+              {t.categories[category]}
             </option>
           ))}
         </select>
@@ -106,44 +109,38 @@ export function TopFilesList(props: Props) {
       {filter.old && files !== null && files.length > 0 && error === null && (
         <div className="shrink-0 border-b border-areia px-[18px] py-2.5 text-xs text-argila-suave">
           <span className="font-semibold text-argila">
-            {files.length === LIMIT ? "Pelo menos " : ""}
-            {formatCount(files.length)} {files.length === 1 ? "arquivo" : "arquivos"} · {formatBytes(total)}
+            {m.oldCount(files.length, formatCount(files.length), files.length === LIMIT)} · {formatBytes(total)}
           </span>
           <br />
-          Seus arquivos com 100 MB ou mais e sem mudança há mais de um ano. Talvez você não precise mais deles.
-          Arquivos de programas, jogos e do Windows ficam de fora.
+          {m.oldText}
         </div>
       )}
 
-      <ListHeader name="Arquivo" />
+      <ListHeader name={t.lists.file} />
       {error !== null ? (
-        <ListMessage error>{sentence(`Não deu para listar os arquivos: ${error}`)}</ListMessage>
+        <ListMessage error>{sentence(m.failed(error))}</ListMessage>
       ) : files === null ? (
-        <ListMessage>Procurando os maiores arquivos…</ListMessage>
+        <ListMessage>{m.loading}</ListMessage>
       ) : files.length === 0 ? (
         <ListMessage>
-          {filter.old
-            ? `Nenhum ${kind === "arquivo" ? "arquivo seu" : `item de ${kind}`} com 100 MB ou mais e sem mudança há mais de um ano nesta pasta. Arquivos de programas, jogos e do Windows não entram aqui.`
-            : filter.category !== null
-              ? `Nenhum item de ${kind} nesta pasta.`
-              : "Nenhum arquivo nesta pasta."}
+          {filter.old ? m.noneOld(categoryLabel) : categoryLabel !== null ? m.noneOfType(categoryLabel) : m.none}
         </ListMessage>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto" aria-label="Maiores arquivos">
+        <ul className="min-h-0 flex-1 overflow-auto" aria-label={m.list}>
           {files.map(({ node, folder }) => {
             const selected = node.id === selectedId;
-            const changed = node.modified !== null ? `Modificado em ${formatDate(node.modified)}` : null;
+            const changed = node.modified !== null ? t.lists.modified(formatDate(node.modified)) : null;
             const hint = {
               title: node.name,
               path: folder,
               lines: [
-                CATEGORY_LABEL[node.category],
+                t.categories[node.category],
                 changed,
-                showAllocated && node.allocated !== null ? `${formatBytes(node.allocated)} em disco` : null,
-                "Duplo clique abre a pasta do arquivo",
+                showAllocated && node.allocated !== null ? t.lists.onDisk(formatBytes(node.allocated)) : null,
+                t.lists.openFileFolder,
               ],
             };
-            const where = relative(folder, folderPath) || "nesta pasta";
+            const where = relative(folder, folderPath) || m.here;
             return (
               <li
                 key={node.id}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useT } from "../../i18n";
 import type { Crumb, NodeId } from "../../lib/api";
 
 interface Props {
@@ -18,15 +19,16 @@ const NAV_BUTTON =
 
 /** Back and forward buttons plus the path from the root to the current folder; every step but the last is clickable. */
 export function Breadcrumb({ crumbs, canGoBack, canGoForward, onNavigate, onBack, onForward, summary }: Props) {
+  const m = useT().breadcrumb;
   return (
-    <nav aria-label="Caminho" className="flex min-w-0 items-center gap-3.5 text-sm">
+    <nav aria-label={m.nav} className="flex min-w-0 items-center gap-3.5 text-sm">
       <div className="flex shrink-0 gap-1.5">
         <button
           type="button"
           onClick={onBack}
           disabled={!canGoBack}
-          aria-label="Voltar"
-          title="Voltar (Backspace, Alt+← ou botão lateral do mouse)"
+          aria-label={m.back}
+          title={m.backTitle}
           className={NAV_BUTTON}
         >
           <ChevronLeft size={16} strokeWidth={2} aria-hidden />
@@ -35,8 +37,8 @@ export function Breadcrumb({ crumbs, canGoBack, canGoForward, onNavigate, onBack
           type="button"
           onClick={onForward}
           disabled={!canGoForward}
-          aria-label="Avançar"
-          title="Avançar (Alt+→ ou botão lateral do mouse)"
+          aria-label={m.forward}
+          title={m.forwardTitle}
           className={NAV_BUTTON}
         >
           <ChevronRight size={16} strokeWidth={2} aria-hidden />

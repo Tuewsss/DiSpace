@@ -6,7 +6,8 @@ import {
   type HierarchyRectangularNode,
 } from "d3-hierarchy";
 import type { NodeId, TreemapNode } from "../../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR, resolveColor } from "../../lib/colors";
+import { t as messages, useLangStore, useT } from "../../i18n";
+import { CATEGORY_COLOR, MERGED_COLOR, resolveColor } from "../../lib/colors";
 import { formatBytes, formatCount, formatPercent, joinPath } from "../../lib/format";
 import { canEnter } from "../../store/scanStore";
 import { useThemeStore } from "../../store/themeStore";
@@ -38,7 +39,7 @@ const INNER_TINT = 0.35;
 /** "outros (N itens)" for a merged block, the recognized name or the name otherwise. */
 function blockLabel(node: TreemapNode): string {
   if (node.id !== null) return node.known?.name ?? node.name;
-  return `outros (${formatCount(node.mergedCount)} ${node.mergedCount === 1 ? "item" : "itens"})`;
+  return messages().treemap.others(node.mergedCount, formatCount(node.mergedCount));
 }
 
 function blockColor(node: TreemapNode): string {
@@ -248,6 +249,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
   const { width, height } = useSize(containerRef);
   const [hovered, setHovered] = useState<Block | null>(null);
   const theme = useThemeStore((s) => s.theme); // redraw with the new colors when it changes
+  const lang = useLangStore((s) => s.lang); // and with the new texts and number format
 
   const blocks = useMemo(() => {
     const started = performance.now();
@@ -287,7 +289,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
     if (import.meta.env.DEV) {
       console.debug(`treemap: desenho em ${(performance.now() - started).toFixed(1)} ms`);
     }
-  }, [blocks, width, height, fontsReady, theme]);
+  }, [blocks, width, height, fontsReady, theme, lang]);
 
   // Hover and selection live on their own canvas: redrawing them costs one or two rectangles.
   useEffect(() => {
@@ -374,9 +376,7 @@ export function Treemap({ data, basePath, selectedId, onActivate, onContextMenu,
       <canvas ref={baseRef} className="absolute inset-0 h-full w-full" />
       <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" />
       {blocks.length === 0 && width > 0 && (
-        <p className="absolute inset-0 grid place-items-center text-sm text-argila-suave">
-          Nada a mostrar: esta pasta não ocupa espaço.
-        </p>
+        <p className="absolute inset-0 grid place-items-center text-sm text-argila-suave">{messages().treemap.nothing}</p>
       )}
       <div
         ref={tooltipRef}
@@ -396,34 +396,32 @@ function folderName(name: string): string {
 }
 
 function TooltipBody({ block, basePath }: { block: Block; basePath: string }) {
+  const t = useT();
+  const m = t.treemap;
   const node = block.data;
   const parent = block.parent?.data ?? node;
   const path = blockPath(block, basePath);
   const isDir = node.kind === "dir";
   const top = topBlock(block).data;
-  const files = isDir || node.id === null ? ` · ${formatCount(node.fileCount)} arquivos` : "";
+  const files = isDir || node.id === null ? m.files(formatCount(node.fileCount)) : "";
   return (
     <>
       <span className="font-semibold">{blockLabel(node)}</span>
-      {node.known !== null && <span className="text-xs text-creme-logo/75">{badgeHint(node.known)}</span>}
+      {node.known !== null && <span className="text-xs text-creme-logo/75">{badgeHint(t, node.known)}</span>}
       {path !== null && <span className="break-all font-mono text-xs text-creme-logo/75">{path}</span>}
       <span className="font-mono text-xs">
-        {formatBytes(node.size)} · {formatPercent(node.size, parent.size)} de {folderName(parent.name)}
+        {formatBytes(node.size)} · {m.shareOf(formatPercent(node.size, parent.size), folderName(parent.name))}
         {files}
       </span>
       {node.id !== null && node.kind !== "skipped" && (
         <span className="text-xs text-creme-logo/75">
-          {isDir ? "Tipo que mais ocupa: " : "Tipo: "}
-          {CATEGORY_LABEL[node.category]}
+          {isDir ? m.topType : m.type}
+          {t.categories[node.category]}
         </span>
       )}
-      {node.kind === "skipped" && <span className="text-xs text-botao-claro">Não foi lido no escaneamento</span>}
+      {node.kind === "skipped" && <span className="text-xs text-botao-claro">{m.notRead}</span>}
       <span className="mt-0.5 text-xs text-creme-logo/60">
-        {top.id === null
-          ? "Clique para ver mais itens na lista"
-          : canEnter(top)
-            ? `Clique para abrir ${top.name}`
-            : "Clique para selecionar"}
+        {top.id === null ? m.clickMore : canEnter(top) ? m.clickOpen(top.name) : m.clickSelect}
       </span>
     </>
   );

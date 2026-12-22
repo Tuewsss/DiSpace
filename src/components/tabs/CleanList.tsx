@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
+import { useT } from "../../i18n";
 import { getKnownItems, type KnownEntry, type NodeId } from "../../lib/api";
 import { CATEGORY_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, sentence, withoutUserFolder } from "../../lib/format";
@@ -29,6 +30,7 @@ export function CleanList({ version }: Props) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const hover = useHoverCard();
+  const m = useT().clean;
 
   useEffect(() => {
     let alive = true;
@@ -47,9 +49,9 @@ export function CleanList({ version }: Props) {
   }, [version]);
 
   if (error !== null) {
-    return <ListMessage error>{sentence(`Não deu para listar o que dá para limpar: ${error}`)}</ListMessage>;
+    return <ListMessage error>{sentence(m.failed(error))}</ListMessage>;
   }
-  if (items === null) return <ListMessage>Procurando o que dá para limpar…</ListMessage>;
+  if (items === null) return <ListMessage>{m.loading}</ListMessage>;
 
   const chosen = items.filter((entry) => selected.has(entry.nodeId));
   const total = chosen.reduce((sum, entry) => sum + entry.size, 0);
@@ -72,12 +74,12 @@ export function CleanList({ version }: Props) {
     setResult(null);
     try {
       const outcome = await clean(chosen.map((entry) => entry.nodeId));
-      const left = outcome.left > 0 ? ` ${formatCount(outcome.left)} itens em uso ficaram.` : "";
-      const message = `${formatBytes(outcome.freedBytes)} movidos para a lixeira.${left}`;
+      const left = outcome.left > 0 ? m.left(formatCount(outcome.left)) : "";
+      const message = m.moved(formatBytes(outcome.freedBytes), left);
       setResult(message);
       notify(message);
     } catch (err) {
-      setResult(sentence(`Não deu para limpar: ${String(err)}`));
+      setResult(sentence(m.cleanFailed(String(err))));
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -126,21 +128,18 @@ export function CleanList({ version }: Props) {
       {hover.card}
       <div className="flex shrink-0 flex-col gap-1 border-b border-areia px-[18px] py-3.5">
         <span className="font-display text-xl font-extrabold tracking-[-0.01em]">
-          {total > 0 ? `Dá para liberar ${formatBytes(total)}` : "Nada selecionado"}
+          {total > 0 ? m.canFree(formatBytes(total)) : m.nothingSelected}
         </span>
-        <span className="text-xs text-argila-suave">
-          Caches que os programas recriam. Tudo vai para a Lixeira; o espaço sai de vez quando você esvazia a
-          Lixeira do Windows.
-        </span>
+        <span className="text-xs text-argila-suave">{m.text}</span>
       </div>
 
       {items.length === 0 ? (
-        <ListMessage>Nenhum cache reconhecido nesta análise.</ListMessage>
+        <ListMessage>{m.none}</ListMessage>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto" aria-label="O que dá para limpar">
-          {safe.length > 0 && <SectionTitle>Pode limpar</SectionTitle>}
+        <ul className="min-h-0 flex-1 overflow-auto" aria-label={m.list}>
+          {safe.length > 0 && <SectionTitle>{m.safe}</SectionTitle>}
           {safe.map(row)}
-          {careful.length > 0 && <SectionTitle>Com cuidado (leia a dica antes)</SectionTitle>}
+          {careful.length > 0 && <SectionTitle>{m.careful}</SectionTitle>}
           {careful.map(row)}
         </ul>
       )}
@@ -153,10 +152,7 @@ export function CleanList({ version }: Props) {
         )}
         {confirming ? (
           <div className="flex flex-col gap-2">
-            <p className="text-sm">
-              Mover o conteúdo de {formatCount(chosen.length)} {chosen.length === 1 ? "pasta" : "pastas"} (
-              {formatBytes(total)}) para a lixeira?
-            </p>
+            <p className="text-sm">{m.confirm(chosen.length, formatCount(chosen.length), formatBytes(total))}</p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -164,7 +160,7 @@ export function CleanList({ version }: Props) {
                 disabled={busy}
                 className="btn btn-secundario rounded-xl px-4 py-2 text-sm"
               >
-                Cancelar
+                {m.cancel}
               </button>
               <button
                 type="button"
@@ -172,7 +168,7 @@ export function CleanList({ version }: Props) {
                 disabled={busy}
                 className="btn btn-primario rounded-xl px-4 py-2 text-sm"
               >
-                {busy ? "Limpando…" : "Limpar"}
+                {busy ? m.cleaning : m.clean}
               </button>
             </div>
           </div>
@@ -183,7 +179,7 @@ export function CleanList({ version }: Props) {
             disabled={chosen.length === 0 || busy}
             className="btn btn-primario rounded-xl px-4 py-2.5 text-sm"
           >
-            Limpar selecionados
+            {m.cleanSelected}
           </button>
         )}
       </div>

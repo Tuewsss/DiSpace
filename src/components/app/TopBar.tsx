@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
 import logo from "../../assets/logo.svg";
 import logoCreme from "../../assets/logo-creme.svg";
+import { useT } from "../../i18n";
 import { useThemeStore } from "../../store/themeStore";
 
 interface Props {
@@ -42,6 +43,7 @@ export function TopBar({ left, right }: Props) {
 
 /** Minimize, maximize/restore and close, in the Windows layout but with the app's colors. */
 function WindowButtons() {
+  const t = useT();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -58,8 +60,8 @@ function WindowButtons() {
     <div className="relative z-[60] flex h-full self-stretch">
       <button
         type="button"
-        aria-label="Minimizar"
-        title="Minimizar"
+        aria-label={t.window.minimize}
+        title={t.window.minimize}
         onClick={() => void getCurrentWindow().minimize()}
         className={`${button} hover:bg-areia-forte hover:text-argila`}
       >
@@ -67,8 +69,8 @@ function WindowButtons() {
       </button>
       <button
         type="button"
-        aria-label={maximized ? "Restaurar" : "Maximizar"}
-        title={maximized ? "Restaurar" : "Maximizar"}
+        aria-label={maximized ? t.window.restore : t.window.maximize}
+        title={maximized ? t.window.restore : t.window.maximize}
         onClick={() => void getCurrentWindow().toggleMaximize()}
         className={`${button} hover:bg-areia-forte hover:text-argila`}
       >
@@ -80,8 +82,8 @@ function WindowButtons() {
       </button>
       <button
         type="button"
-        aria-label="Fechar"
-        title="Fechar"
+        aria-label={t.common.close}
+        title={t.common.close}
         onClick={() => void getCurrentWindow().close()}
         className={`${button} hover:bg-destaque hover:text-sobre-destaque`}
       >

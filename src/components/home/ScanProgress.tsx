@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check } from "lucide-react";
+import { useT } from "../../i18n";
 import type { ScanEvent } from "../../lib/api";
 import { formatBytes, formatClock, formatCount, shortenPath } from "../../lib/format";
 import { overlayOpen } from "../../lib/keys";
@@ -18,21 +19,23 @@ interface Props {
 
 /** The scanning screen: a centered card with both phases, progress, counters and current path. */
 export function ScanProgress({ label, event, lastScanning }: Props) {
+  const t = useT();
+  const m = t.scanning;
   const finalizing = event?.phase === "finalizing";
 
   let percent: number | null = null; // null = indeterminate bar, no number
   let summary: string;
   if (event?.phase === "finalizing") {
     percent = event.total > 0 ? (event.done / event.total) * 100 : 100;
-    summary = `${formatCount(event.done)} de ${formatCount(event.total)} pastas organizadas`;
+    summary = m.foldersOrganized(formatCount(event.done), formatCount(event.total));
   } else if (lastScanning === null) {
-    summary = "Preparando a leitura…";
+    summary = m.preparing;
   } else if (lastScanning.bytesTotal !== null && lastScanning.bytesTotal > 0) {
     // Never 100% while reading: the second phase still has to run.
     percent = Math.min(99, (lastScanning.bytesSeen / lastScanning.bytesTotal) * 100);
-    summary = `${formatBytes(lastScanning.bytesSeen)} lidos de ${formatBytes(lastScanning.bytesTotal)} usados no disco`;
+    summary = m.readOfUsed(formatBytes(lastScanning.bytesSeen), formatBytes(lastScanning.bytesTotal));
   } else {
-    summary = `${formatBytes(lastScanning.bytesSeen)} lidos até agora`;
+    summary = m.readSoFar(formatBytes(lastScanning.bytesSeen));
   }
 
   const currentPath = lastScanning?.currentPath ?? "";
@@ -40,19 +43,19 @@ export function ScanProgress({ label, event, lastScanning }: Props) {
   return (
     <main className="flex flex-1 items-center justify-center overflow-auto p-10">
       <section
-        aria-label="Progresso do escaneamento"
+        aria-label={m.region}
         className="flex w-full max-w-[680px] flex-col gap-7 rounded-3xl border border-areia-borda bg-papel-claro p-10 shadow-flutuante"
       >
-        <ol className="flex items-center gap-3" aria-label="Fases">
-          <Phase state={finalizing ? "done" : "active"}>1. Lendo arquivos</Phase>
+        <ol className="flex items-center gap-3" aria-label={m.phases}>
+          <Phase state={finalizing ? "done" : "active"}>{m.phaseReading}</Phase>
           <li aria-hidden className="h-0.5 w-6 bg-areia-forte" />
-          <Phase state={finalizing ? "active" : "waiting"}>2. Organizando resultados</Phase>
+          <Phase state={finalizing ? "active" : "waiting"}>{m.phaseOrganizing}</Phase>
         </ol>
 
         <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-6">
             <h1 className="min-w-0 truncate font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em]">
-              {finalizing ? "Organizando" : "Escaneando"} {label}
+              {finalizing ? m.titleOrganizing(label) : m.titleReading(label)}
             </h1>
             {percent !== null && (
               <span className="shrink-0 font-mono text-[28px] text-destaque">{Math.floor(percent)}%</span>
@@ -65,7 +68,7 @@ export function ScanProgress({ label, event, lastScanning }: Props) {
 
         <div
           role="progressbar"
-          aria-label={finalizing ? "Organizando resultados" : "Lendo arquivos"}
+          aria-label={finalizing ? m.barOrganizing : m.barReading}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent === null ? undefined : Math.floor(percent)}
@@ -82,21 +85,15 @@ export function ScanProgress({ label, event, lastScanning }: Props) {
         </div>
 
         <dl className="grid grid-cols-3 gap-3">
-          <Counter label="Arquivos" value={lastScanning?.files ?? 0} />
-          <Counter label="Pastas" value={lastScanning?.dirs ?? 0} />
-          <Counter
-            label="Sem acesso"
-            value={lastScanning?.skipped ?? 0}
-            hint="Pastas que o Windows não deixou ler, atalhos de pasta (junctions) e erros de leitura"
-          />
+          <Counter label={m.files} value={lastScanning?.files ?? 0} />
+          <Counter label={m.folders} value={lastScanning?.dirs ?? 0} />
+          <Counter label={m.skipped} value={lastScanning?.skipped ?? 0} hint={m.skippedHint} />
         </dl>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-argila-suave">{finalizing ? "Agora" : "Lendo agora"}</span>
+          <span className="text-xs font-semibold text-argila-suave">{finalizing ? m.now : m.readingNow}</span>
           {finalizing ? (
-            <p className="rounded-[10px] bg-papel px-3.5 py-2.5 text-[13px] text-argila-media">
-              Somando os tamanhos de cada pasta para montar o mapa.
-            </p>
+            <p className="rounded-[10px] bg-papel px-3.5 py-2.5 text-[13px] text-argila-media">{m.summing}</p>
           ) : (
             <p
               className="truncate rounded-[10px] bg-papel px-3.5 py-2.5 font-mono text-[13px]"
@@ -140,6 +137,7 @@ function Counter({ label, value, hint }: { label: string; value: number; hint?: 
 
 /** Top bar actions while scanning: stopwatch and "Cancelar". */
 export function ScanActions() {
+  const t = useT();
   const startedAt = useScanStore((s) => s.scanStartedAt);
   const scanId = useScanStore((s) => s.scanId);
   const cancelScan = useScanStore((s) => s.cancelScan);
@@ -169,17 +167,17 @@ export function ScanActions() {
 
   return (
     <div className="flex items-center gap-3.5">
-      <span className="font-mono text-[13px] tabular-nums text-argila-media" aria-label="Tempo decorrido">
+      <span className="font-mono text-[13px] tabular-nums text-argila-media" aria-label={t.scanning.elapsed}>
         {formatClock(startedAt === null ? 0 : now - startedAt)}
       </span>
       <button
         type="button"
         onClick={cancel}
         disabled={scanId === null || cancelling}
-        title="Cancelar (Esc)"
+        title={t.scanning.cancelTitle}
         className="btn btn-aviso rounded-[10px] px-4 py-1.5 text-sm"
       >
-        {cancelling ? "Cancelando…" : "Cancelar"}
+        {cancelling ? t.scanning.cancelling : t.scanning.cancel}
       </button>
     </div>
   );

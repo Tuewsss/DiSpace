@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy, FolderOpen, PackageX, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
+import { useT } from "../../i18n";
 import type { EntryKind, NodeId } from "../../lib/api";
 
 /** The item a context menu or a trash confirmation is about. */
@@ -26,6 +27,7 @@ interface Props {
 
 /** Right-click menu. Closes on Escape, on any click outside, on scroll and on window blur. */
 export function ContextMenu({ x, y, item, onReveal, onCopyPath, onRescan, onUninstall, onTrash, onClose }: Props) {
+  const m = useT().contextMenu;
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -79,25 +81,25 @@ export function ContextMenu({ x, y, item, onReveal, onCopyPath, onRescan, onUnin
       <div className="truncate px-2.5 pb-1.5 pt-1 text-xs font-semibold text-argila-suave" title={item.name}>
         {item.name}
       </div>
-      <MenuItem icon={FolderOpen} label="Abrir no Explorer" onClick={run(onReveal)} />
-      <MenuItem icon={Copy} label="Copiar caminho" onClick={run(onCopyPath)} />
+      <MenuItem icon={FolderOpen} label={m.reveal} onClick={run(onReveal)} />
+      <MenuItem icon={Copy} label={m.copyPath} onClick={run(onCopyPath)} />
       <MenuItem
         icon={RefreshCw}
-        label="Re-escanear esta pasta"
+        label={m.rescan}
         onClick={run(onRescan)}
         disabled={!isDir}
-        hint={isDir ? undefined : "Só para pastas"}
+        hint={isDir ? undefined : m.foldersOnly}
       />
       <div className="mx-1 my-1 border-t border-areia" />
-      {item.canUninstall && <MenuItem icon={PackageX} label="Desinstalar…" onClick={run(onUninstall)} />}
+      {item.canUninstall && <MenuItem icon={PackageX} label={m.uninstall} onClick={run(onUninstall)} />}
       <MenuItem
         icon={Trash2}
-        label="Mover para a lixeira…"
+        label={m.trash}
         shortcut={trashable ? "Del" : undefined}
         onClick={run(onTrash)}
         disabled={!trashable}
         danger
-        hint={trashable ? undefined : "Atalhos de pasta e itens não lidos não são removidos"}
+        hint={trashable ? undefined : m.notTrashable}
       />
     </div>
   );

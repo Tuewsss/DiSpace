@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
+import { useT } from "../../i18n";
 import { useScanStore } from "../../store/scanStore";
 
 /**
@@ -7,6 +8,7 @@ import { useScanStore } from "../../store/scanStore";
  * (also with Ctrl+F). While open, the side panel shows the results; Esc or × closes it.
  */
 export function SearchBox() {
+  const m = useT().search;
   const search = useScanStore((s) => s.search);
   const setSearch = useScanStore((s) => s.setSearch);
   const input = useRef<HTMLInputElement>(null);
@@ -25,8 +27,8 @@ export function SearchBox() {
       <button
         type="button"
         onClick={() => setSearch("")}
-        title="Buscar por nome (Ctrl+F)"
-        aria-label="Buscar por nome"
+        title={m.openTitle}
+        aria-label={m.open}
         className="btn grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-argila-media hover:bg-areia"
       >
         <Search size={16} strokeWidth={2} aria-hidden />
@@ -49,16 +51,16 @@ export function SearchBox() {
             setSearch(null);
           }
         }}
-        placeholder="Buscar em toda a análise"
-        aria-label="Buscar por nome em toda a análise"
+        placeholder={m.placeholder}
+        aria-label={m.input}
         spellCheck={false}
         className="min-w-0 flex-1 bg-transparent text-sm text-argila outline-none placeholder:text-argila-suave [&::-webkit-search-cancel-button]:hidden"
       />
       <button
         type="button"
         onClick={() => setSearch(null)}
-        title="Fechar a busca (Esc)"
-        aria-label="Fechar a busca"
+        title={m.closeTitle}
+        aria-label={m.close}
         className="btn grid h-6 w-6 shrink-0 place-items-center rounded-md text-argila-suave hover:bg-areia"
       >
         <X size={14} strokeWidth={2} aria-hidden />

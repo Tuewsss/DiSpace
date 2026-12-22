@@ -1,15 +1,7 @@
 import { Disc, HardDrive, MemoryStick, Network, Usb } from "lucide-react";
+import { useT, type Messages } from "../../i18n";
 import type { DriveInfo, DriveKind } from "../../lib/api";
 import { formatBytesShort } from "../../lib/format";
-
-const KIND_LABEL: Record<DriveKind, string> = {
-  fixed: "Disco local",
-  removable: "Removível",
-  network: "Rede",
-  optical: "Óptico",
-  ramDisk: "Disco de RAM",
-  unknown: "Disco",
-};
 
 const KIND_ICON: Record<DriveKind, typeof HardDrive> = {
   fixed: HardDrive,
@@ -32,8 +24,9 @@ export function scanLabel(path: string): string {
 }
 
 /** "SSD · NTFS", "Removível · FAT32"... */
-function driveDetail(d: DriveInfo): string {
-  const media = d.media === "ssd" ? "SSD" : d.media === "hdd" ? "HD" : d.kind === "fixed" ? null : KIND_LABEL[d.kind];
+function driveDetail(t: Messages, d: DriveInfo): string {
+  const media =
+    d.media === "ssd" ? "SSD" : d.media === "hdd" ? t.drives.hdd : d.kind === "fixed" ? null : t.drives.kind[d.kind];
   return [media, d.fileSystem].filter((s) => s !== null && s !== "").join(" · ");
 }
 
@@ -46,8 +39,9 @@ interface Props {
 }
 
 export function DriveSelector({ drives, selected, onSelect, onScan }: Props) {
+  const t = useT();
   return (
-    <ul className="flex w-full max-w-[760px] flex-wrap justify-center gap-5" aria-label="Discos">
+    <ul className="flex w-full max-w-[760px] flex-wrap justify-center gap-5" aria-label={t.drives.list}>
       {drives.map((d) => {
         const used = d.totalBytes - d.freeBytes;
         const pct = d.totalBytes > 0 ? (used / d.totalBytes) * 100 : 0;
@@ -76,21 +70,21 @@ export function DriveSelector({ drives, selected, onSelect, onScan }: Props) {
                   </div>
                   <div className="min-w-0">
                     <div className="truncate font-display text-xl font-bold tracking-[-0.01em]">
-                      {d.label || KIND_LABEL[d.kind]} ({driveLetter(d.path)})
+                      {d.label || t.drives.kind[d.kind]} ({driveLetter(d.path)})
                     </div>
-                    <div className="text-[13px] text-argila-suave">{driveDetail(d)}</div>
+                    <div className="text-[13px] text-argila-suave">{driveDetail(t, d)}</div>
                   </div>
                 </div>
                 {d.isSystem && (
                   <span className="shrink-0 rounded-full bg-selo-fundo px-2.5 py-1 text-xs font-semibold text-selo-texto">
-                    Sistema
+                    {t.drives.system}
                   </span>
                 )}
               </div>
               <div
                 className="h-2.5 w-full overflow-hidden rounded-full bg-areia"
                 role="progressbar"
-                aria-label="Espaço usado"
+                aria-label={t.drives.usedSpace}
                 aria-valuenow={Math.round(pct)}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -101,10 +95,8 @@ export function DriveSelector({ drives, selected, onSelect, onScan }: Props) {
                 />
               </div>
               <div className="flex w-full justify-between gap-2 whitespace-nowrap font-mono text-[13px] text-argila-media">
-                <span>{formatBytesShort(used)} usados</span>
-                <span>
-                  {formatBytesShort(d.freeBytes)} livres de {formatBytesShort(d.totalBytes)}
-                </span>
+                <span>{t.drives.used(formatBytesShort(used))}</span>
+                <span>{t.drives.freeOf(formatBytesShort(d.freeBytes), formatBytesShort(d.totalBytes))}</span>
               </div>
             </button>
           </li>

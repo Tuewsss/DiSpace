@@ -9,6 +9,8 @@ import { ShortcutsDialog } from "./components/dialogs/ShortcutsDialog";
 import { UpdateBanner } from "./components/app/UpdateBanner";
 import { isBrowserShortcut, isTyping, overlayOpen } from "./lib/keys";
 import { DrivePill, TopBar } from "./components/app/TopBar";
+import { useLangStore, useT } from "./i18n";
+import { setBackendLanguage } from "./lib/api";
 import { formatBytesShort, formatCount, formatDuration } from "./lib/format";
 import { useScanStore } from "./store/scanStore";
 import { useUpdateStore } from "./store/updateStore";
@@ -16,13 +18,8 @@ import { useUpdateStore } from "./store/updateStore";
 /** Delay before the automatic update check, so it never competes with the app opening. */
 const UPDATE_CHECK_DELAY_MS = 3000;
 
-/** Footer hint of each screen. */
-const HINT = {
-  home: "Dica: rodar como administrador permite ler pastas protegidas do sistema.",
-  scanning: "Atalhos e junctions do Windows são pulados para evitar loops. Esc cancela.",
-} as const;
-
 export default function App() {
+  const t = useT();
   const { drives, loadDrives, scanRunning, scanPath, scanEvent, lastScanning, startScan, goHome, result, notice } =
     useScanStore(
       useShallow((s) => ({
@@ -45,6 +42,17 @@ export default function App() {
   useEffect(() => {
     void loadDrives();
   }, [loadDrives]);
+
+  // The back end speaks the same language: its errors and recognized names ("Windows system").
+  // On a switch it recognizes the open result again, and the screen loads it in the new language.
+  const lang = useLangStore((s) => s.lang);
+  useEffect(() => {
+    setBackendLanguage(lang)
+      .then((changed) => {
+        if (changed) void useScanStore.getState().reload();
+      })
+      .catch(() => undefined);
+  }, [lang]);
 
   // Look for a new version once, shortly after opening (unless turned off in the settings).
   useEffect(() => {
@@ -90,16 +98,16 @@ export default function App() {
           left={
             <>
               {pill !== null && (
-                <DrivePill onClick={goHome} title="Voltar ao início para escolher outro disco ou pasta">
+                <DrivePill onClick={goHome} title={t.app.backHome}>
                   {pill}
                 </DrivePill>
               )}
               {result !== null && (
                 <span
                   className="rounded-full bg-selo-fundo px-3 py-1 text-[13px] font-semibold text-selo-texto"
-                  title={`${formatCount(result.files)} arquivos e ${formatCount(result.dirs)} pastas lidos`}
+                  title={t.app.itemsRead(formatCount(result.files), formatCount(result.dirs))}
                 >
-                  Concluído em {formatDuration(result.elapsedMs)}
+                  {t.app.doneIn(formatDuration(result.elapsedMs))}
                 </span>
               )}
             </>
@@ -112,7 +120,7 @@ export default function App() {
                 disabled={scanPath === null}
                 className="btn btn-primario rounded-xl px-4 py-2 text-sm"
               >
-                Escanear de novo
+                {t.app.rescan}
               </button>
               <SettingsMenu />
             </>
@@ -131,7 +139,7 @@ export default function App() {
 
       {screen !== "result" && (
         <footer className="flex h-9 shrink-0 items-center justify-center border-t border-areia-borda text-xs text-argila-suave">
-          {HINT[screen]}
+          {screen === "home" ? t.app.hintHome : t.app.hintScanning}
         </footer>
       )}
 

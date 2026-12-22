@@ -1,7 +1,7 @@
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { Copy, TriangleAlert } from "lucide-react";
 import type { DuplicateGroup, NodeId, NodeInfo } from "../../lib/api";
-import { CATEGORY_LABEL } from "../../lib/colors";
+import { useT } from "../../i18n";
 import { formatBytes, formatCount, formatDate, formatDuration, sentence, shortenPath } from "../../lib/format";
 import { useScanStore, type DuplicatesJob } from "../../store/scanStore";
 import { itemColor, ListMessage } from "./FileList";
@@ -33,6 +33,7 @@ export function DuplicatesList(props: Props) {
   const job = useScanStore((s) => s.duplicates);
   const start = useScanStore((s) => s.startDuplicates);
   const prune = useScanStore((s) => s.pruneDuplicates);
+  const m = useT().duplicates;
 
   // Files deleted since the search (here or in another tab) leave the list.
   useEffect(() => {
@@ -48,7 +49,7 @@ export function DuplicatesList(props: Props) {
     return (
       <Intro>
         <button type="button" onClick={searchHere} className="btn btn-primario self-start rounded-xl px-3.5 py-1.5 text-sm">
-          Procurar em {folderName}
+          {m.searchIn(folderName)}
         </button>
       </Intro>
     );
@@ -59,12 +60,10 @@ export function DuplicatesList(props: Props) {
       <Intro>
         <p role={event?.phase === "error" ? "alert" : "status"} className="m-0 flex items-start gap-2 text-xs text-selo-texto">
           {event?.phase === "error" && <TriangleAlert size={14} strokeWidth={2} aria-hidden className="mt-px shrink-0" />}
-          {event?.phase === "error"
-            ? sentence(`Não deu para procurar: ${event.message}`)
-            : "Busca cancelada. Nada foi apagado."}
+          {event?.phase === "error" ? sentence(m.failed(event.message)) : m.cancelled}
         </p>
         <button type="button" onClick={searchHere} className="btn btn-primario self-start rounded-xl px-3.5 py-1.5 text-sm">
-          Procurar em {folderName}
+          {m.searchIn(folderName)}
         </button>
       </Intro>
     );
@@ -75,33 +74,29 @@ export function DuplicatesList(props: Props) {
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-areia px-[18px] py-3">
         <div className="flex items-baseline justify-between gap-3">
           <span className="font-display text-base font-extrabold">
-            {event.groupCount === 0 ? "Nenhuma cópia" : `${formatBytes(event.wasted)} em cópias`}
+            {event.groupCount === 0 ? m.noCopies : m.wasted(formatBytes(event.wasted))}
           </span>
           <span className="shrink-0 text-xs text-argila-suave">
-            {event.groupCount > 0 &&
-              `${formatCount(event.groupCount)} ${event.groupCount === 1 ? "arquivo repetido" : "arquivos repetidos"}`}
+            {event.groupCount > 0 && m.groups(event.groupCount, formatCount(event.groupCount))}
           </span>
         </div>
         <p className="m-0 text-xs text-argila-suave">
-          Em <span className="font-mono">{shortenPath(job.folderPath, 40)}</span>.{" "}
-          {event.groupCount > 0 && "O primeiro de cada grupo é o mais antigo. Apague as cópias que sobram com o botão direito."}
+          {m.in} <span className="font-mono">{shortenPath(job.folderPath, 40)}</span>.{" "}
+          {event.groupCount > 0 && m.resultHint}
         </p>
         {event.groupCount > event.groups.length && (
-          <p className="m-0 text-xs text-argila-suave">Mostrando os {formatCount(event.groups.length)} que mais ocupam.</p>
+          <p className="m-0 text-xs text-argila-suave">{m.showing(formatCount(event.groups.length))}</p>
         )}
         <button
           type="button"
           onClick={searchHere}
           className="btn self-start rounded-[8px] px-2 py-1 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
         >
-          {elsewhere ? `Procurar em ${folderName}` : "Procurar de novo"}
+          {elsewhere ? m.searchIn(folderName) : m.searchAgain}
         </button>
       </div>
       {event.groups.length === 0 ? (
-        <ListMessage>
-          Nenhum arquivo de 1 MB ou mais aparece duas vezes aqui. Arquivos de programas, jogos, caches e do Windows não
-          entram na busca.
-        </ListMessage>
+        <ListMessage>{m.none}</ListMessage>
       ) : (
         <Groups groups={event.groups} {...props} />
       )}
@@ -111,21 +106,15 @@ export function DuplicatesList(props: Props) {
 
 /** What the tab does, before the first search (and after a failed one). */
 function Intro({ children }: { children: ReactNode }) {
+  const m = useT().duplicates;
   return (
     <div className="flex flex-col gap-3 px-[18px] py-4">
       <span className="flex items-center gap-2 font-semibold">
         <Copy size={15} strokeWidth={2} aria-hidden className="shrink-0 text-argila-media" />
-        Arquivos duplicados
+        {m.title}
       </span>
-      <p className="m-0 text-xs text-argila-media">
-        Procura, na pasta aberta e dentro dela, arquivos de 1 MB ou mais com exatamente o mesmo conteúdo, mesmo com
-        nomes diferentes. Arquivos de programas, jogos, caches e do Windows ficam de fora, porque apagar uma cópia ali
-        quebraria o programa.
-      </p>
-      <p className="m-0 text-xs text-argila-suave">
-        O DiSpace precisa ler os arquivos para comparar, então pode levar alguns minutos numa pasta grande. Nada é
-        apagado sem você pedir.
-      </p>
+      <p className="m-0 text-xs text-argila-media">{m.intro}</p>
+      <p className="m-0 text-xs text-argila-suave">{m.introNote}</p>
       {children}
     </div>
   );
@@ -133,21 +122,23 @@ function Intro({ children }: { children: ReactNode }) {
 
 function Progress({ job }: { job: DuplicatesJob }) {
   const cancel = useScanStore((s) => s.cancelDuplicates);
+  const t = useT();
+  const m = t.duplicates;
   const event = job.event;
-  let text = "Listando os arquivos do mesmo tamanho…";
+  let text = m.listing;
   let fraction: number | null = null;
   if (event?.phase === "comparing") {
-    text = `Comparando o começo dos arquivos: ${formatCount(event.done)} de ${formatCount(event.total)}`;
+    text = m.comparing(formatCount(event.done), formatCount(event.total));
     fraction = event.total > 0 ? event.done / event.total : null;
   } else if (event?.phase === "checking") {
-    text = `Conferindo os parecidos: ${formatBytes(event.doneBytes)} de ${formatBytes(event.totalBytes)}`;
+    text = m.checking(formatBytes(event.doneBytes), formatBytes(event.totalBytes));
     fraction = event.totalBytes > 0 ? event.doneBytes / event.totalBytes : null;
   }
   return (
     <div role="status" className="flex flex-col gap-2.5 px-[18px] py-4">
       <span className="flex items-center gap-2 font-semibold">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-destaque motion-safe:animate-pulse" />
-        Procurando duplicados
+        {m.searching}
       </span>
       <span className="font-mono text-xs text-argila-suave">{shortenPath(job.folderPath, 44)}</span>
       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-areia">
@@ -164,7 +155,7 @@ function Progress({ job }: { job: DuplicatesJob }) {
         disabled={job.searchId === null}
         className="btn btn-aviso self-start rounded-[9px] px-3 py-1 text-xs"
       >
-        Cancelar
+        {t.scanning.cancel}
       </button>
     </div>
   );
@@ -172,10 +163,12 @@ function Progress({ job }: { job: DuplicatesJob }) {
 
 function Groups({ groups, folderPath, selectedId, onSelect, onOpen, onContextMenu }: Props & { groups: DuplicateGroup[] }) {
   const hover = useHoverCard();
+  const t = useT();
+  const m = t.duplicates;
   return (
     <>
       {hover.card}
-      <ul className="min-h-0 flex-1 overflow-auto" aria-label="Arquivos duplicados">
+      <ul className="min-h-0 flex-1 overflow-auto" aria-label={m.title}>
       {groups.map((group) => {
         const first = group.files[0];
         const copies = group.files.length;
@@ -186,11 +179,11 @@ function Groups({ groups, folderPath, selectedId, onSelect, onOpen, onContextMen
                 {first.node.name}
               </span>
               <span className="shrink-0 font-mono text-xs text-selo-texto">
-                {formatBytes(group.size * (copies - 1))} a mais
+                {m.extra(formatBytes(group.size * (copies - 1)))}
               </span>
             </div>
             <span className="block px-[18px] text-[11px] text-argila-suave">
-              {copies} cópias de {formatBytes(group.size)} · {CATEGORY_LABEL[first.node.category]}
+              {m.copiesOf(copies, formatBytes(group.size), t.categories[first.node.category])}
             </span>
             <ul className="mt-1 flex flex-col">
               {group.files.map(({ node, folder }, index) => {
@@ -212,9 +205,9 @@ function Groups({ groups, folderPath, selectedId, onSelect, onOpen, onContextMen
                       title: node.name,
                       path: folder,
                       lines: [
-                        node.modified !== null ? `Modificado em ${formatDate(node.modified)}` : null,
-                        index === 0 ? "A cópia mais antiga" : null,
-                        "Duplo clique abre a pasta · botão direito manda para a Lixeira",
+                        node.modified !== null ? t.lists.modified(formatDate(node.modified)) : null,
+                        index === 0 ? m.oldestCopy : null,
+                        m.rowHint,
                       ],
                     })}
                     className={`flex cursor-default items-center gap-2 py-1 pl-[26px] pr-[18px] text-xs ${
@@ -227,7 +220,7 @@ function Groups({ groups, folderPath, selectedId, onSelect, onOpen, onContextMen
                       {node.name !== first.node.name && <span className="text-argila"> · {node.name}</span>}
                     </span>
                     <span className="shrink-0 text-argila-suave">
-                      {index === 0 ? "mais antigo" : node.modified !== null ? formatDate(node.modified) : ""}
+                      {index === 0 ? m.oldest : node.modified !== null ? formatDate(node.modified) : ""}
                     </span>
                   </li>
                 );

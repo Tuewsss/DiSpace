@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PackageX } from "lucide-react";
+import { useT } from "../../i18n";
 import { formatBytes, sentence } from "../../lib/format";
 import type { ItemRef } from "../browser/ContextMenu";
 
@@ -18,6 +19,7 @@ export function ConfirmUninstall({ item, onConfirm, onDone, onCancel }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const m = useT().uninstall;
 
   useEffect(() => {
     cancelRef.current?.focus();
@@ -60,7 +62,7 @@ export function ConfirmUninstall({ item, onConfirm, onDone, onCancel }: Props) {
             <PackageX size={22} strokeWidth={2} aria-hidden />
           </div>
           <h2 id="uninstall-title" className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-            Desinstalar?
+            {m.title}
           </h2>
         </div>
 
@@ -70,14 +72,12 @@ export function ConfirmUninstall({ item, onConfirm, onDone, onCancel }: Props) {
         </div>
 
         <p id="uninstall-note" className="text-argila-media">
-          O desinstalador do programa vai abrir (a Steam, no caso de jogos da Steam). Siga os passos dele; o
-          Windows pode pedir permissão de administrador. Quando terminar, re-escaneie a pasta para ver o espaço
-          liberado.
+          {m.note}
         </p>
 
         {error !== null && (
           <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-3 text-sm text-selo-texto">
-            {sentence(`Não deu para desinstalar: ${error}`)}
+            {sentence(m.failed(error))}
           </p>
         )}
 
@@ -89,7 +89,7 @@ export function ConfirmUninstall({ item, onConfirm, onDone, onCancel }: Props) {
             disabled={busy}
             className="btn btn-secundario rounded-xl px-[22px] py-[11px]"
           >
-            Cancelar
+            {m.cancel}
           </button>
           <button
             type="button"
@@ -97,7 +97,7 @@ export function ConfirmUninstall({ item, onConfirm, onDone, onCancel }: Props) {
             disabled={busy}
             className="btn btn-primario rounded-xl px-[22px] py-[13px]"
           >
-            {busy ? "Abrindo…" : "Abrir desinstalador"}
+            {busy ? m.opening : m.open}
           </button>
         </div>
       </div>

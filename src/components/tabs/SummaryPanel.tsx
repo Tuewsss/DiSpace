@@ -10,6 +10,7 @@ import {
   type SummaryGroup,
   type SummaryItem,
 } from "../../lib/api";
+import { useT } from "../../i18n";
 import { CATEGORY_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, formatDateTime, formatDelta, formatPercent, sentence } from "../../lib/format";
 import { useLoad } from "../../lib/useLoad";
@@ -21,8 +22,8 @@ import { KnownIcon } from "../common/KnownIcon";
 interface Part {
   id: string;
   title: string;
-  /** "3 jogos": what `count` counts, in singular and plural. */
-  unit: [string, string];
+  /** "3 jogos": what `count` counts, for that count. */
+  unit: (count: number) => string;
   /** What the part is, when the title alone is not enough. */
   hint?: string;
   color: string;
@@ -44,58 +45,59 @@ interface Props {
 /** The whole scan at a glance: games, apps, Windows, the user's files and what can go now. */
 export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders, onOpen }: Props) {
   const { data: summary, error } = useLoad(() => getSummary(), [version]);
+  const m = useT().summary;
 
-  if (error !== null) return <ListMessage error>{sentence(`Não deu para montar o resumo: ${error}`)}</ListMessage>;
-  if (summary === null) return <ListMessage>Montando o resumo…</ListMessage>;
+  if (error !== null) return <ListMessage error>{sentence(m.failed(error))}</ListMessage>;
+  if (summary === null) return <ListMessage>{m.loading}</ListMessage>;
 
   const { total } = summary;
   const all: Part[] = [
     {
       id: "games",
-      title: "Jogos",
-      unit: ["jogo", "jogos"],
+      title: m.games,
+      unit: m.gameUnit,
       color: CATEGORY_COLOR.video,
       group: summary.games,
-      action: { label: "Ver jogos", run: () => onShowKnown("game") },
+      action: { label: m.seeGames, run: () => onShowKnown("game") },
     },
     {
       id: "apps",
-      title: "Apps",
-      unit: ["app", "apps"],
-      hint: "Programas e lojas de jogos, sem os jogos e caches que estão dentro deles.",
+      title: m.apps,
+      unit: m.appUnit,
+      hint: m.appsHint,
       color: CATEGORY_COLOR.appData,
       group: summary.apps,
-      action: { label: "Ver apps", run: () => onShowKnown("app") },
+      action: { label: m.seeApps, run: () => onShowKnown("app") },
     },
     {
       id: "system",
-      title: "Sistema",
-      unit: ["item", "itens"],
-      hint: "Partes do Windows que o DiSpace não deixa apagar.",
+      title: m.system,
+      unit: m.itemUnit,
+      hint: m.systemHint,
       color: CATEGORY_COLOR.system,
       group: summary.system,
-      action: { label: "Ver sistema", run: () => onShowKnown("system") },
+      action: { label: m.seeSystem, run: () => onShowKnown("system") },
     },
     {
       id: "personal",
-      title: "Seus arquivos",
-      unit: ["pasta", "pastas"],
-      hint: "Sua pasta de usuário (Documentos, Downloads, Vídeos…), sem o AppData dos programas.",
+      title: m.personal,
+      unit: m.folderUnit,
+      hint: m.personalHint,
       color: CATEGORY_COLOR.document,
       group: summary.personal,
       action: {
-        label: "Abrir pasta",
+        label: m.openFolder,
         run: () => (summary.homeId !== null ? onOpen(summary.homeId) : onShowFolders()),
       },
     },
     {
       id: "other",
-      title: "Outros",
-      unit: ["item", "itens"],
-      hint: "Pastas que o DiSpace não reconheceu. Veja as maiores na visão de pastas.",
+      title: m.other,
+      unit: m.itemUnit,
+      hint: m.otherHint,
       color: CATEGORY_COLOR.other,
       group: { bytes: summary.other, count: 0, top: [] },
-      action: { label: "Ver pastas", run: onShowFolders },
+      action: { label: m.seeFolders, run: onShowFolders },
     },
   ];
   const parts = all.filter((part) => part.group.bytes > 0);
@@ -105,7 +107,7 @@ export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders,
       <div className="flex shrink-0 flex-col gap-2.5 border-b border-areia px-[18px] py-3.5">
         <div className="flex items-baseline justify-between gap-3">
           <span className="font-display text-xl font-extrabold tracking-[-0.01em]">{formatBytes(total)}</span>
-          <span className="text-xs text-argila-suave">em toda a análise</span>
+          <span className="text-xs text-argila-suave">{m.wholeScan}</span>
         </div>
         <Bar parts={parts} total={total} />
       </div>
@@ -114,9 +116,9 @@ export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders,
         <Freeable summary={summary} onShowClean={onShowClean} />
         <GrowthCard version={version} onOpen={onOpen} />
         {parts.length === 0 ? (
-          <ListMessage>Nada ocupa espaço nesta análise.</ListMessage>
+          <ListMessage>{m.nothing}</ListMessage>
         ) : (
-          <ul aria-label="Resumo">
+          <ul aria-label={m.list}>
             {parts.map((part) => (
               <PartCard key={part.id} part={part} total={total} onOpen={onOpen} />
             ))}
@@ -126,9 +128,8 @@ export function SummaryPanel({ version, onShowKnown, onShowClean, onShowFolders,
           <p className="flex gap-2.5 px-[18px] py-4 text-xs leading-relaxed text-argila-suave">
             <Link2 size={14} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
             <span>
-              <span className="font-semibold text-argila-media">{formatBytes(summary.hardlinks)} de hardlinks</span>{" "}
-              contados uma vez só. São arquivos com mais de um nome (o Windows usa muito, no WinSxS): o espaço é
-              ocupado uma vez, mas o Explorer soma de novo em cada nome.
+              <span className="font-semibold text-argila-media">{m.hardlinks(formatBytes(summary.hardlinks))}</span>{" "}
+              {m.hardlinksText}
             </span>
           </p>
         )}
@@ -156,22 +157,22 @@ function Bar({ parts, total }: { parts: Part[]; total: number }) {
 /** "Dá para liberar agora": the safe caches, with a shortcut to the "Limpar" tab. */
 function Freeable({ summary, onShowClean }: { summary: Summary; onShowClean: () => void }) {
   const { freeable, caution } = summary;
+  const m = useT().summary;
   if (freeable.bytes === 0 && caution.bytes === 0) return null;
   return (
     <section className="m-3.5 flex flex-col gap-2 rounded-[14px] bg-selo-fundo px-4 py-3.5 text-selo-texto">
       <div className="flex items-center gap-2">
         <Sparkles size={16} strokeWidth={2} aria-hidden className="shrink-0" />
         <span className="font-display text-base font-extrabold">
-          {freeable.bytes > 0 ? `Dá para liberar ${formatBytes(freeable.bytes)} agora` : "Nenhum cache seguro"}
+          {freeable.bytes > 0 ? m.canFreeNow(formatBytes(freeable.bytes)) : m.noSafeCache}
         </span>
       </div>
       <p className="text-xs">
-        {freeable.bytes > 0 &&
-          `${formatCount(freeable.count)} ${freeable.count === 1 ? "cache que o programa recria" : "caches que os programas recriam"}. `}
-        {caution.bytes > 0 && `Mais ${formatBytes(caution.bytes)} com cuidado.`}
+        {freeable.bytes > 0 && m.caches(freeable.count, formatCount(freeable.count))}
+        {caution.bytes > 0 && m.caution(formatBytes(caution.bytes))}
       </p>
       <button type="button" onClick={onShowClean} className="btn btn-primario self-start rounded-xl px-3.5 py-1.5 text-sm">
-        Ver o que limpar
+        {m.seeClean}
       </button>
     </section>
   );
@@ -183,6 +184,7 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
   const [growth, setGrowth] = useState<Growth | null | undefined>(undefined);
   // Closed at first: the card stays one line until the user asks for the folders.
   const [open, setOpen] = useState(false);
+  const m = useT().summary;
 
   useEffect(() => {
     let alive = true;
@@ -200,19 +202,18 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
     return (
       <p className="mx-[18px] mb-3 mt-1 flex items-start gap-2 text-xs text-argila-suave">
         <History size={14} strokeWidth={2} aria-hidden className="mt-px shrink-0" />
-        Primeira análise deste lugar. Nas próximas, o DiSpace mostra aqui o que cresceu desde a última limpeza (ou
-        desde hoje, até você limpar algo).
+        {m.firstScan}
       </p>
     );
   }
 
   const total = growth.now - growth.before;
   return (
-    <section aria-label="O que mudou" className="border-b border-areia px-[18px] pb-3.5 pt-1">
+    <section aria-label={m.changed} className="border-b border-areia px-[18px] pb-3.5 pt-1">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 font-semibold">
           <History size={15} strokeWidth={2} aria-hidden className="shrink-0 text-argila-media" />
-          {growth.since === "cleanup" ? "Desde a última limpeza" : "Desde a primeira análise"}
+          {growth.since === "cleanup" ? m.sinceCleanup : m.sinceFirstScan}
         </span>
         <span className={`shrink-0 font-mono text-[13px] ${total > 0 ? "text-selo-texto" : "text-argila-media"}`}>
           {formatDelta(total)}
@@ -220,10 +221,10 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
       </div>
       <p className="m-0 pl-[23px] text-xs text-argila-suave">
         {formatDateTime(growth.previousAt)}
-        {growth.since === "firstScan" && " · vira a data da limpeza quando você limpar algo"}
+        {growth.since === "firstScan" && m.becomesCleanup}
       </p>
       {growth.changes.length === 0 ? (
-        <p className="m-0 mt-1.5 pl-[23px] text-xs text-argila-suave">Nenhuma pasta mudou mais de 64 MB desde então.</p>
+        <p className="m-0 mt-1.5 pl-[23px] text-xs text-argila-suave">{m.noChanges}</p>
       ) : (
         <>
           {open && (
@@ -239,7 +240,7 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
             onClick={() => setOpen((o) => !o)}
             className="btn ml-[17px] mt-1 rounded-[8px] px-1.5 py-1 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
           >
-            {open ? "Mostrar menos" : `Mostrar mais (${formatCount(growth.changes.length)})`}
+            {open ? m.showLess : m.showMore(formatCount(growth.changes.length))}
           </button>
         </>
       )}
@@ -249,13 +250,14 @@ function GrowthCard({ version, onOpen }: { version: number; onOpen: (id: NodeId)
 
 /** One folder that grew or shrank; a click shows it in the folder view (unless it is gone). */
 function ChangeRow({ change, onOpen }: { change: Change; onOpen: (id: NodeId) => void }) {
+  const m = useT().summary;
   const delta = change.now - change.before;
   const gone = change.nodeId === null;
   const parent = change.path.includes("\\") ? change.path.slice(0, change.path.lastIndexOf("\\")) : null;
   const detail = gone
-    ? `Apagada (tinha ${formatBytes(change.before)})`
+    ? m.deleted(formatBytes(change.before))
     : change.before === 0
-      ? "Pasta nova"
+      ? m.newFolder
       : `${formatBytes(change.before)} → ${formatBytes(change.now)}`;
   const id = change.nodeId;
   return (
@@ -288,7 +290,8 @@ function ChangeRow({ change, onOpen }: { change: Change; onOpen: (id: NodeId) =>
 
 function PartCard({ part, total, onOpen }: { part: Part; total: number; onOpen: (id: NodeId) => void }) {
   const { group } = part;
-  const count = group.count > 0 ? `${formatCount(group.count)} ${group.count === 1 ? part.unit[0] : part.unit[1]} · ` : "";
+  const m = useT().summary;
+  const count = group.count > 0 ? `${formatCount(group.count)} ${part.unit(group.count)} · ` : "";
   return (
     <li className="flex flex-col gap-2 border-b border-areia/60 px-[18px] py-3.5">
       <div className="flex items-center justify-between gap-3">
@@ -300,7 +303,7 @@ function PartCard({ part, total, onOpen }: { part: Part; total: number; onOpen: 
       </div>
       <span className="-mt-1 pl-[18px] text-xs text-argila-suave">
         {count}
-        {formatPercent(group.bytes, total)} da análise
+        {m.ofScan(formatPercent(group.bytes, total))}
       </span>
       {part.hint !== undefined && <p className="pl-[18px] text-xs text-argila-media">{part.hint}</p>}
       {group.top.length > 0 && (
@@ -324,12 +327,13 @@ function PartCard({ part, total, onOpen }: { part: Part; total: number; onOpen: 
 
 /** One of the largest entries of a card; a click shows it in the folder view. */
 function TopItem({ item, color, onOpen }: { item: SummaryItem; color: string; onOpen: (id: NodeId) => void }) {
+  const m = useT().summary;
   return (
     <li>
       <button
         type="button"
         onClick={() => onOpen(item.nodeId)}
-        title="Mostrar na visão de pastas"
+        title={m.showInFolders}
         className="flex w-full items-center gap-2 rounded-[8px] px-1.5 py-1 text-left text-[13px] hover:bg-linha-hover"
       >
         {item.known !== null ? (

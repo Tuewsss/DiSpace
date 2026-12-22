@@ -11,7 +11,8 @@ import {
   type NodeInfo,
   type TreemapNode,
 } from "../../lib/api";
-import { CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from "../../lib/colors";
+import { t as messages, useT } from "../../i18n";
+import { CATEGORIES, CATEGORY_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, joinPath, sentence } from "../../lib/format";
 import { ctrl, isReload, isTyping, overlayOpen } from "../../lib/keys";
 import { canEnter, useScanStore, type FilesView, type Tab } from "../../store/scanStore";
@@ -32,27 +33,17 @@ import { SummaryPanel } from "../tabs/SummaryPanel";
 import { TopFilesList } from "../tabs/TopFilesList";
 import { Treemap } from "./Treemap";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "summary", label: "Resumo" },
-  { id: "folders", label: "Pastas" },
-  { id: "files", label: "Arquivos" },
-  { id: "known", label: "Jogos e apps" },
-  { id: "clean", label: "Limpar" },
-];
+const TABS: Tab[] = ["summary", "folders", "files", "known", "clean"];
 
 /** The views inside the "Arquivos" tab. */
-const FILES_VIEWS: { id: FilesView; label: string }[] = [
-  { id: "largest", label: "Maiores" },
-  { id: "types", label: "Por tipo" },
-  { id: "duplicates", label: "Duplicados" },
-];
+const FILES_VIEWS: FilesView[] = ["largest", "types", "duplicates"];
 
 /** Copies the full path of item `id` and says so. */
 function copyPath(id: NodeId, notify: (message: string) => void) {
   getNode(id)
     .then((details) => navigator.clipboard.writeText(details.path))
-    .then(() => notify("Caminho copiado"))
-    .catch((err: unknown) => notify(sentence(`Não deu para copiar o caminho: ${String(err)}`)));
+    .then(() => notify(messages().browser.pathCopied))
+    .catch((err: unknown) => notify(sentence(messages().browser.copyFailed(String(err)))));
 }
 
 function itemRef(node: NodeInfo | TreemapNode): ItemRef | null {
@@ -69,6 +60,8 @@ function itemRef(node: NodeInfo | TreemapNode): ItemRef | null {
 
 /** The result of a finished scan: breadcrumb, treemap, tabs, actions and status bar. */
 export function Browser() {
+  const t = useT();
+  const m = t.browser;
   const {
     result,
     current,
@@ -269,7 +262,7 @@ export function Browser() {
         copyPath(state.selectedId, state.notify);
       } else if (tabKey !== -1) {
         e.preventDefault();
-        state.setTab(TABS[tabKey].id);
+        state.setTab(TABS[tabKey]);
       } else if (isReload(e) && state.scanPath !== null && state.rescanJob === null) {
         void state.startScan(state.scanPath);
       }
@@ -304,9 +297,9 @@ export function Browser() {
     return (
       <main className="flex flex-1 items-center justify-center p-10">
         {navError !== null ? (
-          <StateCard title="Não deu para abrir o resultado" detail={navError} />
+          <StateCard title={m.openFailed} detail={navError} />
         ) : (
-          <p className="text-sm text-argila-suave">Abrindo o resultado…</p>
+          <p className="text-sm text-argila-suave">{m.opening}</p>
         )}
       </main>
     );
@@ -330,12 +323,12 @@ export function Browser() {
           summary={
             <>
               {formatBytes(folder.size)}
-              {folder.allocated !== null && ` (${formatBytes(folder.allocated)} em disco)`} ·{" "}
-              {formatCount(folder.fileCount)} arquivos
+              {folder.allocated !== null && m.onDisk(formatBytes(folder.allocated))} ·{" "}
+              {m.files(formatCount(folder.fileCount))}
             </>
           }
         />
-        {navLoading && <span className="shrink-0 text-xs text-argila-suave">carregando…</span>}
+        {navLoading && <span className="shrink-0 text-xs text-argila-suave">{m.loading}</span>}
         <SearchBox />
       </div>
 
@@ -344,7 +337,7 @@ export function Browser() {
           {rescanJob !== null && <RescanBanner job={rescanJob} />}
           {navError !== null && (
             <p role="alert" className="rounded-xl bg-selo-fundo px-3.5 py-2 text-sm text-selo-texto">
-              {sentence(`Não deu para abrir a pasta: ${navError}`)}
+              {sentence(m.folderFailed(navError))}
             </p>
           )}
         </div>
@@ -352,20 +345,16 @@ export function Browser() {
 
       <div className="flex min-h-0 flex-1 gap-4 px-5 pb-4">
         <section
-          aria-label="Mapa da pasta"
+          aria-label={m.map}
           className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-[18px] border border-areia-borda bg-papel-claro p-2.5"
         >
           <div className="min-h-0 flex-1">
             {folder.size === 0 ? (
               <div className="grid h-full place-items-center p-6">
                 {children.items.length === 0 && children.others === null ? (
-                  <StateCard icon="folder" title="Esta pasta está vazia" detail="Não há nenhum arquivo ou pasta aqui dentro." />
+                  <StateCard icon="folder" title={m.emptyTitle} detail={m.emptyText} />
                 ) : (
-                  <StateCard
-                    icon="folder"
-                    title="Nada aqui ocupa espaço"
-                    detail="Os arquivos desta pasta têm 0 B. Eles aparecem na lista ao lado."
-                  />
+                  <StateCard icon="folder" title={m.zeroTitle} detail={m.zeroText} />
                 )}
               </div>
             ) : treemap !== null && (
@@ -384,7 +373,7 @@ export function Browser() {
 
         <section
           role="tabpanel"
-          aria-label={TABS.find((t) => t.id === tab)?.label}
+          aria-label={m.tabs[tab]}
           className="flex w-[360px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-areia-borda bg-papel-claro"
         >
           {search !== null ? (
@@ -418,7 +407,7 @@ export function Browser() {
                   className="btn flex shrink-0 items-center gap-1 border-b border-areia px-3.5 py-2 text-xs font-semibold text-selo-texto hover:bg-linha-hover"
                 >
                   <ChevronLeft size={14} strokeWidth={2.5} aria-hidden />
-                  Voltar ao {TABS.find((t) => t.id === tabBack.tab)?.label}
+                  {m.backTo(m.tabs[tabBack.tab])}
                 </button>
               )}
               {tab === "folders" && (
@@ -435,19 +424,19 @@ export function Browser() {
                 />
               )}
               {tab === "files" && (
-                <div role="radiogroup" aria-label="Ver" className="flex shrink-0 gap-1 border-b border-areia bg-areia/40 px-3.5 py-2">
+                <div role="radiogroup" aria-label={m.view} className="flex shrink-0 gap-1 border-b border-areia bg-areia/40 px-3.5 py-2">
                   {FILES_VIEWS.map((v) => (
                     <button
-                      key={v.id}
+                      key={v}
                       type="button"
                       role="radio"
-                      aria-checked={filesView === v.id}
-                      onClick={() => setFilesView(v.id)}
+                      aria-checked={filesView === v}
+                      onClick={() => setFilesView(v)}
                       className={`btn flex-1 rounded-[8px] px-2.5 py-1 text-xs ${
-                        filesView === v.id ? "bg-papel-claro font-semibold text-argila" : "text-argila-media hover:bg-papel-claro/60"
+                        filesView === v ? "bg-papel-claro font-semibold text-argila" : "text-argila-media hover:bg-papel-claro/60"
                       }`}
                     >
-                      {v.label}
+                      {m.filesViews[v]}
                     </button>
                   ))}
                 </div>
@@ -500,19 +489,19 @@ export function Browser() {
       </div>
 
       <footer className="flex h-11 shrink-0 items-center gap-4 border-t border-areia-forte bg-areia px-5">
-        <div role="tablist" aria-label="Visões" className="flex shrink-0 gap-1">
-          {TABS.map((t) => (
+        <div role="tablist" aria-label={m.views} className="flex shrink-0 gap-1">
+          {TABS.map((id) => (
             <button
-              key={t.id}
+              key={id}
               type="button"
               role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
               className={`btn rounded-[9px] px-3.5 py-[7px] text-[13px] ${
-                tab === t.id ? "bg-papel-claro text-argila" : "text-argila-media hover:bg-papel-claro/60"
+                tab === id ? "bg-papel-claro text-argila" : "text-argila-media hover:bg-papel-claro/60"
               }`}
             >
-              {t.label}
+              {m.tabs[id]}
             </button>
           ))}
         </div>
@@ -522,14 +511,11 @@ export function Browser() {
         >
           {selected !== null
             ? `${joinPath(current.path, selected.name)} · ${formatBytes(selected.size)}`
-            : "Duplo clique abre a pasta · Backspace volta · ? mostra os atalhos"}
+            : m.statusHint}
         </span>
         {skipped > 0 && (
-          <span
-            className="shrink-0 text-xs font-semibold text-selo-texto"
-            title="Pastas que o Windows não deixou ler, atalhos de pasta (junctions) e erros de leitura"
-          >
-            {formatCount(skipped)} {skipped === 1 ? "pasta" : "pastas"} sem acesso
+          <span className="shrink-0 text-xs font-semibold text-selo-texto" title={t.scanning.skippedHint}>
+            {m.skipped(skipped, formatCount(skipped))}
           </span>
         )}
       </footer>
@@ -568,7 +554,7 @@ export function Browser() {
           onConfirm={() => uninstall(uninstallTarget.id)}
           onDone={() => {
             setUninstallTarget(null);
-            notify("Desinstalador aberto. Quando terminar, re-escaneie a pasta para ver o espaço liberado");
+            notify(m.uninstallerOpened);
           }}
           onCancel={closeUninstall}
         />
@@ -579,12 +565,13 @@ export function Browser() {
 
 /** Category colors of the treemap, so color is never the only cue. */
 function Legend() {
+  const t = useT();
   return (
-    <ul aria-label="Legenda" className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1 pb-0.5 text-xs text-argila-media">
+    <ul aria-label={t.browser.legend} className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1 pb-0.5 text-xs text-argila-media">
       {CATEGORIES.map((category) => (
         <li key={category} className="flex items-center gap-1.5">
           <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: CATEGORY_COLOR[category] }} />
-          {CATEGORY_LABEL[category]}
+          {t.categories[category]}
         </li>
       ))}
     </ul>

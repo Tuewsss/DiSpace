@@ -1,52 +1,57 @@
 import { useEffect, useRef } from "react";
 import { Keyboard, X } from "lucide-react";
+import { useT, type Messages } from "../../i18n";
 
 /** Every shortcut of the app, by screen. Keys inside one entry are alternatives. */
-const GROUPS: { title: string; items: { keys: string[]; action: string }[] }[] = [
-  {
-    title: "Em qualquer tela",
-    items: [
-      { keys: ["?", "F1"], action: "Mostrar esta lista" },
-      { keys: ["Esc"], action: "Fechar janela ou menu" },
-    ],
-  },
-  {
-    title: "Início",
-    items: [
-      { keys: ["←", "→"], action: "Trocar de disco" },
-      { keys: ["Enter"], action: "Escanear o disco escolhido" },
-      { keys: ["Ctrl+O"], action: "Escolher uma pasta" },
-    ],
-  },
-  {
-    title: "Escaneando",
-    items: [{ keys: ["Esc"], action: "Cancelar o escaneamento" }],
-  },
-  {
-    title: "Resultado",
-    items: [
-      { keys: ["↑", "↓"], action: "Andar pela lista" },
-      { keys: ["Home", "End"], action: "Primeiro e último item" },
-      { keys: ["Enter"], action: "Abrir a pasta escolhida" },
-      { keys: ["Backspace", "Alt+←", "Mouse ◀"], action: "Voltar" },
-      { keys: ["Alt+→", "Mouse ▶"], action: "Avançar" },
-      { keys: ["Alt+↑"], action: "Ir para a pasta de cima" },
-      { keys: ["Esc"], action: "Tirar a seleção" },
-      { keys: ["Ctrl+F"], action: "Buscar por nome em toda a análise" },
-      { keys: ["Ctrl+C"], action: "Copiar o caminho do item" },
-      { keys: ["Delete"], action: "Mover o item para a lixeira" },
-      {
-        keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
-        action: "Resumo, Pastas, Arquivos, Jogos e apps, Limpar",
-      },
-      { keys: ["F5"], action: "Escanear de novo" },
-    ],
-  },
-];
+function groups(t: Messages): { title: string; items: { keys: string[]; action: string }[] }[] {
+  const m = t.shortcuts;
+  return [
+    {
+      title: m.anyScreen,
+      items: [
+        { keys: ["?", "F1"], action: m.showList },
+        { keys: ["Esc"], action: m.closeWindow },
+      ],
+    },
+    {
+      title: m.home,
+      items: [
+        { keys: ["←", "→"], action: m.switchDrive },
+        { keys: ["Enter"], action: m.scanDrive },
+        { keys: ["Ctrl+O"], action: m.chooseFolder },
+      ],
+    },
+    {
+      title: m.scanning,
+      items: [{ keys: ["Esc"], action: m.cancelScan }],
+    },
+    {
+      title: m.result,
+      items: [
+        { keys: ["↑", "↓"], action: m.moveList },
+        { keys: ["Home", "End"], action: m.firstLast },
+        { keys: ["Enter"], action: m.openFolder },
+        { keys: ["Backspace", "Alt+←", m.mouseBack], action: m.back },
+        { keys: ["Alt+→", m.mouseForward], action: m.forward },
+        { keys: ["Alt+↑"], action: m.up },
+        { keys: ["Esc"], action: m.deselect },
+        { keys: ["Ctrl+F"], action: m.search },
+        { keys: ["Ctrl+C"], action: m.copyPath },
+        { keys: ["Delete"], action: m.trash },
+        {
+          keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"],
+          action: m.tabs,
+        },
+        { keys: ["F5"], action: m.rescan },
+      ],
+    },
+  ];
+}
 
 /** The list of keyboard shortcuts. Closes on Esc, ?, F1, the close button or a click outside. */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const t = useT();
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -77,13 +82,13 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
             <Keyboard size={22} strokeWidth={2} aria-hidden />
           </div>
           <h2 id="shortcuts-title" className="flex-1 font-display text-2xl font-extrabold tracking-[-0.02em]">
-            Atalhos de teclado
+            {t.shortcuts.title}
           </h2>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t.shortcuts.close}
             className="btn grid h-9 w-9 place-items-center rounded-[10px] text-argila-media hover:bg-areia"
           >
             <X size={18} strokeWidth={2} aria-hidden />
@@ -91,7 +96,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-auto pr-1">
-          {GROUPS.map((group) => (
+          {groups(t).map((group) => (
             <section key={group.title} className="flex flex-col gap-1.5">
               <h3 className="text-xs font-semibold text-argila-suave">{group.title}</h3>
               <dl className="flex flex-col overflow-hidden rounded-xl bg-papel">

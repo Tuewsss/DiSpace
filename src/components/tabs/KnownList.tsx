@@ -1,4 +1,5 @@
 import { type MouseEvent } from "react";
+import { useT, type Messages } from "../../i18n";
 import { getKnownItems, type KnownEntry, type KnownKind } from "../../lib/api";
 import { CATEGORY_COLOR } from "../../lib/colors";
 import { formatDate, sentence, withoutUserFolder } from "../../lib/format";
@@ -7,15 +8,9 @@ import { useScanStore, type KnownFilter as Filter } from "../../store/scanStore"
 import { ListHeader, ListMessage, ListRow } from "./FileList";
 import { useHoverCard } from "../common/HoverCard";
 import { KnownIcon } from "../common/KnownIcon";
-import { KIND_LABEL, KnownTag, SAFETY_LABEL, badgeHint } from "../common/KnownTag";
+import { KnownTag, badgeHint } from "../common/KnownTag";
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "Tudo" },
-  { id: "game", label: "Jogos" },
-  { id: "app", label: "Apps" },
-  { id: "system", label: "Sistema" },
-  { id: "cache", label: "Caches" },
-];
+const FILTERS: Filter[] = ["all", "game", "app", "system", "cache"];
 
 /** Launchers (Steam...) are listed with the apps. */
 function matches(filter: Filter, kind: KnownKind): boolean {
@@ -37,11 +32,11 @@ const KIND_COLOR: Record<KnownKind, string> = {
  * "Jogo da Steam · jogado em 12/03/2026", "Programa instalado · Discord Inc."; for caches and
  * parts of Windows the tag already says the kind, so the line shows where it is.
  */
-function subtitle(entry: KnownEntry): string {
+function subtitle(t: Messages, entry: KnownEntry): string {
   if (entry.kind === "cache" || entry.kind === "system") return withoutUserFolder(entry.path);
-  const parts = [badgeHint(entry)];
+  const parts = [badgeHint(t, entry)];
   if (entry.publisher !== null) parts.push(entry.publisher);
-  if (entry.lastUsed !== null) parts.push(`jogado em ${formatDate(entry.lastUsed)}`);
+  if (entry.lastUsed !== null) parts.push(t.knownList.played(formatDate(entry.lastUsed)));
   return parts.join(" · ");
 }
 
@@ -63,49 +58,47 @@ export function KnownList({ total, version, onOpen, onContextMenu }: Props) {
   const filter = useScanStore((s) => s.knownFilter);
   const setFilter = useScanStore((s) => s.setKnownFilter);
   const hover = useHoverCard();
+  const t = useT();
+  const m = t.knownList;
 
   const shown = items?.filter((entry) => matches(filter, entry.kind)) ?? [];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {hover.card}
-      <div role="radiogroup" aria-label="Mostrar" className="flex shrink-0 flex-wrap gap-1 border-b border-areia px-3.5 py-2.5">
+      <div role="radiogroup" aria-label={m.show} className="flex shrink-0 flex-wrap gap-1 border-b border-areia px-3.5 py-2.5">
         {FILTERS.map((f) => (
           <button
-            key={f.id}
+            key={f}
             type="button"
             role="radio"
-            aria-checked={filter === f.id}
-            onClick={() => setFilter(f.id)}
+            aria-checked={filter === f}
+            onClick={() => setFilter(f)}
             className={`btn rounded-[8px] px-2.5 py-1 text-xs ${
-              filter === f.id ? "bg-selo-fundo font-semibold text-selo-texto" : "text-argila-media hover:bg-linha-hover"
+              filter === f ? "bg-selo-fundo font-semibold text-selo-texto" : "text-argila-media hover:bg-linha-hover"
             }`}
           >
-            {f.label}
+            {m.filters[f]}
           </button>
         ))}
       </div>
-      <ListHeader name="Em toda a análise" />
+      <ListHeader name={m.wholeScan} />
       {error !== null ? (
-        <ListMessage error>{sentence(`Não deu para listar os itens reconhecidos: ${error}`)}</ListMessage>
+        <ListMessage error>{sentence(m.failed(error))}</ListMessage>
       ) : items === null ? (
-        <ListMessage>Procurando jogos e apps…</ListMessage>
+        <ListMessage>{m.loading}</ListMessage>
       ) : shown.length === 0 ? (
-        <ListMessage>
-          {filter === "all" ? "Nada reconhecido nesta análise." : "Nada deste tipo nesta análise."}
-        </ListMessage>
+        <ListMessage>{filter === "all" ? m.noneAll : m.noneOfKind}</ListMessage>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto" aria-label="Jogos e apps">
+        <ul className="min-h-0 flex-1 overflow-auto" aria-label={m.list}>
           {shown.map((entry) => {
             const hint = {
               title: entry.name,
               path: entry.path,
               lines: [
-                `${KIND_LABEL[entry.kind]} · ${SAFETY_LABEL[entry.safety]}`,
+                `${t.known.kind[entry.kind]} · ${t.known.safety[entry.safety]}`,
                 entry.note,
-                entry.uninstall !== null
-                  ? "Duplo clique mostra na visão de pastas · botão direito desinstala"
-                  : "Duplo clique mostra na visão de pastas",
+                entry.uninstall !== null ? m.hintUninstall : m.hint,
               ],
             };
             return (
@@ -124,9 +117,9 @@ export function KnownList({ total, version, onOpen, onContextMenu }: Props) {
                   icon={<KnownIcon badge={entry} color={KIND_COLOR[entry.kind]} />}
                   subtitle={
                     entry.kind === "cache" || entry.kind === "system" ? (
-                      <span className="font-mono">{subtitle(entry)}</span>
+                      <span className="font-mono">{subtitle(t, entry)}</span>
                     ) : (
-                      subtitle(entry)
+                      subtitle(t, entry)
                     )
                   }
                   trailing={<KnownTag badge={entry} />}

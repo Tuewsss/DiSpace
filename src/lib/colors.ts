@@ -18,16 +18,6 @@ export const CATEGORY_COLOR: Record<Category, string> = {
   other: "var(--cat-other)",
 };
 
-export const CATEGORY_LABEL: Record<Category, string> = {
-  video: "Vídeos",
-  appData: "Apps e dados",
-  system: "Sistema",
-  document: "Documentos",
-  image: "Imagens",
-  archive: "Compactados e instaladores",
-  other: "Outros",
-};
-
 /** Legend order (as in the design). */
 export const CATEGORIES: Category[] = [
   "video",

@@ -1,5 +1,6 @@
+import { useT } from "../../i18n";
 import { topExtensions, type NodeId } from "../../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../../lib/colors";
+import { CATEGORY_COLOR, MERGED_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, sentence } from "../../lib/format";
 import { useLoad } from "../../lib/useLoad";
 import { ListHeader, ListMessage, ListRow } from "./FileList";
@@ -16,51 +17,50 @@ interface Props {
   version: number;
 }
 
-function files(count: number): string {
-  return `${formatCount(count)} ${count === 1 ? "arquivo" : "arquivos"}`;
-}
-
 /** Space per file extension inside the folder on screen. */
 export function ExtensionsList({ folderId, folderSize, showAllocated, version }: Props) {
   const { data: stats, error } = useLoad(() => topExtensions(folderId, LIMIT), [folderId, version]);
   const hover = useHoverCard();
+  const t = useT();
+  const m = t.extensions;
+  const files = (count: number) => m.files(count, formatCount(count));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {hover.card}
-      <ListHeader name="Tipo" />
+      <ListHeader name={m.type} />
       {error !== null ? (
-        <ListMessage error>{sentence(`Não deu para somar por tipo: ${error}`)}</ListMessage>
+        <ListMessage error>{sentence(m.failed(error))}</ListMessage>
       ) : stats === null ? (
-        <ListMessage>Somando por tipo…</ListMessage>
+        <ListMessage>{m.loading}</ListMessage>
       ) : stats.items.length === 0 ? (
-        <ListMessage>Nenhum arquivo nesta pasta.</ListMessage>
+        <ListMessage>{t.topFiles.none}</ListMessage>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto" aria-label="Espaço por tipo de arquivo">
+        <ul className="min-h-0 flex-1 overflow-auto" aria-label={m.list}>
           {stats.items.map((s) => (
             <li
               key={s.extension}
               {...(showAllocated && s.allocated !== null
                 ? hover.bind({
-                    title: s.extension === "" ? "(sem extensão)" : `.${s.extension}`,
-                    lines: [`${formatBytes(s.allocated)} em disco`],
+                    title: s.extension === "" ? m.noExtension : `.${s.extension}`,
+                    lines: [t.lists.onDisk(formatBytes(s.allocated))],
                   })
                 : {})}
               className="hover:bg-linha-hover"
             >
               <ListRow
-                name={s.extension === "" ? "(sem extensão)" : `.${s.extension}`}
+                name={s.extension === "" ? m.noExtension : `.${s.extension}`}
                 size={s.size}
                 whole={folderSize}
                 color={CATEGORY_COLOR[s.category]}
-                subtitle={`${CATEGORY_LABEL[s.category]} · ${files(s.fileCount)}`}
+                subtitle={`${t.categories[s.category]} · ${files(s.fileCount)}`}
               />
             </li>
           ))}
           {stats.others !== null && (
             <li>
               <ListRow
-                name={`outros (${formatCount(stats.others.extensionCount)} tipos)`}
+                name={m.others(formatCount(stats.others.extensionCount))}
                 size={stats.others.size}
                 whole={folderSize}
                 color={MERGED_COLOR}

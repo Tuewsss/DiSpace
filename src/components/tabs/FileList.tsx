@@ -1,7 +1,8 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight, Link2, Lock, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { Children, NodeId, NodeInfo, SkipReason } from "../../lib/api";
-import { CATEGORY_COLOR, CATEGORY_LABEL, MERGED_COLOR } from "../../lib/colors";
+import { useT, type Messages } from "../../i18n";
+import { CATEGORY_COLOR, MERGED_COLOR } from "../../lib/colors";
 import { formatBytes, formatCount, formatDate, formatPercent } from "../../lib/format";
 import { canEnter } from "../../store/scanStore";
 import { useHoverCard, type HoverInfo } from "../common/HoverCard";
@@ -14,23 +15,18 @@ const SKIP_ICON: Record<SkipReason, LucideIcon> = {
   error: TriangleAlert,
 };
 
-const SKIP_HINT: Record<SkipReason, string> = {
-  reparsePoint: "Atalho de pasta (junction/link): não é seguido, para não contar nada duas vezes",
-  accessDenied: "Sem permissão para listar esta pasta",
-  error: "Erro ao ler esta pasta",
-};
-
 /** Color of an item in the lists, the same as its treemap block. */
 export function itemColor(node: NodeInfo): string {
   return node.kind === "skipped" ? MERGED_COLOR : CATEGORY_COLOR[node.category];
 }
 
 /** "Nome / Tamanho" heading on top of the lists of the side panel. */
-export function ListHeader({ name, size = "Tamanho" }: { name: string; size?: string }) {
+export function ListHeader({ name, size }: { name: string; size?: string }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 justify-between border-b border-areia px-[18px] py-3.5 text-xs font-semibold text-argila-suave">
       <span>{name}</span>
-      <span>{size}</span>
+      <span>{size ?? t.lists.size}</span>
     </div>
   );
 }
@@ -45,19 +41,17 @@ export function ListMessage({ children, error = false }: { children: ReactNode; 
 }
 
 /** Hover card of a row: what the row alone does not show. */
-function rowHint(node: NodeInfo, showAllocated: boolean): HoverInfo {
+function rowHint(t: Messages, node: NodeInfo, showAllocated: boolean): HoverInfo {
+  const m = t.lists;
   const lines: string[] = [];
-  if (node.known !== null) lines.push(badgeHint(node.known));
-  if (node.hardlink !== null) {
-    lines.push(
-      `Hardlink: outro nome de um arquivo de ${formatBytes(node.hardlink)} que já foi contado em outra pasta, por isso aqui conta 0 B`,
-    );
-  }
-  if (node.skipReason !== null) lines.push(SKIP_HINT[node.skipReason]);
-  else lines.push(node.kind === "dir" ? `Pasta · ${CATEGORY_LABEL[node.category]}` : CATEGORY_LABEL[node.category]);
-  if (showAllocated && node.allocated !== null) lines.push(`${formatBytes(node.allocated)} em disco`);
-  if (node.kind === "dir") lines.push(`${formatCount(node.fileCount)} arquivos`);
-  if (node.modified !== null) lines.push(`Modificado em ${formatDate(node.modified)}`);
+  if (node.known !== null) lines.push(badgeHint(t, node.known));
+  if (node.hardlink !== null) lines.push(m.hardlinkHint(formatBytes(node.hardlink)));
+  const category = t.categories[node.category];
+  if (node.skipReason !== null) lines.push(m.skip[node.skipReason]);
+  else lines.push(node.kind === "dir" ? m.folder(category) : category);
+  if (showAllocated && node.allocated !== null) lines.push(m.onDisk(formatBytes(node.allocated)));
+  if (node.kind === "dir") lines.push(m.files(formatCount(node.fileCount)));
+  if (node.modified !== null) lines.push(m.modified(formatDate(node.modified)));
   return {
     title: node.known?.name ?? node.name,
     // The name on disk, when the row shows the recognized one.
@@ -100,16 +94,17 @@ export function FileList({
 
   const { items, others } = page;
   const hover = useHoverCard();
+  const t = useT();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {hover.card}
-      <ListHeader name="Nome" />
+      <ListHeader name={t.lists.name} />
 
       {items.length === 0 && others === null ? (
-        <ListMessage>Pasta vazia.</ListMessage>
+        <ListMessage>{t.lists.emptyFolder}</ListMessage>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto" aria-label="Itens da pasta">
+        <ul className="min-h-0 flex-1 overflow-auto" aria-label={t.lists.folderItems}>
           {items.map((node) => {
             const selected = node.id === selectedId;
             const SkipIcon = node.skipReason === null ? null : SKIP_ICON[node.skipReason];
@@ -129,7 +124,7 @@ export function FileList({
                   onSelect(node.id);
                   onContextMenu(node, e);
                 }}
-                {...hover.bind(rowHint(node, showAllocated))}
+                {...hover.bind(rowHint(t, node, showAllocated))}
                 className={`cursor-default ${background}`}
               >
                 <ListRow
@@ -149,7 +144,7 @@ export function FileList({
                       {node.known !== null && <KnownTag badge={node.known} />}
                       {node.hardlink !== null && (
                         <span className="shrink-0 rounded-md bg-areia px-1.5 py-px text-[11px] font-semibold text-argila-media">
-                          Hardlink
+                          {t.lists.hardlink}
                         </span>
                       )}
                       {SkipIcon !== null ? (
@@ -167,11 +162,11 @@ export function FileList({
           {others !== null && (
             <li
               onClick={onShowMore}
-              {...hover.bind({ title: "Mostrar mais itens" })}
+              {...hover.bind({ title: t.lists.showMore })}
               className="cursor-pointer hover:bg-linha-hover"
             >
               <ListRow
-                name={`outros (${formatCount(others.count)} ${others.count === 1 ? "item" : "itens"})`}
+                name={t.treemap.others(others.count, formatCount(others.count))}
                 size={others.size}
                 whole={parentSize}
                 color={MERGED_COLOR}

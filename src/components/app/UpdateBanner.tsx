@@ -1,4 +1,5 @@
 import { Download, TriangleAlert, X } from "lucide-react";
+import { useT } from "../../i18n";
 import { formatBytes } from "../../lib/format";
 import { useUpdateStore } from "../../store/updateStore";
 
@@ -18,6 +19,7 @@ export function UpdateBanner() {
 }
 
 function UpdateBannerContent() {
+  const t = useT();
   const status = useUpdateStore((s) => s.status);
   const dismissed = useUpdateStore((s) => s.bannerDismissed);
   const installUpdate = useUpdateStore((s) => s.installUpdate);
@@ -35,9 +37,7 @@ function UpdateBannerContent() {
       <div role="status" className="flex items-center gap-3 rounded-xl border border-areia-borda bg-papel-claro px-3.5 py-2 text-sm text-argila">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-destaque motion-safe:animate-pulse" />
         <span className="min-w-0 flex-1 truncate">
-          {downloadDone
-            ? `Instalando o DiSpace ${status.version}. O app vai sumir por alguns segundos e abrir de novo sozinho.`
-            : `Baixando o DiSpace ${status.version} (${progress}). Depois, o app some por alguns segundos e abre de novo sozinho.`}
+          {downloadDone ? t.update.installing(status.version) : t.update.downloading(status.version, progress)}
         </span>
       </div>
     );
@@ -59,8 +59,7 @@ function UpdateBannerContent() {
       <span className="min-w-0 flex-1">
         {status.kind === "available" ? (
           <>
-            <strong className="font-semibold">Nova versão disponível: {status.version}.</strong> Para instalar, o
-            DiSpace fecha por alguns segundos, sem mostrar nenhuma janela, e abre de novo sozinho.
+            <strong className="font-semibold">{t.update.available(status.version)}</strong> {t.update.availableText}
           </>
         ) : (
           status.kind === "error" && status.message
@@ -71,14 +70,14 @@ function UpdateBannerContent() {
         onClick={() => void installUpdate()}
         className="btn btn-primario shrink-0 rounded-[9px] px-3 py-1 text-xs"
       >
-        {installFailed ? "Tentar de novo" : "Atualizar agora"}
+        {installFailed ? t.common.retry : t.update.installNow}
       </button>
       {installFailed ? (
         <button
           type="button"
           onClick={dismissBanner}
-          aria-label="Fechar aviso"
-          title="Fechar"
+          aria-label={t.common.closeNotice}
+          title={t.common.close}
           className="btn grid h-7 w-7 shrink-0 place-items-center rounded-lg text-argila-suave hover:bg-areia"
         >
           <X size={15} strokeWidth={2} aria-hidden />
@@ -89,7 +88,7 @@ function UpdateBannerContent() {
           onClick={dismissBanner}
           className="btn btn-secundario shrink-0 rounded-[9px] px-3 py-1 text-xs"
         >
-          Depois
+          {t.update.later}
         </button>
       )}
     </div>

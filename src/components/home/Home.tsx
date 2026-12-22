@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { FolderOpen, Search } from "lucide-react";
+import { useT } from "../../i18n";
 import { pickFolder } from "../../lib/api";
 import { sentence } from "../../lib/format";
 import { ctrl, isTyping, overlayOpen } from "../../lib/keys";
@@ -9,6 +10,7 @@ import { StateCard } from "../common/StateCard";
 
 /** Start screen: pick a drive or a folder to scan. */
 export function Home() {
+  const t = useT();
   const drives = useScanStore((s) => s.drives);
   const drivesLoading = useScanStore((s) => s.drivesLoading);
   const drivesError = useScanStore((s) => s.drivesError);
@@ -31,9 +33,9 @@ export function Home() {
       const folder = await pickFolder();
       if (folder !== null) void startScan(folder);
     } catch (err) {
-      notify(sentence(`Não deu para abrir a escolha de pasta: ${String(err)}`));
+      notify(sentence(t.home.folderPickerFailed(String(err))));
     }
-  }, [notify, startScan]);
+  }, [notify, startScan, t]);
 
   // ← → change the drive; Enter scans it (or the focused card); Ctrl+O picks a folder.
   useEffect(() => {
@@ -64,43 +66,37 @@ export function Home() {
   }, [chooseFolder, selectDrive, startScan]);
 
   const scanPath = useScanStore((s) => s.scanPath);
-  const failedOn = scanPath === null ? "" : ` ${scanLabel(scanPath)}`;
+  const failedOn = scanPath === null ? null : scanLabel(scanPath);
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-9 overflow-auto px-10 py-10">
       <div className="flex flex-col items-center gap-2.5 text-center">
-        <h1 className="font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em]">
-          O que vamos analisar hoje?
-        </h1>
-        <p className="text-[17px] text-argila-media">
-          Escolha um disco ou uma pasta para ver o que está ocupando espaço.
-        </p>
+        <h1 className="font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em]">{t.home.title}</h1>
+        <p className="text-[17px] text-argila-media">{t.home.subtitle}</p>
       </div>
 
       {lastEvent?.phase === "cancelled" && (
         <p role="status" className="rounded-full bg-selo-fundo px-4 py-1.5 text-sm font-medium text-selo-texto">
-          Escaneamento cancelado. Nada foi alterado no disco.
+          {t.home.cancelled}
         </p>
       )}
-      {lastEvent?.phase === "error" && (
-        <StateCard title={`Não deu para escanear${failedOn}`} detail={lastEvent.message} />
-      )}
+      {lastEvent?.phase === "error" && <StateCard title={t.home.scanFailed(failedOn)} detail={lastEvent.message} />}
 
       {drivesError !== null ? (
         <StateCard
-          title="Não deu para listar os discos"
+          title={t.home.drivesFailed}
           detail={drivesError}
           action={
             <button type="button" onClick={() => void loadDrives()} className="btn btn-secundario px-4 py-2 text-sm">
-              Tentar de novo
+              {t.common.retry}
             </button>
           }
         />
       ) : drives.length === 0 ? (
         <StateCard
           icon="drive"
-          title={drivesLoading ? "Procurando discos…" : "Nenhum disco encontrado"}
-          detail={drivesLoading ? null : "Você ainda pode escolher uma pasta para analisar."}
+          title={drivesLoading ? t.home.searchingDrives : t.home.noDrives}
+          detail={drivesLoading ? null : t.home.noDrivesHint}
         />
       ) : (
         <DriveSelector
@@ -119,11 +115,11 @@ export function Home() {
           className="btn btn-primario px-[30px] py-[15px] text-base"
         >
           <Search size={18} strokeWidth={2} aria-hidden />
-          Escanear {selectedDrive === null ? "" : driveLetter(selectedDrive)}
+          {t.home.scan(selectedDrive === null ? null : driveLetter(selectedDrive))}
         </button>
         <button type="button" onClick={() => void chooseFolder()} className="btn btn-secundario px-6 py-[13px] text-base">
           <FolderOpen size={18} strokeWidth={2} aria-hidden />
-          Escolher pasta…
+          {t.home.chooseFolder}
         </button>
       </div>
     </main>

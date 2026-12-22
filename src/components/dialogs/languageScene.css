@@ -1,6 +1,6 @@
 /*
  * Country scenes of the language settings and the letter flip of a language switch.
- * Each scene plays once when it mounts (the component remounts it to play again).
+ * Each scene plays once when it mounts (the component remounts it on each language switch).
  */
 
 .cena-idioma {
@@ -213,17 +213,19 @@
 }
 
 /* ---------- England: London, illustrated layers on the same stage ---------- */
+/* Background shifted so a strip of the stone embankment shows above the street, with the Thames just above it. */
 .cena-idioma .londres-fundo {
   left: 0;
-  top: -112px;
+  top: -73px;
   width: 516px;
-  height: 290px;
+  height: 288px;
 }
+/* Rio's sun, over the river on the right, centred on the orange band of the sky (y 23 to 71). */
 .cena-idioma .londres-sol {
-  left: 300px;
-  top: 16px;
-  width: 46px;
-  filter: drop-shadow(0 0 12px rgba(240, 170, 110, 0.7));
+  left: 440px;
+  top: 18px;
+  width: 58px;
+  filter: drop-shadow(0 0 14px rgba(240, 190, 120, 0.75));
 }
 /* The London Eye rolls in: grows from its centre while turning into place. */
 .cena-idioma .london-eye {
@@ -242,20 +244,16 @@
     opacity: 1;
   }
 }
+/* Westminster (about 193 px wide) with Big Ben at its right end; both stand on the street line (y 158). */
 .cena-idioma .parlamento {
-  left: 140px;
-  top: 100px;
-  height: 58px;
+  left: 190px;
+  top: 82px;
+  height: 76px;
 }
 .cena-idioma .big-ben {
-  left: 284px;
-  top: 44px;
-  height: 114px;
-}
-.cena-idioma .tower-bridge {
-  left: 372px;
-  top: 78px;
-  height: 84px;
+  left: 382px;
+  top: 16px;
+  height: 142px;
 }
 .cena-idioma .rua {
   left: 0;
@@ -281,6 +279,70 @@
   }
 }
 
+/* ---------- Spain: Barcelona, illustrated layers on the same stage ---------- */
+/*
+ * City seen from a hilltop. Squashed a little (288 -> 220 px tall) so the ochre sky shows behind the towers instead
+ * of only its pale lower part. Horizon at y 76, sea down to y 92, then rows of rooftops; dark front row from y 147.
+ */
+.cena-idioma .barcelona-fundo {
+  left: 0;
+  top: -50px;
+  width: 516px;
+  height: 220px;
+}
+/* Same image over the towers, cut to its dark front row (197 px into the image = y 147 on the stage). */
+.cena-idioma .barcelona-frente {
+  clip-path: inset(197px 0 0 0);
+}
+/* The sun, in the ochre sky on the left. */
+.cena-idioma .barcelona-sol {
+  left: 60px;
+  top: 18px;
+  width: 42px;
+  filter: drop-shadow(0 0 10px rgba(240, 190, 120, 0.6));
+}
+/* The sailboat, tiny on the far sea, glides in from the left and stops. */
+.cena-idioma .veleiro {
+  left: 0;
+  top: 72px;
+  height: 16px;
+  translate: 230px 0;
+  animation: cena-veleiro 3600ms cubic-bezier(0.2, 0.6, 0.3, 1) 300ms both;
+}
+@keyframes cena-veleiro {
+  from {
+    translate: -30px 0;
+  }
+}
+/* A second sailboat, smaller and farther out, mirrored: comes in from the right and stops past the Sagrada Família. */
+.cena-idioma .veleiro-2 {
+  left: 0;
+  top: 74px;
+  height: 11px;
+  transform: scaleX(-1);
+  translate: 455px 0;
+  animation: cena-veleiro-2 4200ms cubic-bezier(0.2, 0.6, 0.3, 1) 500ms both;
+}
+@keyframes cena-veleiro-2 {
+  from {
+    translate: 540px 0;
+  }
+}
+/*
+ * The Sagrada Família (about 141 px wide) is the main piece. Torre Glòries is 1.5 to 2 km away, toward the sea:
+ * smaller and well apart on the left. Their bases (y 152) hide behind the front row, clear of the "Play again" button.
+ */
+.cena-idioma .torre-glories {
+  left: 143px;
+  top: 80px;
+  height: 72px;
+}
+.cena-idioma .sagrada {
+  left: 284px;
+  top: 4px;
+  height: 148px;
+}
+
 .cena-idioma .legenda {
   position: absolute;
   left: 12px;
@@ -291,20 +353,6 @@
   color: var(--argila-media);
   font-size: 12px;
   font-weight: 600;
-}
-.cena-idioma .de-novo {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--papel-claro);
-  color: var(--argila-media);
-  font-size: 12px;
-  font-weight: 600;
-}
-.cena-idioma .de-novo:hover {
-  color: var(--argila);
 }
 
 /* ---------- Letters flipping one by one ---------- */

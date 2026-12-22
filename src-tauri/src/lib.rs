@@ -14,6 +14,7 @@ pub mod summary;
 mod test_support;
 pub mod tree;
 pub mod tree_edit;
+pub mod uninstall_watch;
 
 use tauri::Manager;
 
@@ -55,6 +56,7 @@ pub fn run() {
             commands::move_to_trash,
             commands::clean_items,
             commands::uninstall,
+            commands::cancel_uninstall,
             commands::open_ransomware_settings,
             commands::rescan,
             commands::find_duplicates,

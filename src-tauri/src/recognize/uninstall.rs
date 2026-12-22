@@ -2,7 +2,7 @@
 //! program's own (`UninstallString`) for the rest. DiSpace only opens it; the uninstaller asks
 //! its own questions, and Windows asks for admin rights when it needs them.
 
-use super::Uninstall;
+use super::{Uninstall, installed};
 use crate::error::{AppError, AppResult};
 
 /// Splits an `UninstallString` into the program and its arguments. Handles a quoted program
@@ -40,6 +40,36 @@ pub fn launch(uninstall: &Uninstall) -> AppResult<()> {
                 .ok_or_else(|| AppError::Uninstall("comando vazio".to_string()))?;
             run(&program, &args)
         }
+    }
+}
+
+/// Whether Windows still lists the program among the installed ones: its entry goes away when
+/// the uninstaller finishes. A cancelled uninstall keeps it.
+#[cfg(windows)]
+pub fn is_registered(uninstall: &Uninstall) -> bool {
+    installed::candidates()
+        .iter()
+        .filter_map(|candidate| candidate.uninstall.as_ref())
+        .any(|listed| same_program(uninstall, listed))
+}
+
+#[cfg(not(windows))]
+pub fn is_registered(_uninstall: &Uninstall) -> bool {
+    false
+}
+
+/// `listed` comes from the registry, where Steam games have a command such as
+/// `"C:\Steam\steam.exe" steam://uninstall/620`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn same_program(uninstall: &Uninstall, listed: &Uninstall) -> bool {
+    let Uninstall::Command { command: listed } = listed else {
+        return false;
+    };
+    match uninstall {
+        Uninstall::SteamUri { app_id } => listed
+            .trim_end_matches(['"', ' '])
+            .ends_with(&format!("steam://uninstall/{app_id}")),
+        Uninstall::Command { command } => command == listed,
     }
 }
 
@@ -82,6 +112,18 @@ mod tests {
 
     fn pair(program: &str, args: &str) -> Option<(String, String)> {
         Some((program.to_string(), args.to_string()))
+    }
+
+    #[test]
+    fn matches_the_registry_entry_of_a_program() {
+        let command = |c: &str| Uninstall::Command {
+            command: c.to_string(),
+        };
+        let steam = command(r#""C:\Steam\steam.exe" steam://uninstall/620"#);
+        assert!(same_program(&Uninstall::SteamUri { app_id: 620 }, &steam));
+        assert!(!same_program(&Uninstall::SteamUri { app_id: 20 }, &steam));
+        assert!(same_program(&command("a.exe /x"), &command("a.exe /x")));
+        assert!(!same_program(&command("a.exe /x"), &command("b.exe /x")));
     }
 
     #[test]

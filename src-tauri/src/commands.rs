@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::ipc::{Channel, Response};
@@ -20,6 +20,7 @@ use crate::search::SearchHits;
 use crate::snapshot::{self, Growth, Snapshot};
 use crate::summary::Summary;
 use crate::tree::{Children, Crumb, NodeDetails, NodeId, NodeKind, ScanTree, TreemapNode};
+use crate::uninstall_watch::{self, Outcome, UninstallEvent};
 
 pub type ScanId = u32;
 
@@ -28,6 +29,9 @@ const SCAN_STACK: usize = 16 * 1024 * 1024;
 
 /// Deepest treemap the UI may ask for; each level adds up to `10 / min_fraction` blocks.
 const MAX_TREEMAP_DEPTH: u32 = 4;
+
+/// Shortest time between two progress events of a cleanup.
+const CLEAN_REPORT: Duration = Duration::from_millis(50);
 
 /// The tree of the last finished scan. `generation` changes with every full scan, so an
 /// action that started on an older tree (a rescan, a trash) never touches a newer one.
@@ -50,6 +54,8 @@ pub struct AppState {
     active: Mutex<Option<ActiveScan>>,
     /// The search for duplicates, the same way (ids come from `next_scan_id` too).
     duplicates: Mutex<Option<ActiveScan>>,
+    /// The uninstaller being followed, the same way.
+    uninstall: Mutex<Option<ActiveScan>>,
     /// Queried by the navigation commands; changed by the trash and rescan actions.
     tree: RwLock<Option<Loaded>>,
 }
@@ -588,12 +594,28 @@ pub struct CleanOutcome {
     pub left: u32,
 }
 
+/// Progress of `clean_items`. Mirrored by `CleanProgress` in `src/lib/api.ts`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanProgress {
+    pub done_bytes: u64,
+    pub total_bytes: u64,
+    /// The entry being moved now.
+    pub current_path: String,
+}
+
 /// Empties recognized caches: moves what is inside each folder to the Recycle Bin and keeps
 /// the folder itself (programs expect `Temp` and their cache folders to exist).
 #[tauri::command]
-pub async fn clean_items(ids: Vec<NodeId>, app: AppHandle) -> Result<CleanOutcome, String> {
+pub async fn clean_items(
+    ids: Vec<NodeId>,
+    on_event: Channel<CleanProgress>,
+    app: AppHandle,
+) -> Result<CleanOutcome, String> {
     blocking(move || {
-        let outcome = clean_nodes(&app.state::<AppState>(), &ids)?;
+        let outcome = clean_nodes(&app.state::<AppState>(), &ids, &|progress| {
+            let _ = on_event.send(progress);
+        })?;
         if outcome.freed_files > 0 || outcome.freed_bytes > 0 {
             snapshot_after_cleanup(&app);
         }
@@ -602,12 +624,16 @@ pub async fn clean_items(ids: Vec<NodeId>, app: AppHandle) -> Result<CleanOutcom
     .await
 }
 
-fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
+fn clean_nodes(
+    state: &AppState,
+    ids: &[NodeId],
+    emit: &dyn Fn(CleanProgress),
+) -> AppResult<CleanOutcome> {
     let (generation, entries) = {
         let guard = read(&state.tree);
         let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
         let tree = &loaded.tree;
-        let mut entries: Vec<(NodeId, PathBuf)> = Vec::new();
+        let mut entries: Vec<(NodeId, PathBuf, u64)> = Vec::new();
         for &id in ids {
             let node = tree.require_alive(id)?;
             let cleanable = tree
@@ -619,26 +645,35 @@ fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
             }
             ensure_not_protected(tree, id)?;
             for &child in tree.children_of(node) {
-                let movable = tree
-                    .node(child)
-                    .is_some_and(|c| matches!(c.kind(), NodeKind::File | NodeKind::Dir));
-                if movable && let Some(path) = tree.full_path(child) {
-                    entries.push((child, path));
+                if let Some(entry) = tree.node(child)
+                    && matches!(entry.kind(), NodeKind::File | NodeKind::Dir)
+                    && let Some(path) = tree.full_path(child)
+                {
+                    entries.push((child, path, entry.size));
                 }
             }
         }
         (loaded.generation, entries)
     };
 
-    // Entries already gone would make the whole call fail; an entry that cannot be moved (in
-    // use) does not stop the others, so what is left is found by looking afterwards.
-    let present: Vec<&PathBuf> = entries
-        .iter()
-        .map(|(_, path)| path)
-        .filter(|path| path.symlink_metadata().is_ok())
-        .collect();
-    if !present.is_empty() {
-        let _ = trash::delete_all(present);
+    // One at a time, to report the progress. An entry that cannot be moved (in use) does not
+    // stop the others, so what is left is found by looking afterwards.
+    let total_bytes = entries.iter().map(|(_, _, size)| size).sum();
+    let mut done_bytes = 0;
+    let mut reported: Option<Instant> = None;
+    for (_, path, size) in &entries {
+        if reported.is_none_or(|at| at.elapsed() >= CLEAN_REPORT) {
+            reported = Some(Instant::now());
+            emit(CleanProgress {
+                done_bytes,
+                total_bytes,
+                current_path: path.display().to_string(),
+            });
+        }
+        if path.symlink_metadata().is_ok() {
+            let _ = trash::delete(path);
+        }
+        done_bytes += size;
     }
 
     let mut guard = write(&state.tree);
@@ -651,7 +686,7 @@ fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
         freed_files: 0,
         left: 0,
     };
-    for (id, path) in entries {
+    for (id, path, _) in entries {
         if path.symlink_metadata().is_ok() {
             outcome.left += 1;
         } else if let Ok(removed) = loaded.tree.detach(id) {
@@ -662,18 +697,91 @@ fn clean_nodes(state: &AppState, ids: &[NodeId]) -> AppResult<CleanOutcome> {
     Ok(outcome)
 }
 
-/// Opens the uninstaller of a recognized game or app (Steam's, or the program's own).
+/// Opens the uninstaller of a recognized game or app (Steam's, or the program's own) and
+/// follows it in the background: progress, then `done` / `cancelled`, arrive through
+/// `on_event`. Returns the id for `cancel_uninstall`, which only stops following.
 #[tauri::command]
-pub async fn uninstall(id: NodeId, app: AppHandle) -> Result<(), String> {
-    let how = with_tree(&app.state::<AppState>(), |tree| {
+pub async fn uninstall(
+    id: NodeId,
+    on_event: Channel<UninstallEvent>,
+    app: AppHandle,
+) -> Result<ScanId, String> {
+    blocking(move || start_uninstall(app, id, on_event)).await
+}
+
+fn start_uninstall(
+    app: AppHandle,
+    id: NodeId,
+    channel: Channel<UninstallEvent>,
+) -> AppResult<ScanId> {
+    let state = app.state::<AppState>();
+    let (generation, how, path, root) = {
+        let guard = read(&state.tree);
+        let loaded = guard.as_ref().ok_or(AppError::NoScan)?;
+        let tree = &loaded.tree;
         tree.require_alive(id)?;
-        tree.known
+        let how = tree
+            .known
             .get(id)
             .and_then(|item| item.uninstall.clone())
-            .ok_or(AppError::NoUninstaller)
-    })
-    .map_err(|e| e.to_string())?;
-    blocking(move || recognize::launch_uninstaller(&how)).await
+            .ok_or(AppError::NoUninstaller)?;
+        let path = tree.full_path(id).ok_or(AppError::NodeNotFound(id))?;
+        (loaded.generation, how, path, PathBuf::from(&tree.root_path))
+    };
+
+    let (watch_id, cancel) = begin_job(&state, &state.uninstall);
+    // Both are read before the uninstaller can change them.
+    let start = uninstall_watch::measure(&path, &cancel).unwrap_or_default();
+    let was_registered = recognize::is_registered(&how);
+    recognize::launch_uninstaller(&how)?;
+
+    let handle = app.clone();
+    thread::Builder::new()
+        .name(format!("dispace-uninstall-{watch_id}"))
+        .spawn(move || {
+            let check = || recognize::is_registered(&how);
+            let registered: Option<&dyn Fn() -> bool> =
+                if was_registered { Some(&check) } else { None };
+            let emit = |event: UninstallEvent| {
+                let _ = channel.send(event);
+            };
+            let outcome = uninstall_watch::follow(&path, &root, start, registered, &cancel, &emit);
+            emit(match outcome {
+                None => UninstallEvent::Cancelled,
+                Some(Outcome::Gone { freed }) => {
+                    forget_uninstalled(&handle, generation, id);
+                    UninstallEvent::Done {
+                        freed_bytes: freed,
+                        left_bytes: 0,
+                        gone: true,
+                    }
+                }
+                Some(Outcome::Leftovers { freed, left }) => UninstallEvent::Done {
+                    freed_bytes: freed,
+                    left_bytes: left,
+                    gone: false,
+                },
+            });
+        })?;
+    Ok(watch_id)
+}
+
+/// Takes the folder of an uninstalled program out of the tree. Nothing to do when the tree was
+/// replaced meanwhile, or a rescan already dropped the folder.
+fn forget_uninstalled(app: &AppHandle, generation: u64, id: NodeId) {
+    let detached = write(&app.state::<AppState>().tree)
+        .as_mut()
+        .filter(|l| l.generation == generation)
+        .is_some_and(|loaded| loaded.tree.detach(id).is_ok());
+    if detached {
+        snapshot_after_cleanup(app);
+    }
+}
+
+/// Stops following the uninstaller (which goes on by itself).
+#[tauri::command]
+pub fn cancel_uninstall(watch_id: ScanId, state: State<'_, AppState>) {
+    cancel_job(&state.uninstall, watch_id);
 }
 
 fn run_scan(

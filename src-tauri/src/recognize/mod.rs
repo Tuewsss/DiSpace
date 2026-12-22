@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::tree::{NodeId, ScanTree};
 
 pub use icon::{IconRef, load_png};
-pub use uninstall::launch as launch_uninstaller;
+pub use uninstall::{is_registered, launch as launch_uninstaller};
 
 /// Mirrored by `KnownKind` in `src/lib/api.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

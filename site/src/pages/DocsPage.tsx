@@ -340,7 +340,8 @@ export function DocsPage() {
               </li>
               <li>
                 <Ui>Desinstalar…</Ui>: aparece em jogos e programas reconhecidos. Abre o desinstalador do próprio
-                programa, ou a Steam no caso de jogos da Steam. Depois, re-escaneie a pasta para ver o espaço liberado.
+                programa, ou a Steam no caso de jogos da Steam, e mostra quanto já foi removido. No fim, o mapa se
+                atualiza sozinho; se sobrarem arquivos, dá para mover os restos para a lixeira.
               </li>
               <li>
                 <Ui>Mover para a lixeira…</Ui>: abre uma confirmação com o nome, o caminho e o tamanho.

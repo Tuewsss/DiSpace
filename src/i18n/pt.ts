@@ -509,11 +509,14 @@ export const pt = {
       label: "Idioma do app",
       system: "Sistema",
       followsSystem: (name: string) => `Segue o idioma do Windows (agora: ${name})`,
+      installer: "Idioma da instalação",
+      followsInstaller: (name: string) => `O escolhido ao instalar (${name})`,
+      /** Windows or the installer is in a language the app doesn't have yet. */
+      notAvailable: (name: string, using: string) => `${name} ainda não está disponível; usando ${using}`,
       /** Each language in the language on screen, under its own name. */
-      names: { pt: "Português", en: "Inglês" },
+      names: { pt: "Português", en: "Inglês", es: "Espanhol" },
       /** The city of each language's scene. */
-      scene: { pt: "Rio de Janeiro", en: "Londres" },
-      replay: "Ver de novo",
+      scene: { pt: "Rio de Janeiro", en: "Londres", es: "Barcelona" },
     },
     updates: {
       title: "Atualizações",

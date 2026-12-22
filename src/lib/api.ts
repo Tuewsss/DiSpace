@@ -459,7 +459,7 @@ export function revealInExplorer(id: NodeId): Promise<void> {
  * that mentions it was Defender blocking DiSpace (`controlled_folder_access` in
  * `src-tauri/src/error.rs`). Every language is checked: the error may predate a language switch.
  */
-const CONTROLLED_FOLDER_ACCESS = ["Acesso controlado a pastas", "Controlled folder access"];
+const CONTROLLED_FOLDER_ACCESS = ["Acesso controlado a pastas", "Controlled folder access", "Acceso controlado a carpetas"];
 
 export function isBlockedByDefender(error: string): boolean {
   return CONTROLLED_FOLDER_ACCESS.some((name) => error.includes(name));
@@ -471,6 +471,11 @@ export function isBlockedByDefender(error: string): boolean {
  */
 export function setBackendLanguage(lang: string): Promise<boolean> {
   return invoke<boolean>("set_language", { lang });
+}
+
+/** The language picked in the installer, as a Windows language id (1046, 1033…); null without the installer. */
+export function installerLanguage(): Promise<number | null> {
+  return invoke<number | null>("installer_language");
 }
 
 /** Opens the Windows Security page where DiSpace can be allowed through that protection. */

@@ -22,9 +22,11 @@ import {
 import {
   LANG_NAME,
   LANGS,
+  systemDetected,
   systemLang,
   useLangStore,
   useT,
+  type DetectedLang,
   type Lang,
   type LangPreference,
   type Messages,
@@ -343,11 +345,21 @@ function ThemeSettings() {
   );
 }
 
-const LANG_OPTIONS: LangPreference[] = ["system", ...LANGS];
-const LANG_TAG: Record<Lang, string> = { pt: "pt-BR", en: "en" };
+const LANG_TAG: Record<Lang, string> = { pt: "pt-BR", en: "en-GB", es: "es-ES" };
+
+/** Line under "Sistema" or "Idioma da instalação": what it follows, or that the app doesn't have it yet. */
+function followLine(
+  m: Messages["settings"]["language"],
+  detected: DetectedLang,
+  follows: (name: string) => string,
+  fallback: Lang,
+): string {
+  return detected.lang === null ? m.notAvailable(detected.name, m.names[fallback]) : follows(detected.name);
+}
 
 /**
- * The scene of the language on screen, then the choices: follow Windows or one language,
+ * The scene of the language on screen, then the choices, two per row so they fit without
+ * scrolling: follow Windows, follow the installer (only when installed by it) or one language,
  * each under its own name. Remembered between runs.
  */
 function LanguageSettings() {
@@ -355,18 +367,30 @@ function LanguageSettings() {
   const m = t.settings.language;
   const preference = useLangStore((s) => s.preference);
   const lang = useLangStore((s) => s.lang);
+  const installer = useLangStore((s) => s.installer);
   const setPreference = useLangStore((s) => s.setPreference);
+  const options: LangPreference[] = installer === null ? ["system", ...LANGS] : ["system", "installer", ...LANGS];
+  const describe = (value: LangPreference): { name: string; sub: string } => {
+    if (value === "system") {
+      return { name: m.system, sub: followLine(m, systemDetected(), m.followsSystem, systemLang()) };
+    }
+    if (value === "installer") {
+      const detected = installer ?? { name: "", lang: null };
+      return { name: m.installer, sub: followLine(m, detected, m.followsInstaller, systemLang()) };
+    }
+    return { name: LANG_NAME[value], sub: m.names[value] };
+  };
   return (
     <>
       <SectionTitle hint={m.hint}>{m.title}</SectionTitle>
-      <div className="mb-3.5">
+      <div className="mb-3">
         <LanguageScene lang={lang} />
       </div>
-      <div role="radiogroup" aria-label={m.label} className="flex flex-col gap-1">
-        {LANG_OPTIONS.map((value) => {
+      <div role="radiogroup" aria-label={m.label} className="grid grid-cols-2 gap-1.5">
+        {options.map((value) => {
           const checked = preference === value;
-          const name = value === "system" ? m.system : LANG_NAME[value];
-          const sub = value === "system" ? m.followsSystem(LANG_NAME[systemLang()]) : m.names[value];
+          const fixed = value !== "system" && value !== "installer";
+          const { name, sub } = describe(value);
           return (
             <button
               key={value}
@@ -374,7 +398,7 @@ function LanguageSettings() {
               role="radio"
               aria-checked={checked}
               onClick={() => setPreference(value)}
-              className={`btn flex items-center justify-start gap-3 rounded-xl border px-3 py-2.5 text-left font-normal ${
+              className={`btn flex items-center justify-start gap-3 rounded-xl border px-3 py-2 text-left font-normal ${
                 checked ? "border-areia-forte bg-papel" : "border-transparent hover:bg-papel"
               }`}
             >
@@ -385,10 +409,10 @@ function LanguageSettings() {
                 }`}
               />
               <span className="min-w-0">
-                <span className="block text-sm font-semibold" lang={value === "system" ? undefined : LANG_TAG[value]}>
-                  {value === "system" ? <FlipText text={name} /> : name}
+                <span className="block text-sm font-semibold" lang={fixed ? LANG_TAG[value] : undefined}>
+                  {fixed ? name : <FlipText text={name} />}
                 </span>
-                <span className="block text-[13px] text-argila-suave">
+                <span className="block text-xs leading-4 text-argila-suave">
                   <FlipText text={sub} />
                 </span>
               </span>

@@ -92,7 +92,11 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
         out.push(
             Candidate::new(
                 steamapps.join("shadercache"),
-                lang::pick("Cache de shaders da Steam", "Steam shader cache"),
+                lang::pick(
+                    "Cache de shaders da Steam",
+                    "Steam shader cache",
+                    "Caché de sombreadores de Steam",
+                ),
                 KnownKind::Cache,
                 Source::Steam,
             )
@@ -101,6 +105,7 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
                 lang::pick(
                     "A Steam recria esses arquivos quando o jogo precisa deles.",
                     "Steam recreates these files when the game needs them.",
+                    "Steam vuelve a crear estos archivos cuando el juego los necesita.",
                 ),
             )
             .icon(steam_exe.clone()),
@@ -130,6 +135,7 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
                 lang::pick(
                     "Desinstale pela Steam para não deixar restos.",
                     "Uninstall through Steam so nothing is left behind.",
+                    "Desinstálalo desde Steam para que no queden restos.",
                 ),
             );
             candidate.uninstall = Some(Uninstall::SteamUri {

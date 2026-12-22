@@ -435,7 +435,14 @@ pub async fn get_growth(app: AppHandle) -> Result<Option<Growth>, String> {
     .await
 }
 
-/// Sets the language of messages and recognized names ("pt" or "en"). When it changes and a
+/// The language picked in the installer (a Windows language id), if any. Only reads one
+/// registry value, so it runs right away.
+#[tauri::command]
+pub fn installer_language() -> Option<u32> {
+    crate::lang::installer_language()
+}
+
+/// Sets the language of messages and recognized names ("pt", "en" or "es"). When it changes and a
 /// result is open, recognizes it again so its names and notes switch too; returns whether
 /// that happened (the front end then loads the screen again).
 #[tauri::command]

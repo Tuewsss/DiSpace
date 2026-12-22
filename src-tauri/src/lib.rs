@@ -62,6 +62,7 @@ pub fn run() {
             commands::alive_nodes,
             commands::search_names,
             commands::set_language,
+            commands::installer_language,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

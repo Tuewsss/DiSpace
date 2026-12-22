@@ -60,7 +60,7 @@ fn run(program: &str, args: &str) -> AppResult<()> {
     if code > 32 {
         Ok(())
     } else {
-        let label = crate::lang::pick("código", "code");
+        let label = crate::lang::pick("código", "code", "código");
         Err(AppError::Uninstall(format!("{label} {code}")))
     }
 }
@@ -68,7 +68,7 @@ fn run(program: &str, args: &str) -> AppResult<()> {
 #[cfg(not(windows))]
 fn run(_program: &str, _args: &str) -> AppResult<()> {
     Err(AppError::Uninstall(
-        crate::lang::pick("só no Windows", "Windows only").to_string(),
+        crate::lang::pick("só no Windows", "Windows only", "solo en Windows").to_string(),
     ))
 }
 

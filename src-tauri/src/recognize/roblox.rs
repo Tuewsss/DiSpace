@@ -50,7 +50,11 @@ pub fn candidates_in(root: &Path, current: &[InUse]) -> Vec<Candidate> {
                 out.push(with_icon(
                     Candidate::new(
                         entry.path(),
-                        lang::pick("Versão antiga do Roblox", "Old Roblox version"),
+                        lang::pick(
+                            "Versão antiga do Roblox",
+                            "Old Roblox version",
+                            "Versión antigua de Roblox",
+                        ),
                         KnownKind::Cache,
                         Source::Roblox,
                     )
@@ -59,6 +63,7 @@ pub fn candidates_in(root: &Path, current: &[InUse]) -> Vec<Candidate> {
                         lang::pick(
                             "Sobrou de uma atualização; o Roblox usa só a versão mais nova.",
                             "Left over from an update; Roblox only uses the newest version.",
+                            "Sobra de una actualización; Roblox solo usa la versión más nueva.",
                         ),
                     ),
                 ));

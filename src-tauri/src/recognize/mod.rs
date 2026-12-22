@@ -11,7 +11,7 @@ mod installed;
 mod launchers;
 mod png;
 #[cfg(windows)]
-mod registry;
+pub(crate) mod registry;
 mod roblox;
 mod rules;
 mod steam;

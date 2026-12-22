@@ -149,6 +149,7 @@ fn ubisoft() -> Vec<Candidate> {
             lang::pick(
                 "Atualizações baixadas do Ubisoft Connect",
                 "Ubisoft Connect downloaded updates",
+                "Actualizaciones descargadas de Ubisoft Connect",
             ),
             KnownKind::Cache,
             Source::Ubisoft,
@@ -158,6 +159,7 @@ fn ubisoft() -> Vec<Candidate> {
             lang::pick(
                 "Arquivos de atualização já baixados. Feche o Ubisoft Connect antes de limpar; o que faltar ele baixa de novo.",
                 "Update files already downloaded. Close Ubisoft Connect before cleaning; it downloads again whatever is missing.",
+                "Archivos de actualización ya descargados. Cierra Ubisoft Connect antes de limpiar; lo que falte lo vuelve a descargar.",
             ),
         );
         patch.icon = launcher_icon;

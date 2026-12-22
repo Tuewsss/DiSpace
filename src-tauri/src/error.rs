@@ -4,7 +4,7 @@ use crate::lang::{self, Lang};
 
 /// Application-wide error type. Converted to a `String` only at the Tauri command boundary.
 ///
-/// The messages are shown to the user (after "Não deu para …" / "Couldn't …"), so they are
+/// The messages are shown to the user (after "Não deu para …" / "Couldn't …" / "No se ha podido …"), so they are
 /// short, in plain words, in the language of the app, and start in lower case.
 #[derive(Debug)]
 pub enum AppError {
@@ -59,47 +59,57 @@ pub enum AppError {
 impl AppError {
     /// The message in `lang`.
     pub fn message(&self, lang: Lang) -> String {
-        let pick = |pt: &str, en: &str| lang.pick(pt, en).to_owned();
+        let pick = |pt: &str, en: &str, es: &str| lang.pick(pt, en, es).to_owned();
         match self {
             AppError::Io(err) => io_message(err, lang),
             #[cfg(windows)]
-            AppError::Windows(err) => format!(
-                "{} {}",
-                lang.pick("o Windows respondeu:", "Windows said:"),
-                system_text(&err.message())
-            ),
+            AppError::Windows(err) => {
+                format!("{} {}", windows_said(lang), system_text(&err.message()))
+            }
             AppError::NotADirectory(path) => match lang {
                 Lang::Pt => format!("{path} não é uma pasta"),
                 Lang::En => format!("{path} is not a folder"),
+                Lang::Es => format!("{path} no es una carpeta"),
             },
-            AppError::Cancelled => pick("escaneamento cancelado", "scan cancelled"),
+            AppError::Cancelled => pick(
+                "escaneamento cancelado",
+                "scan cancelled",
+                "análisis cancelado",
+            ),
             AppError::ThreadPool(err) => match lang {
                 Lang::Pt => format!("o Windows não deixou iniciar o escaneamento ({err})"),
                 Lang::En => format!("Windows didn't let the scan start ({err})"),
+                Lang::Es => format!("Windows no ha dejado iniciar el análisis ({err})"),
             },
             AppError::NoScan => pick(
                 "nenhum escaneamento terminado ainda",
                 "no scan has finished yet",
+                "todavía no ha terminado ningún análisis",
             ),
             AppError::NodeNotFound(_) => pick(
                 "este item não existe mais neste resultado; escaneie de novo",
                 "this item no longer exists in this result; scan again",
+                "este elemento ya no existe en este resultado; vuelve a analizar",
             ),
             AppError::RootNotAllowed => pick(
                 "a pasta escaneada não pode ser removida; escolha um item dentro dela",
                 "the scanned folder can't be removed; choose an item inside it",
+                "la carpeta analizada no se puede eliminar; elige un elemento dentro de ella",
             ),
             AppError::NotTrashable => pick(
                 "este item não pode ir para a lixeira (atalhos de pasta e itens não lidos não são removidos)",
                 "this item can't go to the Recycle Bin (folder shortcuts and unread items are not removed)",
+                "este elemento no puede ir a la Papelera de reciclaje (los accesos directos de carpeta y los elementos no leídos no se eliminan)",
             ),
             AppError::TreeChanged => pick(
                 "o resultado mudou enquanto a operação rodava; escaneie de novo para ver os tamanhos certos",
                 "the result changed while the operation ran; scan again to see the right sizes",
+                "el resultado ha cambiado mientras se hacía la operación; vuelve a analizar para ver los tamaños correctos",
             ),
             AppError::TreeTooLarge => pick(
                 "a pasta tem itens demais para analisar de uma vez",
                 "the folder has too many items to analyze at once",
+                "la carpeta tiene demasiados elementos para analizarla de una vez",
             ),
             AppError::Trash(err) => trash_message(err, lang),
             AppError::TrashBlockedByDefender => {
@@ -111,38 +121,50 @@ impl AppError {
                     Lang::En => format!(
                         "Windows Defender blocked DiSpace: \"{name}\" doesn't let unknown apps change folders like Videos, Documents and Pictures. Allow DiSpace through that protection and try again"
                     ),
+                    Lang::Es => format!(
+                        "Windows Defender ha bloqueado DiSpace: la protección \"{name}\" no deja que apps desconocidas cambien carpetas como Vídeos, Documentos e Imágenes. Permite DiSpace en esa protección e inténtalo de nuevo"
+                    ),
                 }
             }
             AppError::TrashAccessDenied => pick(
                 "o Windows negou acesso ao item; ele pode estar aberto em outro programa (feche-o e tente de novo) ou ser protegido pelo sistema",
                 "Windows denied access to the item; it may be open in another program (close it and try again) or protected by the system",
+                "Windows ha denegado el acceso al elemento; puede estar abierto en otro programa (ciérralo e inténtalo de nuevo) o estar protegido por el sistema",
             ),
             AppError::TrashInUse => pick(
                 "o item está aberto em outro programa; feche-o e tente de novo",
                 "the item is open in another program; close it and try again",
+                "el elemento está abierto en otro programa; ciérralo e inténtalo de nuevo",
             ),
             AppError::Reveal(err) => match lang {
                 Lang::Pt => format!("o Explorer não abriu ({err})"),
                 Lang::En => format!("Explorer didn't open ({err})"),
+                Lang::Es => format!("el Explorador de archivos no se ha abierto ({err})"),
             },
             AppError::Protected { name, note } => {
                 let note = note_suffix(note);
                 match lang {
                     Lang::Pt => format!("o DiSpace não move “{name}” para a lixeira{note}"),
                     Lang::En => format!("DiSpace doesn't move “{name}” to the Recycle Bin{note}"),
+                    Lang::Es => {
+                        format!("DiSpace no mueve «{name}» a la Papelera de reciclaje{note}")
+                    }
                 }
             }
             AppError::NoUninstaller => pick(
                 "este item não tem um desinstalador conhecido",
                 "this item has no known uninstaller",
+                "este elemento no tiene un desinstalador conocido",
             ),
             AppError::Uninstall(err) => match lang {
                 Lang::Pt => format!("o desinstalador não abriu ({err})"),
                 Lang::En => format!("the uninstaller didn't open ({err})"),
+                Lang::Es => format!("el desinstalador no se ha abierto ({err})"),
             },
             AppError::NotCleanable => pick(
                 "só caches reconhecidos podem ser esvaziados por aqui",
                 "only recognized caches can be emptied here",
+                "aquí solo se pueden vaciar las cachés reconocidas",
             ),
         }
     }
@@ -212,25 +234,36 @@ fn io_message(err: &io::Error, lang: Lang) -> String {
             .pick(
                 "o Windows não deu permissão para ler este caminho; abrir o DiSpace como administrador pode resolver",
                 "Windows didn't give permission to read this path; opening DiSpace as administrator may help",
+                "Windows no ha dado permiso para leer esta ruta; abrir DiSpace como administrador puede solucionarlo",
             )
             .to_owned(),
         io::ErrorKind::NotFound => lang
             .pick(
                 "o caminho não existe mais (foi movido, apagado ou o disco saiu)",
                 "the path no longer exists (it was moved, deleted or the drive was removed)",
+                "la ruta ya no existe (se ha movido, borrado o el disco se ha quitado)",
             )
             .to_owned(),
-        _ => format!(
-            "{} {}",
-            lang.pick("o Windows respondeu:", "Windows said:"),
-            system_text(&err.to_string())
-        ),
+        _ => format!("{} {}", windows_said(lang), system_text(&err.to_string())),
     }
+}
+
+/// Introduces a message Windows wrote itself.
+fn windows_said(lang: Lang) -> &'static str {
+    lang.pick(
+        "o Windows respondeu:",
+        "Windows said:",
+        "Windows ha respondido:",
+    )
 }
 
 /// Name of Windows Defender's ransomware protection as Windows Security shows it in `lang`.
 pub fn controlled_folder_access(lang: Lang) -> &'static str {
-    lang.pick("Acesso controlado a pastas", "Controlled folder access")
+    lang.pick(
+        "Acesso controlado a pastas",
+        "Controlled folder access",
+        "Acceso controlado a carpetas",
+    )
 }
 
 // HRESULTs the Recycle Bin move (IFileOperation) reports (winerror.h).
@@ -272,6 +305,7 @@ fn trash_message(err: &trash::Error, lang: Lang) -> String {
     match lang {
         Lang::Pt => format!("o Windows não conseguiu mover para a lixeira ({detail})"),
         Lang::En => format!("Windows couldn't move it to the Recycle Bin ({detail})"),
+        Lang::Es => format!("Windows no ha podido moverlo a la Papelera de reciclaje ({detail})"),
     }
 }
 
@@ -332,7 +366,7 @@ mod tests {
             AppError::from_trash(os(0x8000_4005), true),
             AppError::Trash(_)
         ));
-        for lang in [Lang::Pt, Lang::En] {
+        for lang in [Lang::Pt, Lang::En, Lang::Es] {
             assert!(
                 AppError::TrashBlockedByDefender
                     .message(lang)
@@ -362,6 +396,10 @@ mod tests {
         assert_eq!(
             bare.message(Lang::En),
             "DiSpace doesn't move “X” to the Recycle Bin"
+        );
+        assert_eq!(
+            bare.message(Lang::Es),
+            "DiSpace no mueve «X» a la Papelera de reciclaje"
         );
     }
 

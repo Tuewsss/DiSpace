@@ -1,0 +1,341 @@
+/*
+ * Country scenes of the language settings and the letter flip of a language switch.
+ * Each scene plays once when it mounts (the component remounts it to play again).
+ */
+
+.cena-idioma {
+  --cena-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  position: relative;
+  height: 170px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--areia-borda);
+  background: var(--papel);
+}
+.cena-idioma .quadro {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Brazil: illustrated layers on a 516 x 170 px stage ---------- */
+.cena-idioma .palco {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 516px;
+  height: 170px;
+  margin-left: -258px;
+}
+.cena-idioma .palco > * {
+  position: absolute;
+}
+.cena-idioma .palco img {
+  display: block;
+  max-width: none;
+}
+:root[data-theme="dark"] .cena-idioma .palco {
+  filter: brightness(0.86) saturate(0.95);
+}
+.cena-idioma .camada-fundo {
+  left: 0;
+  top: -53px;
+  width: 516px;
+  height: 290px;
+}
+.cena-idioma .camada-sol {
+  left: 244px;
+  top: 24px;
+  width: 58px;
+  filter: drop-shadow(0 0 14px rgba(240, 190, 120, 0.75));
+}
+.cena-idioma .morro-corcovado {
+  left: -16px;
+  top: 52px;
+  width: 172px;
+  height: 138px;
+}
+.cena-idioma .morro-corcovado > .camada-morro {
+  width: 100%;
+  height: 100%;
+}
+/* On the peak of Corcovado (69.5% of the image width), standing on it. */
+.cena-idioma .morro-corcovado > .camada-cristo {
+  position: absolute;
+  left: 69.5%;
+  bottom: 98%;
+  width: auto;
+  height: 40px;
+  translate: calc(-50% - 5px) 0;
+}
+.cena-idioma .morro-pao {
+  left: 268px;
+  top: 58px;
+  width: 258px;
+  height: 120px;
+}
+.cena-idioma .morro-pao > img {
+  width: 100%;
+  height: 100%;
+}
+/* Cable from the top of Morro da Urca (467, 114) to the top of Sugarloaf (397, 61). */
+.cena-idioma .cabo {
+  left: 0;
+  top: 0;
+  width: 516px;
+  height: 170px;
+  overflow: visible;
+}
+.cena-idioma .camada-bondinho {
+  left: 0;
+  top: 0;
+  width: 26px;
+  offset-path: path("M467 114 L397 61");
+  offset-anchor: 50% 13%;
+  offset-rotate: 0deg;
+  offset-distance: 84%;
+  /* Only after Sugarloaf finishes rising (300 ms + 750 ms): appears at the foot of the cable and climbs. */
+  animation: cena-cabo 2400ms var(--cena-ease) 1050ms both;
+}
+/* Hides the piece of cable drawn into the image: only the arm and the cabin stay. */
+.cena-idioma .camada-bondinho img {
+  width: 100%;
+  clip-path: inset(13% 0 0 0);
+}
+@keyframes cena-cabo {
+  0% {
+    offset-distance: 6%;
+    opacity: 0;
+  }
+  12% {
+    offset-distance: 10%;
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 84%;
+    opacity: 1;
+  }
+}
+.cena-idioma .camada-coqueiro {
+  left: 150px;
+  top: 90px;
+  height: 86px;
+}
+.cena-idioma .voo {
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  opacity: 0;
+  animation: cena-voo 2800ms linear var(--d, 0ms) both;
+}
+.cena-idioma .voo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The two poses of a bird alternate; the second is shifted (--pose2) so the head stays in place. */
+.cena-idioma .voo .pose-1 {
+  animation: cena-pose-a 340ms steps(1) infinite;
+}
+.cena-idioma .voo .pose-2 {
+  translate: var(--pose2, 10% 14%);
+  opacity: 0;
+  animation: cena-pose-b 340ms steps(1) infinite;
+}
+@keyframes cena-pose-a {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes cena-pose-b {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes cena-voo {
+  0% {
+    transform: translate(-70px, var(--y0)) scale(var(--e));
+    opacity: 1;
+  }
+  50% {
+    transform: translate(230px, var(--y1)) scale(var(--e));
+  }
+  100% {
+    transform: translate(560px, var(--y0)) scale(var(--e));
+    opacity: 1;
+  }
+}
+
+.cena-idioma .ergue {
+  animation: cena-ergue 750ms cubic-bezier(0.2, 0.8, 0.25, 1.12) var(--d, 0ms) both;
+}
+@keyframes cena-ergue {
+  from {
+    transform: translateY(105%);
+  }
+}
+.cena-idioma .brota {
+  transform-origin: 50% 100%;
+  animation: cena-brota 520ms cubic-bezier(0.2, 0.8, 0.25, 1.3) var(--d, 0ms) both;
+}
+@keyframes cena-brota {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+/* ---------- Shared by both scenes ---------- */
+.cena-idioma .aparece {
+  animation: cena-aparece 500ms ease var(--d, 0ms) both;
+}
+@keyframes cena-aparece {
+  from {
+    opacity: 0;
+  }
+}
+.cena-idioma .sol {
+  animation: cena-sol 1400ms var(--cena-ease) var(--d, 0ms) both;
+}
+@keyframes cena-sol {
+  from {
+    transform: translateY(60px);
+  }
+}
+
+/* ---------- England: London, illustrated layers on the same stage ---------- */
+.cena-idioma .londres-fundo {
+  left: 0;
+  top: -112px;
+  width: 516px;
+  height: 290px;
+}
+.cena-idioma .londres-sol {
+  left: 300px;
+  top: 16px;
+  width: 46px;
+  filter: drop-shadow(0 0 12px rgba(240, 170, 110, 0.7));
+}
+/* The London Eye rolls in: grows from its centre while turning into place. */
+.cena-idioma .london-eye {
+  left: 14px;
+  top: 30px;
+  height: 116px;
+  transform-origin: 50% 50%;
+  animation: cena-roda 1100ms cubic-bezier(0.2, 0.8, 0.25, 1.1) var(--d, 0ms) both;
+}
+@keyframes cena-roda {
+  from {
+    transform: scale(0.2) rotate(-150deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.cena-idioma .parlamento {
+  left: 140px;
+  top: 100px;
+  height: 58px;
+}
+.cena-idioma .big-ben {
+  left: 284px;
+  top: 44px;
+  height: 114px;
+}
+.cena-idioma .tower-bridge {
+  left: 372px;
+  top: 78px;
+  height: 84px;
+}
+.cena-idioma .rua {
+  left: 0;
+  top: 160px;
+  width: 516px;
+  height: 10px;
+  background: var(--argila-escura);
+}
+/* The bus crosses the street from left to right. */
+.cena-idioma .onibus {
+  left: 0;
+  top: 134px;
+  height: 28px;
+  translate: 560px 0;
+  animation: cena-onibus 3200ms cubic-bezier(0.35, 0, 0.65, 1) 600ms both;
+}
+@keyframes cena-onibus {
+  from {
+    translate: -70px 0;
+  }
+  to {
+    translate: 560px 0;
+  }
+}
+
+.cena-idioma .legenda {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--papel-claro);
+  color: var(--argila-media);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cena-idioma .de-novo {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--papel-claro);
+  color: var(--argila-media);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cena-idioma .de-novo:hover {
+  color: var(--argila);
+}
+
+/* ---------- Letters flipping one by one ---------- */
+.letra {
+  display: inline-block;
+  white-space: pre;
+  animation: letra-virar 420ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--k) * var(--passo, 22ms)) both;
+}
+.palavra {
+  display: inline-block;
+  white-space: nowrap;
+}
+@keyframes letra-virar {
+  from {
+    transform: perspective(200px) rotateX(-95deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cena-idioma *,
+  .letra {
+    animation: none !important;
+  }
+  .cena-idioma .voo {
+    display: none;
+  }
+  .cena-idioma .camada-bondinho {
+    opacity: 1;
+  }
+  .cena-idioma .onibus {
+    translate: 230px 0;
+  }
+}

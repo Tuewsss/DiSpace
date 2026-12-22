@@ -7,6 +7,7 @@ import {
   History,
   Info,
   Keyboard,
+  Languages,
   Monitor,
   Moon,
   Palette,
@@ -18,6 +19,18 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import {
+  LANG_NAME,
+  LANGS,
+  systemLang,
+  useLangStore,
+  useT,
+  type Lang,
+  type LangPreference,
+  type Messages,
+} from "../../i18n";
+import { FlipText } from "../common/FlipText";
+import { LanguageScene } from "./LanguageScene";
 import { sentence } from "../../lib/format";
 import { useScanStore } from "../../store/scanStore";
 import { useThemeStore, type ThemePreference } from "../../store/themeStore";
@@ -25,25 +38,27 @@ import { useUpdateStore, type UpdateStatus } from "../../store/updateStore";
 
 const DOCS_URL = "https://dispace.pages.dev/docs/";
 
-type SectionId = "scan" | "history" | "theme" | "updates" | "about";
+type SectionId = "scan" | "history" | "theme" | "language" | "updates" | "about";
 
-const SECTIONS: { id: SectionId; label: string; Icon: LucideIcon }[] = [
-  { id: "scan", label: "Escaneamento", Icon: ScanSearch },
-  { id: "history", label: "Histórico", Icon: History },
-  { id: "theme", label: "Aparência", Icon: Palette },
-  { id: "updates", label: "Atualizações", Icon: RefreshCw },
-  { id: "about", label: "Sobre", Icon: Info },
+const SECTIONS: { id: SectionId; Icon: LucideIcon }[] = [
+  { id: "scan", Icon: ScanSearch },
+  { id: "history", Icon: History },
+  { id: "theme", Icon: Palette },
+  { id: "language", Icon: Languages },
+  { id: "updates", Icon: RefreshCw },
+  { id: "about", Icon: Info },
 ];
 
 /** Gear button; opens the settings screen. */
 export function SettingsMenu() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        aria-label="Configurações"
-        title="Configurações"
+        aria-label={t.settings.title}
+        title={t.settings.title}
         onClick={() => setOpen(true)}
         className={`grid h-9 w-9 place-items-center rounded-[10px] text-argila-media transition-colors hover:bg-areia-forte/60 ${
           open ? "bg-areia-forte/60" : ""
@@ -62,6 +77,7 @@ export function SettingsMenu() {
  * click outside. Sections are listed on the left, so new ones fit without a long scroll.
  */
 function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [section, setSection] = useState<SectionId>("scan");
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const setShortcutsOpen = useScanStore((s) => s.setShortcutsOpen);
@@ -95,13 +111,13 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
             <Settings size={20} strokeWidth={2} aria-hidden />
           </div>
           <h2 id="settings-title" className="flex-1 font-display text-2xl font-extrabold tracking-[-0.02em]">
-            Configurações
+            <FlipText text={t.settings.title} />
           </h2>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t.common.close}
             className="btn grid h-9 w-9 place-items-center rounded-[10px] text-argila-media hover:bg-areia"
           >
             <X size={18} strokeWidth={2} aria-hidden />
@@ -109,8 +125,8 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <nav aria-label="Seções" className="flex w-52 shrink-0 flex-col gap-0.5 border-r border-areia bg-papel p-3">
-            {SECTIONS.map(({ id, label, Icon }) => (
+          <nav aria-label={t.settings.sectionsNav} className="flex w-52 shrink-0 flex-col gap-0.5 border-r border-areia bg-papel p-3">
+            {SECTIONS.map(({ id, Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -123,7 +139,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
                 }`}
               >
                 <Icon size={16} strokeWidth={2} aria-hidden />
-                {label}
+                <FlipText text={t.settings.sections[id]} />
               </button>
             ))}
           </nav>
@@ -132,6 +148,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
             {section === "scan" && <ScanSettings />}
             {section === "history" && <HistorySettings />}
             {section === "theme" && <ThemeSettings />}
+            {section === "language" && <LanguageSettings />}
             {section === "updates" && <UpdateSettings />}
             {section === "about" && (
               <AboutSettings
@@ -151,8 +168,14 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 function SectionTitle({ children, hint }: { children: string; hint?: string }) {
   return (
     <div className="mb-3">
-      <h3 className="font-display text-lg font-bold">{children}</h3>
-      {hint !== undefined && <p className="m-0 text-[13px] text-argila-suave">{hint}</p>}
+      <h3 className="font-display text-lg font-bold">
+        <FlipText text={children} />
+      </h3>
+      {hint !== undefined && (
+        <p className="m-0 text-[13px] text-argila-suave">
+          <FlipText text={hint} />
+        </p>
+      )}
     </div>
   );
 }
@@ -230,14 +253,14 @@ function Status({ children }: { children: string | null }) {
 }
 
 function ScanSettings() {
+  const t = useT();
   const withAllocated = useScanStore((s) => s.withAllocated);
   const setWithAllocated = useScanStore((s) => s.setWithAllocated);
   return (
     <>
-      <SectionTitle hint="Vale para o próximo escaneamento.">Escaneamento</SectionTitle>
-      <Toggle checked={withAllocated} onChange={setWithAllocated} title="Medir tamanho em disco">
-        Mostra o espaço que cada item ocupa de verdade (compressão, arquivos só na nuvem). Deixa o escaneamento mais
-        lento.
+      <SectionTitle hint={t.settings.scan.hint}>{t.settings.scan.title}</SectionTitle>
+      <Toggle checked={withAllocated} onChange={setWithAllocated} title={t.settings.scan.allocatedTitle}>
+        {t.settings.scan.allocatedText}
       </Toggle>
     </>
   );
@@ -245,6 +268,7 @@ function ScanSettings() {
 
 /** "O que cresceu": keep a snapshot of each scan, or not, and delete the ones kept. */
 function HistorySettings() {
+  const t = useT();
   const keepHistory = useScanStore((s) => s.keepHistory);
   const setKeepHistory = useScanStore((s) => s.setKeepHistory);
   const clearHistory = useScanStore((s) => s.clearHistory);
@@ -255,9 +279,9 @@ function HistorySettings() {
     setBusy(true);
     try {
       await clearHistory();
-      setStatus("Histórico apagado.");
+      setStatus(t.settings.history.cleared);
     } catch (err) {
-      setStatus(sentence(`Não deu para apagar o histórico: ${String(err)}`));
+      setStatus(sentence(t.settings.history.clearFailed(String(err))));
     } finally {
       setBusy(false);
     }
@@ -265,35 +289,35 @@ function HistorySettings() {
 
   return (
     <>
-      <SectionTitle hint="Para o Resumo mostrar o que cresceu desde a última limpeza.">Histórico</SectionTitle>
-      <Toggle checked={keepHistory} onChange={setKeepHistory} title="Comparar com a última limpeza">
-        Guarda neste computador o tamanho das pastas principais na primeira análise e depois de cada limpeza (só nomes
-        e tamanhos, menos de 1 MB por disco). Nada sai do computador. Vale para o próximo escaneamento.
+      <SectionTitle hint={t.settings.history.hint}>{t.settings.history.title}</SectionTitle>
+      <Toggle checked={keepHistory} onChange={setKeepHistory} title={t.settings.history.keepTitle}>
+        {t.settings.history.keepText}
       </Toggle>
-      <ActionRow Icon={Trash2} label="Apagar histórico" onClick={() => void clear()} disabled={busy} />
+      <ActionRow Icon={Trash2} label={t.settings.history.clear} onClick={() => void clear()} disabled={busy} />
       <Status>{status}</Status>
     </>
   );
 }
 
-const THEME_OPTIONS: { value: ThemePreference; label: string; Icon: typeof Monitor }[] = [
-  { value: "system", label: "Sistema", Icon: Monitor },
-  { value: "light", label: "Claro", Icon: Sun },
-  { value: "dark", label: "Escuro", Icon: Moon },
+const THEME_OPTIONS: { value: ThemePreference; Icon: typeof Monitor }[] = [
+  { value: "system", Icon: Monitor },
+  { value: "light", Icon: Sun },
+  { value: "dark", Icon: Moon },
 ];
 
 /** Three-way switch: follow Windows, light ("Terra") or dark ("Argila"). Remembered between runs. */
 function ThemeSettings() {
+  const t = useT();
   const preference = useThemeStore((s) => s.preference);
   const setPreference = useThemeStore((s) => s.setPreference);
   return (
     <>
-      <SectionTitle>Aparência</SectionTitle>
+      <SectionTitle>{t.settings.theme.title}</SectionTitle>
       <h4 id="theme-label" className="mb-1.5 text-sm font-semibold">
-        Tema
+        {t.settings.theme.label}
       </h4>
       <div role="radiogroup" aria-labelledby="theme-label" className="flex max-w-sm gap-1 rounded-xl bg-papel p-1">
-        {THEME_OPTIONS.map(({ value, label, Icon }) => {
+        {THEME_OPTIONS.map(({ value, Icon }) => {
           const checked = preference === value;
           return (
             <button
@@ -307,33 +331,91 @@ function ThemeSettings() {
               }`}
             >
               <Icon size={14} strokeWidth={2} aria-hidden />
-              {label}
+              {t.settings.theme[value]}
             </button>
           );
         })}
       </div>
       <p className="m-0 pt-1.5 text-[13px] leading-snug text-argila-suave">
-        {preference === "system" ? "Segue o modo claro ou escuro do Windows." : "Fica assim mesmo se o Windows mudar."}
+        {preference === "system" ? t.settings.theme.followsSystem : t.settings.theme.fixed}
       </p>
     </>
   );
 }
 
+const LANG_OPTIONS: LangPreference[] = ["system", ...LANGS];
+const LANG_TAG: Record<Lang, string> = { pt: "pt-BR", en: "en" };
+
+/**
+ * The scene of the language on screen, then the choices: follow Windows or one language,
+ * each under its own name. Remembered between runs.
+ */
+function LanguageSettings() {
+  const t = useT();
+  const m = t.settings.language;
+  const preference = useLangStore((s) => s.preference);
+  const lang = useLangStore((s) => s.lang);
+  const setPreference = useLangStore((s) => s.setPreference);
+  return (
+    <>
+      <SectionTitle hint={m.hint}>{m.title}</SectionTitle>
+      <div className="mb-3.5">
+        <LanguageScene lang={lang} />
+      </div>
+      <div role="radiogroup" aria-label={m.label} className="flex flex-col gap-1">
+        {LANG_OPTIONS.map((value) => {
+          const checked = preference === value;
+          const name = value === "system" ? m.system : LANG_NAME[value];
+          const sub = value === "system" ? m.followsSystem(LANG_NAME[systemLang()]) : m.names[value];
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              onClick={() => setPreference(value)}
+              className={`btn flex items-center justify-start gap-3 rounded-xl border px-3 py-2.5 text-left font-normal ${
+                checked ? "border-areia-forte bg-papel" : "border-transparent hover:bg-papel"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`h-4 w-4 shrink-0 rounded-full ${
+                  checked ? "border-[5px] border-destaque" : "border-2 border-argila-suave"
+                }`}
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold" lang={value === "system" ? undefined : LANG_TAG[value]}>
+                  {value === "system" ? <FlipText text={name} /> : name}
+                </span>
+                <span className="block text-[13px] text-argila-suave">
+                  <FlipText text={sub} />
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 /** Result of the last update check, under the "Procurar atualizações" button. */
-function updateLine(status: UpdateStatus, version: string | null): string | null {
+function updateLine(t: Messages, status: UpdateStatus, version: string | null): string | null {
+  const m = t.settings.updates;
   switch (status.kind) {
     case "checking":
-      return "Procurando…";
+      return m.checking;
     case "upToDate":
-      return version !== null ? `Você já tem a versão mais recente (${version}).` : "Você já tem a versão mais recente.";
+      return m.upToDate(version);
     case "available":
-      return `Versão ${status.version} disponível. Use o aviso no topo para instalar.`;
+      return m.available(status.version);
     case "installing":
-      return `Instalando a versão ${status.version}…`;
+      return m.installing(status.version);
     case "error":
       return status.message;
     case "idle":
-      return version !== null ? `Versão instalada: ${version}.` : null;
+      return version !== null ? m.installed(version) : null;
   }
 }
 
@@ -348,6 +430,7 @@ function useAppVersion(): string | null {
 }
 
 function UpdateSettings() {
+  const t = useT();
   const status = useUpdateStore((s) => s.status);
   const checkOnStart = useUpdateStore((s) => s.checkOnStart);
   const setCheckOnStart = useUpdateStore((s) => s.setCheckOnStart);
@@ -356,38 +439,40 @@ function UpdateSettings() {
   const busy = status.kind === "checking" || status.kind === "installing";
   return (
     <>
-      <SectionTitle>Atualizações</SectionTitle>
-      <Toggle checked={checkOnStart} onChange={setCheckOnStart} title="Procurar atualizações ao abrir">
-        Consulta o GitHub para saber se há versão nova. Nada sobre os seus arquivos é enviado. A instalação só
-        acontece quando você pedir.
+      <SectionTitle>{t.settings.updates.title}</SectionTitle>
+      <Toggle checked={checkOnStart} onChange={setCheckOnStart} title={t.settings.updates.checkOnStartTitle}>
+        {t.settings.updates.checkOnStartText}
       </Toggle>
       <ActionRow
         Icon={RefreshCw}
-        label="Procurar atualizações"
+        label={t.settings.updates.check}
         onClick={() => void checkForUpdate(true)}
         disabled={busy}
         spin={status.kind === "checking"}
       />
-      <Status>{updateLine(status, version)}</Status>
+      <Status>{updateLine(t, status, version)}</Status>
     </>
   );
 }
 
 function AboutSettings({ onShortcuts }: { onShortcuts: () => void }) {
+  const t = useT();
   const version = useAppVersion();
   return (
     <>
-      <SectionTitle hint={version !== null ? `Versão ${version}` : undefined}>DiSpace</SectionTitle>
-      <p className="m-0 mb-3 px-2.5 text-[13px] leading-snug text-argila-suave">
-        Mostra o que ocupa o seu disco, tudo no seu computador e sem internet. Código aberto, licença MIT.
-      </p>
+      <SectionTitle hint={version !== null ? t.settings.about.version(version) : undefined}>DiSpace</SectionTitle>
+      <p className="m-0 mb-3 px-2.5 text-[13px] leading-snug text-argila-suave">{t.settings.about.text}</p>
       <ActionRow
         Icon={Keyboard}
-        label="Atalhos de teclado"
+        label={t.settings.about.shortcuts}
         onClick={onShortcuts}
         trailing={<kbd className="font-mono text-xs font-medium text-argila-suave">?</kbd>}
       />
-      <ActionRow Icon={BookOpen} label="Documentação no site" onClick={() => void openUrl(DOCS_URL).catch(() => undefined)} />
+      <ActionRow
+        Icon={BookOpen}
+        label={t.settings.about.docs}
+        onClick={() => void openUrl(DOCS_URL).catch(() => undefined)}
+      />
     </>
   );
 }

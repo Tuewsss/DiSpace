@@ -17,6 +17,7 @@ import {
   type Category,
   type Children,
   type CleanOutcome,
+  type CleanProgress,
   type Crumb,
   type DriveInfo,
   type DuplicateEvent,
@@ -165,7 +166,7 @@ interface ScanState extends NavState {
   /** Moves `id` to the Recycle Bin and refreshes the screen. Throws on failure. */
   trash: (id: NodeId) => Promise<TrashOutcome>;
   /** Empties recognized caches (contents to the Recycle Bin) and refreshes. Throws on failure. */
-  clean: (ids: NodeId[]) => Promise<CleanOutcome>;
+  clean: (ids: NodeId[], onProgress: (progress: CleanProgress) => void) => Promise<CleanOutcome>;
   /** Loads the screen again from the back end (e.g. recognized names in a new language). */
   reload: () => Promise<void>;
   startRescan: (id: NodeId, name: string) => Promise<void>;
@@ -454,8 +455,8 @@ export const useScanStore = create<ScanState>((set, get) => {
 
     reload: () => refresh(get().selectedId),
 
-    clean: async (ids) => {
-      const outcome = await cleanItems(ids);
+    clean: async (ids, onProgress) => {
+      const outcome = await cleanItems(ids, onProgress);
       await refresh(get().selectedId);
       return outcome;
     },

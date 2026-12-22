@@ -496,12 +496,47 @@ export interface CleanOutcome {
   left: number;
 }
 
-/** Empties recognized caches: their contents go to the Recycle Bin, the folders stay. */
-export function cleanItems(ids: NodeId[]): Promise<CleanOutcome> {
-  return invoke<CleanOutcome>("clean_items", { ids });
+/** Mirrors `commands::CleanProgress`. */
+export interface CleanProgress {
+  doneBytes: number;
+  totalBytes: number;
+  /** The entry being moved now. */
+  currentPath: string;
 }
 
-/** Opens the uninstaller of a recognized game or app. */
-export function uninstall(id: NodeId): Promise<void> {
-  return invoke<void>("uninstall", { id });
+/** Empties recognized caches: their contents go to the Recycle Bin, the folders stay. */
+export function cleanItems(ids: NodeId[], onProgress: (progress: CleanProgress) => void): Promise<CleanOutcome> {
+  const channel = new Channel<CleanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<CleanOutcome>("clean_items", { ids, onEvent: channel });
+}
+
+/** Mirrors `uninstall_watch::UninstallEvent`. */
+export type UninstallEvent =
+  | {
+      phase: "removing";
+      /** 0 while the uninstaller is still asking its questions. */
+      removedBytes: number;
+      totalBytes: number;
+      filesLeft: number;
+    }
+  | {
+      phase: "done";
+      freedBytes: number;
+      leftBytes: number;
+      /** The folder no longer exists (and left the tree). */
+      gone: boolean;
+    }
+  | { phase: "cancelled" };
+
+/** Opens the uninstaller of a recognized game or app and follows it until `done` or `cancelled`. */
+export function uninstall(id: NodeId, onEvent: (event: UninstallEvent) => void): Promise<ScanId> {
+  const channel = new Channel<UninstallEvent>();
+  channel.onmessage = onEvent;
+  return invoke<ScanId>("uninstall", { id, onEvent: channel });
+}
+
+/** Stops following the uninstaller, which goes on by itself. */
+export function cancelUninstall(watchId: ScanId): Promise<void> {
+  return invoke<void>("cancel_uninstall", { watchId });
 }

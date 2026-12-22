@@ -4,7 +4,6 @@ import { useShallow } from "zustand/react/shallow";
 import {
   getNode,
   revealInExplorer,
-  uninstall,
   type Crumb,
   type KnownEntry,
   type NodeId,
@@ -91,6 +90,7 @@ export function Browser() {
     scanPath,
     trash,
     clean,
+    reload,
     startRescan,
     notify,
   } = useScanStore(
@@ -123,6 +123,7 @@ export function Browser() {
       scanPath: s.scanPath,
       trash: s.trash,
       clean: s.clean,
+      reload: s.reload,
       startRescan: s.startRescan,
       notify: s.notify,
     })),
@@ -538,8 +539,11 @@ export function Browser() {
         <ConfirmTrash
           item={confirm}
           onTrash={() => trash(confirm.id)}
-          onClean={() => clean([confirm.id])}
-          onUninstall={() => uninstall(confirm.id)}
+          onClean={(onProgress) => clean([confirm.id], onProgress)}
+          onUninstall={() => {
+            setConfirm(null);
+            setUninstallTarget(confirm);
+          }}
           onDone={(message) => {
             setConfirm(null);
             notify(message);
@@ -551,12 +555,20 @@ export function Browser() {
       {uninstallTarget !== null && (
         <ConfirmUninstall
           item={uninstallTarget}
-          onConfirm={() => uninstall(uninstallTarget.id)}
-          onDone={() => {
+          onDone={(event) => {
+            if (event.gone) void reload();
+            else void startRescan(uninstallTarget.id, uninstallTarget.name);
+          }}
+          onStop={(changed) => {
             setUninstallTarget(null);
+            if (changed) void startRescan(uninstallTarget.id, uninstallTarget.name);
             notify(m.uninstallerOpened);
           }}
-          onCancel={closeUninstall}
+          onTrashLeftovers={() => {
+            setUninstallTarget(null);
+            setConfirm(uninstallTarget);
+          }}
+          onClose={closeUninstall}
         />
       )}
     </main>

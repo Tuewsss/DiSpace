@@ -5,6 +5,7 @@ import {
   isBlockedByDefender,
   openRansomwareSettings,
   type CleanOutcome,
+  type CleanProgress,
   type NodeDetails,
   type TrashOutcome,
   type Verdict,
@@ -12,13 +13,15 @@ import {
 import { useT, type Messages } from "../../i18n";
 import { formatBytes, formatCount, sentence } from "../../lib/format";
 import type { ItemRef } from "../browser/ContextMenu";
+import { WorkProgress } from "../common/WorkProgress";
 
 interface Props {
   item: ItemRef;
   onTrash: () => Promise<TrashOutcome>;
   /** Empties the item (a recognized cache): its contents go to the Recycle Bin. */
-  onClean: () => Promise<CleanOutcome>;
-  onUninstall: () => Promise<void>;
+  onClean: (onProgress: (progress: CleanProgress) => void) => Promise<CleanOutcome>;
+  /** Leaves this dialog for the uninstall one. */
+  onUninstall: () => void;
   /** Done: what to tell the user. */
   onDone: (message: string) => void;
   onCancel: () => void;
@@ -58,6 +61,7 @@ function whose(t: Messages, verdict: Verdict): string {
 export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCancel }: Props) {
   const [details, setDetails] = useState<NodeDetails | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<CleanProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const t = useT();
@@ -84,6 +88,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
   const run = async (action: () => Promise<string>) => {
     setBusy(true);
     setError(null);
+    setProgress(null);
     try {
       onDone(await action());
     } catch (err) {
@@ -105,14 +110,9 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
   const trash = () => run(async () => m.moved(formatBytes((await onTrash()).freedBytes)));
   const clean = () =>
     run(async () => {
-      const outcome = await onClean();
+      const outcome = await onClean(setProgress);
       const left = outcome.left > 0 ? m.left(formatCount(outcome.left)) : "";
       return m.moved(formatBytes(outcome.freedBytes)) + left;
-    });
-  const openUninstaller = () =>
-    run(async () => {
-      await onUninstall();
-      return m.uninstallerOpened;
     });
 
   return (
@@ -147,7 +147,20 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
           </div>
         )}
 
-        <p id="trash-note" className="text-argila-media">
+        {busy && (
+          <WorkProgress
+            title={mode === "clean" ? m.emptying : m.moving}
+            text={
+              progress === null
+                ? m.movingHint
+                : m.progress(formatBytes(progress.doneBytes), formatBytes(progress.totalBytes))
+            }
+            fraction={progress === null || progress.totalBytes === 0 ? null : progress.doneBytes / progress.totalBytes}
+            path={progress?.currentPath}
+          />
+        )}
+
+        <p id="trash-note" hidden={busy} className="text-argila-media">
           {mode === "keep"
             ? m.noteKeep
             : mode === "clean"
@@ -178,7 +191,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
           </div>
         )}
 
-        <div className="mt-2 flex flex-wrap justify-end gap-3">
+        <div hidden={busy} className={busy ? undefined : "mt-2 flex flex-wrap justify-end gap-3"}>
           <button
             ref={cancelRef}
             type="button"
@@ -195,7 +208,7 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
               disabled={busy}
               className="btn btn-primario rounded-xl px-[22px] py-[13px]"
             >
-              {busy ? m.emptying : m.emptyFolder}
+              {m.emptyFolder}
             </button>
           )}
           {(mode === "trash" || mode === "caution") && (
@@ -207,13 +220,13 @@ export function ConfirmTrash({ item, onTrash, onClean, onUninstall, onDone, onCa
                 verdict?.canUninstall === true ? "btn-secundario" : "btn-primario"
               }`}
             >
-              {busy ? m.moving : mode === "caution" ? m.moveAnyway : m.move}
+              {mode === "caution" ? m.moveAnyway : m.move}
             </button>
           )}
           {mode === "caution" && verdict?.canUninstall === true && (
             <button
               type="button"
-              onClick={() => void openUninstaller()}
+              onClick={onUninstall}
               disabled={busy}
               className="btn btn-primario rounded-xl px-[22px] py-[13px]"
             >

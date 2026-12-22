@@ -1,15 +1,28 @@
+import { locale } from "../i18n";
+
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"] as const;
 
-const oneDecimal = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+/** One `Intl` formatter per locale, made on first use (the language can change while running). */
+function perLocale<F>(make: (locale: string) => F): () => F {
+  const cache = new Map<string, F>();
+  return () => {
+    const current = locale();
+    let formatter = cache.get(current);
+    if (formatter === undefined) {
+      formatter = make(current);
+      cache.set(current, formatter);
+    }
+    return formatter;
+  };
+}
 
-/** Formats a byte count in pt-BR, e.g. `51755117363` → `"48,2 GB"` (base 1024). */
+const oneDecimal = perLocale((l) => new Intl.NumberFormat(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const integer = perLocale((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0 }));
+
+/** Formats a byte count, e.g. `51755117363` → `"48,2 GB"` in pt-BR (base 1024). */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 1024) {
-    return `${integer.format(Math.max(0, bytes || 0))} B`;
+    return `${integer().format(Math.max(0, bytes || 0))} B`;
   }
   let value = bytes;
   let unit = 0;
@@ -17,7 +30,7 @@ export function formatBytes(bytes: number): string {
     value /= 1024;
     unit++;
   }
-  return `${oneDecimal.format(value)} ${UNITS[unit]}`;
+  return `${oneDecimal().format(value)} ${UNITS[unit]}`;
 }
 
 /**
@@ -25,16 +38,22 @@ export function formatBytes(bytes: number): string {
  * `"48,2 GB"`, `"9,4 MB"`.
  */
 export function formatBytesShort(bytes: number): string {
-  const full = formatBytes(bytes);
-  const [number, unit] = full.split(" ");
-  const value = Number(number.replace(",", "."));
-  return value >= 100 ? `${integer.format(Math.round(value))} ${unit}` : full;
+  if (!Number.isFinite(bytes) || bytes < 1024) return formatBytes(bytes);
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  // Same rounding as formatBytes, so "99,96 GB" shows as "100 GB" in both.
+  const rounded = Math.round(value * 10) / 10;
+  return rounded >= 100 ? `${integer().format(Math.round(value))} ${UNITS[unit]}` : formatBytes(bytes);
 }
 
-/** Formats a duration in pt-BR, e.g. `23400` → `"23,4 s"`, `65000` → `"1 min 05 s"`. */
+/** Formats a duration, e.g. `23400` → `"23,4 s"`, `65000` → `"1 min 05 s"`. */
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, ms) / 1000;
-  if (seconds < 60) return `${oneDecimal.format(seconds)} s`;
+  if (seconds < 60) return `${oneDecimal().format(seconds)} s`;
   const whole = Math.floor(seconds);
   const minutes = Math.floor(whole / 60);
   return `${minutes} min ${String(whole % 60).padStart(2, "0")} s`;
@@ -77,36 +96,33 @@ export function sentence(text: string): string {
   return /[.!?…)]$/.test(capitalized) ? capitalized : `${capitalized}.`;
 }
 
-/** Formats an integer with pt-BR thousands separators, e.g. `1020000` → `"1.020.000"`. */
+/** Formats an integer with thousands separators, e.g. `1020000` → `"1.020.000"` in pt-BR. */
 export function formatCount(n: number): string {
-  return integer.format(n);
+  return integer().format(n);
 }
 
-/** Formats `part / whole` as a pt-BR percentage, e.g. `"12,5%"`; tiny non-zero values show `"<0,1%"`. */
+/** Formats `part / whole` as a percentage, e.g. `"12,5%"`; tiny non-zero values show `"<0,1%"`. */
 export function formatPercent(part: number, whole: number): string {
   if (whole <= 0) return "—";
   const pct = (part / whole) * 100;
-  if (pct > 0 && pct < 0.1) return "<0,1%";
-  return `${oneDecimal.format(pct)}%`;
+  if (pct > 0 && pct < 0.1) return `<${oneDecimal().format(0.1)}%`;
+  return `${oneDecimal().format(pct)}%`;
 }
 
-const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
+const dateFormat = perLocale((l) => new Intl.DateTimeFormat(l, { dateStyle: "short" }));
 
-/** Formats a unix timestamp in seconds as a pt-BR date, e.g. `"14/12/2026"`. */
+/** Formats a unix timestamp in seconds as a short date, e.g. `"14/12/2026"` in pt-BR. */
 export function formatDate(unixSeconds: number | null): string {
-  return unixSeconds === null ? "" : dateFormat.format(new Date(unixSeconds * 1000));
+  return unixSeconds === null ? "" : dateFormat().format(new Date(unixSeconds * 1000));
 }
 
-const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const dateTimeFormat = perLocale(
+  (l) => new Intl.DateTimeFormat(l, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+);
 
-/** "17/12, 14:02". */
+/** "17/12, 14:02" in pt-BR. */
 export function formatDateTime(unixSeconds: number): string {
-  return dateTimeFormat.format(new Date(unixSeconds * 1000));
+  return dateTimeFormat().format(new Date(unixSeconds * 1000));
 }
 
 /** A size change with its sign: "+1,2 GB", "−300 MB" (true minus sign). */

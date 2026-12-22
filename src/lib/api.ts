@@ -1,6 +1,7 @@
 // Typed wrappers around Tauri `invoke`. Types mirror the Rust structs (serde camelCase).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { t } from "../i18n";
 
 export type DriveKind =
   | "fixed"
@@ -31,7 +32,7 @@ export function listDrives(): Promise<DriveInfo[]> {
 
 /** Opens the system folder picker; `null` when the user closes it. */
 export async function pickFolder(): Promise<string | null> {
-  const picked = await open({ directory: true, multiple: false, title: "Escolha uma pasta para analisar" });
+  const picked = await open({ directory: true, multiple: false, title: t().home.pickFolderTitle });
   return typeof picked === "string" ? picked : null;
 }
 
@@ -454,13 +455,22 @@ export function revealInExplorer(id: NodeId): Promise<void> {
 }
 
 /**
- * Name of Windows Defender's ransomware protection. A trash error that mentions it was
- * Defender blocking DiSpace (`CONTROLLED_FOLDER_ACCESS` in `src-tauri/src/error.rs`).
+ * Name of Windows Defender's ransomware protection in each language of the app. A trash error
+ * that mentions it was Defender blocking DiSpace (`controlled_folder_access` in
+ * `src-tauri/src/error.rs`). Every language is checked: the error may predate a language switch.
  */
-const CONTROLLED_FOLDER_ACCESS = "Acesso controlado a pastas";
+const CONTROLLED_FOLDER_ACCESS = ["Acesso controlado a pastas", "Controlled folder access"];
 
 export function isBlockedByDefender(error: string): boolean {
-  return error.includes(CONTROLLED_FOLDER_ACCESS);
+  return CONTROLLED_FOLDER_ACCESS.some((name) => error.includes(name));
+}
+
+/**
+ * Tells the back end which language to use for its messages and recognized names, and
+ * recognizes the open result again in it. Resolves to true when that result changed.
+ */
+export function setBackendLanguage(lang: string): Promise<boolean> {
+  return invoke<boolean>("set_language", { lang });
 }
 
 /** Opens the Windows Security page where DiSpace can be allowed through that protection. */

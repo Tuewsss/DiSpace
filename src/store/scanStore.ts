@@ -166,6 +166,8 @@ interface ScanState extends NavState {
   trash: (id: NodeId) => Promise<TrashOutcome>;
   /** Empties recognized caches (contents to the Recycle Bin) and refreshes. Throws on failure. */
   clean: (ids: NodeId[]) => Promise<CleanOutcome>;
+  /** Loads the screen again from the back end (e.g. recognized names in a new language). */
+  reload: () => Promise<void>;
   startRescan: (id: NodeId, name: string) => Promise<void>;
   cancelRescan: () => Promise<void>;
   dismissRescan: () => void;
@@ -449,6 +451,8 @@ export const useScanStore = create<ScanState>((set, get) => {
     setFilesView: (filesView) => set({ filesView }),
     setSearch: (search) => set({ search }),
     setFilesFilter: (filesFilter) => set({ filesFilter }),
+
+    reload: () => refresh(get().selectedId),
 
     clean: async (ids) => {
       const outcome = await cleanItems(ids);

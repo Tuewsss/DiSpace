@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import { t } from "../i18n";
 
 /** Where the update flow is. `upToDate` only follows a check started from the settings menu. */
 export type UpdateStatus =
@@ -73,7 +74,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       // A failed automatic check stays silent: being offline is not the user's problem.
       set({
         status: manual
-          ? { kind: "error", during: "check", message: "Não deu para procurar atualizações. Confira a internet e tente de novo." }
+          ? { kind: "error", during: "check", message: t().update.checkFailed }
           : { kind: "idle" },
       });
     }
@@ -101,7 +102,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
         status: {
           kind: "error",
           during: "install",
-          message: "Não deu para instalar a atualização. Tente de novo mais tarde ou baixe a versão nova no site.",
+          message: t().update.installFailed,
         },
         bannerDismissed: false,
       });

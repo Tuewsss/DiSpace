@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Candidate, KnownKind, Safety, Source};
+use crate::lang;
 
 /// Folders named in a `.GamingRoot` file, relative to its drive: the magic `RGBX`, a
 /// little-endian count, then that many NUL-terminated UTF-16 names.
@@ -145,13 +146,19 @@ fn ubisoft() -> Vec<Candidate> {
     if let Some(data) = std::env::var_os("ProgramData") {
         let mut patch = Candidate::new(
             Path::new(&data).join(r"Ubisoft\Ubisoft Game Launcher\patch"),
-            "Atualizações baixadas do Ubisoft Connect",
+            lang::pick(
+                "Atualizações baixadas do Ubisoft Connect",
+                "Ubisoft Connect downloaded updates",
+            ),
             KnownKind::Cache,
             Source::Ubisoft,
         )
         .safety(
             Safety::Safe,
-            "Arquivos de atualização já baixados. Feche o Ubisoft Connect antes de limpar; o que faltar ele baixa de novo.",
+            lang::pick(
+                "Arquivos de atualização já baixados. Feche o Ubisoft Connect antes de limpar; o que faltar ele baixa de novo.",
+                "Update files already downloaded. Close Ubisoft Connect before cleaning; it downloads again whatever is missing.",
+            ),
         );
         patch.icon = launcher_icon;
         out.push(patch);

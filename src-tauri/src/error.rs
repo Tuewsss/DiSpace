@@ -1,84 +1,196 @@
-use std::io;
+use std::{fmt, io};
 
-use thiserror::Error;
+use crate::lang::{self, Lang};
 
 /// Application-wide error type. Converted to a `String` only at the Tauri command boundary.
 ///
-/// The messages are shown to the user (after "Não deu para …"), so they are short, in plain
-/// Portuguese and start in lower case.
-#[derive(Debug, Error)]
+/// The messages are shown to the user (after "Não deu para …" / "Couldn't …"), so they are
+/// short, in plain words, in the language of the app, and start in lower case.
+#[derive(Debug)]
 pub enum AppError {
-    #[error("{}", io_message(.0))]
-    Io(#[from] io::Error),
+    Io(io::Error),
 
     #[cfg(windows)]
-    #[error("{}", windows_message(.0))]
-    Windows(#[from] windows::core::Error),
+    Windows(windows::core::Error),
 
-    #[error("{0} não é uma pasta")]
     NotADirectory(String),
 
-    #[error("escaneamento cancelado")]
     Cancelled,
 
-    #[error("o Windows não deixou iniciar o escaneamento ({0})")]
-    ThreadPool(#[from] rayon::ThreadPoolBuildError),
+    ThreadPool(rayon::ThreadPoolBuildError),
 
-    #[error("nenhum escaneamento terminado ainda")]
     NoScan,
 
-    #[error("este item não existe mais neste resultado; escaneie de novo")]
     NodeNotFound(crate::tree::NodeId),
 
-    #[error("a pasta escaneada não pode ser removida; escolha um item dentro dela")]
     RootNotAllowed,
 
-    #[error(
-        "este item não pode ir para a lixeira (atalhos de pasta e itens não lidos não são removidos)"
-    )]
     NotTrashable,
 
-    #[error(
-        "o resultado mudou enquanto a operação rodava; escaneie de novo para ver os tamanhos certos"
-    )]
     TreeChanged,
 
-    #[error("a pasta tem itens demais para analisar de uma vez")]
     TreeTooLarge,
 
-    #[error("{}", trash_message(.0))]
-    Trash(#[from] trash::Error),
+    Trash(trash::Error),
 
-    /// The front end looks for `CONTROLLED_FOLDER_ACCESS` in this message to offer a button
-    /// that opens the Windows Security page.
-    #[error(
-        "o Windows Defender bloqueou o DiSpace: a proteção \"{CONTROLLED_FOLDER_ACCESS}\" não deixa apps desconhecidos mexerem em pastas como Vídeos, Documentos e Imagens. Libere o DiSpace nessa proteção e tente de novo"
-    )]
+    /// The front end looks for the name of Controlled folder access (in any language of the
+    /// app) in this message to offer a button that opens the Windows Security page.
     TrashBlockedByDefender,
 
-    #[error(
-        "o Windows negou acesso ao item; ele pode estar aberto em outro programa (feche-o e tente de novo) ou ser protegido pelo sistema"
-    )]
     TrashAccessDenied,
 
-    #[error("o item está aberto em outro programa; feche-o e tente de novo")]
     TrashInUse,
 
-    #[error("o Explorer não abriu ({0})")]
     Reveal(String),
 
     /// A part of Windows (or something holding one), which DiSpace never removes.
-    #[error("o DiSpace não move “{name}” para a lixeira{}", note_suffix(.note))]
-    Protected { name: String, note: Option<String> },
+    Protected {
+        name: String,
+        note: Option<String>,
+    },
 
-    #[error("este item não tem um desinstalador conhecido")]
     NoUninstaller,
 
-    #[error("o desinstalador não abriu ({0})")]
     Uninstall(String),
 
-    #[error("só caches reconhecidos podem ser esvaziados por aqui")]
     NotCleanable,
+}
+
+impl AppError {
+    /// The message in `lang`.
+    pub fn message(&self, lang: Lang) -> String {
+        let pick = |pt: &str, en: &str| lang.pick(pt, en).to_owned();
+        match self {
+            AppError::Io(err) => io_message(err, lang),
+            #[cfg(windows)]
+            AppError::Windows(err) => format!(
+                "{} {}",
+                lang.pick("o Windows respondeu:", "Windows said:"),
+                system_text(&err.message())
+            ),
+            AppError::NotADirectory(path) => match lang {
+                Lang::Pt => format!("{path} não é uma pasta"),
+                Lang::En => format!("{path} is not a folder"),
+            },
+            AppError::Cancelled => pick("escaneamento cancelado", "scan cancelled"),
+            AppError::ThreadPool(err) => match lang {
+                Lang::Pt => format!("o Windows não deixou iniciar o escaneamento ({err})"),
+                Lang::En => format!("Windows didn't let the scan start ({err})"),
+            },
+            AppError::NoScan => pick(
+                "nenhum escaneamento terminado ainda",
+                "no scan has finished yet",
+            ),
+            AppError::NodeNotFound(_) => pick(
+                "este item não existe mais neste resultado; escaneie de novo",
+                "this item no longer exists in this result; scan again",
+            ),
+            AppError::RootNotAllowed => pick(
+                "a pasta escaneada não pode ser removida; escolha um item dentro dela",
+                "the scanned folder can't be removed; choose an item inside it",
+            ),
+            AppError::NotTrashable => pick(
+                "este item não pode ir para a lixeira (atalhos de pasta e itens não lidos não são removidos)",
+                "this item can't go to the Recycle Bin (folder shortcuts and unread items are not removed)",
+            ),
+            AppError::TreeChanged => pick(
+                "o resultado mudou enquanto a operação rodava; escaneie de novo para ver os tamanhos certos",
+                "the result changed while the operation ran; scan again to see the right sizes",
+            ),
+            AppError::TreeTooLarge => pick(
+                "a pasta tem itens demais para analisar de uma vez",
+                "the folder has too many items to analyze at once",
+            ),
+            AppError::Trash(err) => trash_message(err, lang),
+            AppError::TrashBlockedByDefender => {
+                let name = controlled_folder_access(lang);
+                match lang {
+                    Lang::Pt => format!(
+                        "o Windows Defender bloqueou o DiSpace: a proteção \"{name}\" não deixa apps desconhecidos mexerem em pastas como Vídeos, Documentos e Imagens. Libere o DiSpace nessa proteção e tente de novo"
+                    ),
+                    Lang::En => format!(
+                        "Windows Defender blocked DiSpace: \"{name}\" doesn't let unknown apps change folders like Videos, Documents and Pictures. Allow DiSpace through that protection and try again"
+                    ),
+                }
+            }
+            AppError::TrashAccessDenied => pick(
+                "o Windows negou acesso ao item; ele pode estar aberto em outro programa (feche-o e tente de novo) ou ser protegido pelo sistema",
+                "Windows denied access to the item; it may be open in another program (close it and try again) or protected by the system",
+            ),
+            AppError::TrashInUse => pick(
+                "o item está aberto em outro programa; feche-o e tente de novo",
+                "the item is open in another program; close it and try again",
+            ),
+            AppError::Reveal(err) => match lang {
+                Lang::Pt => format!("o Explorer não abriu ({err})"),
+                Lang::En => format!("Explorer didn't open ({err})"),
+            },
+            AppError::Protected { name, note } => {
+                let note = note_suffix(note);
+                match lang {
+                    Lang::Pt => format!("o DiSpace não move “{name}” para a lixeira{note}"),
+                    Lang::En => format!("DiSpace doesn't move “{name}” to the Recycle Bin{note}"),
+                }
+            }
+            AppError::NoUninstaller => pick(
+                "este item não tem um desinstalador conhecido",
+                "this item has no known uninstaller",
+            ),
+            AppError::Uninstall(err) => match lang {
+                Lang::Pt => format!("o desinstalador não abriu ({err})"),
+                Lang::En => format!("the uninstaller didn't open ({err})"),
+            },
+            AppError::NotCleanable => pick(
+                "só caches reconhecidos podem ser esvaziados por aqui",
+                "only recognized caches can be emptied here",
+            ),
+        }
+    }
+}
+
+/// In the language of the app at the time it is shown.
+impl fmt::Display for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message(lang::current()))
+    }
+}
+
+impl std::error::Error for AppError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            AppError::Io(err) => Some(err),
+            #[cfg(windows)]
+            AppError::Windows(err) => Some(err),
+            AppError::ThreadPool(err) => Some(err),
+            AppError::Trash(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for AppError {
+    fn from(err: io::Error) -> Self {
+        AppError::Io(err)
+    }
+}
+
+#[cfg(windows)]
+impl From<windows::core::Error> for AppError {
+    fn from(err: windows::core::Error) -> Self {
+        AppError::Windows(err)
+    }
+}
+
+impl From<rayon::ThreadPoolBuildError> for AppError {
+    fn from(err: rayon::ThreadPoolBuildError) -> Self {
+        AppError::ThreadPool(err)
+    }
+}
+
+impl From<trash::Error> for AppError {
+    fn from(err: trash::Error) -> Self {
+        AppError::Trash(err)
+    }
 }
 
 /// ": why", with the first letter in lower case so it reads inside the sentence.
@@ -94,24 +206,32 @@ fn note_suffix(note: &Option<String>) -> String {
 pub type AppResult<T> = Result<T, AppError>;
 
 /// Plain words for the I/O errors people actually meet; the system text for the rest.
-fn io_message(err: &io::Error) -> String {
+fn io_message(err: &io::Error, lang: Lang) -> String {
     match err.kind() {
-        io::ErrorKind::PermissionDenied => {
-            "o Windows não deu permissão para ler este caminho; abrir o DiSpace como administrador pode resolver"
-                .to_owned()
-        }
-        io::ErrorKind::NotFound => "o caminho não existe mais (foi movido, apagado ou o disco saiu)".to_owned(),
-        _ => format!("o Windows respondeu: {}", system_text(&err.to_string())),
+        io::ErrorKind::PermissionDenied => lang
+            .pick(
+                "o Windows não deu permissão para ler este caminho; abrir o DiSpace como administrador pode resolver",
+                "Windows didn't give permission to read this path; opening DiSpace as administrator may help",
+            )
+            .to_owned(),
+        io::ErrorKind::NotFound => lang
+            .pick(
+                "o caminho não existe mais (foi movido, apagado ou o disco saiu)",
+                "the path no longer exists (it was moved, deleted or the drive was removed)",
+            )
+            .to_owned(),
+        _ => format!(
+            "{} {}",
+            lang.pick("o Windows respondeu:", "Windows said:"),
+            system_text(&err.to_string())
+        ),
     }
 }
 
-#[cfg(windows)]
-fn windows_message(err: &windows::core::Error) -> String {
-    format!("o Windows respondeu: {}", system_text(&err.message()))
+/// Name of Windows Defender's ransomware protection as Windows Security shows it in `lang`.
+pub fn controlled_folder_access(lang: Lang) -> &'static str {
+    lang.pick("Acesso controlado a pastas", "Controlled folder access")
 }
-
-/// Name of Windows Defender's ransomware protection as Windows Security shows it in pt-BR.
-pub const CONTROLLED_FOLDER_ACCESS: &str = "Acesso controlado a pastas";
 
 // HRESULTs the Recycle Bin move (IFileOperation) reports (winerror.h).
 const E_ACCESSDENIED: u32 = 0x8007_0005;
@@ -142,14 +262,17 @@ impl AppError {
     }
 }
 
-fn trash_message(err: &trash::Error) -> String {
+fn trash_message(err: &trash::Error, lang: Lang) -> String {
     let detail = match err {
         trash::Error::Os { description, .. } | trash::Error::Unknown { description } => {
             system_text(description.trim_start_matches("windows error: "))
         }
         other => system_text(&other.to_string()),
     };
-    format!("o Windows não conseguiu mover para a lixeira ({detail})")
+    match lang {
+        Lang::Pt => format!("o Windows não conseguiu mover para a lixeira ({detail})"),
+        Lang::En => format!("Windows couldn't move it to the Recycle Bin ({detail})"),
+    }
 }
 
 /// System text without the "(os error 5)" tail and the final period, so it reads inside a sentence.
@@ -170,12 +293,21 @@ mod tests {
         let denied = AppError::from(io::Error::from(io::ErrorKind::PermissionDenied));
         assert!(
             denied
-                .to_string()
+                .message(Lang::Pt)
                 .starts_with("o Windows não deu permissão")
+        );
+        assert!(
+            denied
+                .message(Lang::En)
+                .starts_with("Windows didn't give permission")
         );
 
         let missing = AppError::from(io::Error::from(io::ErrorKind::NotFound));
-        assert!(missing.to_string().starts_with("o caminho não existe mais"));
+        assert!(
+            missing
+                .message(Lang::Pt)
+                .starts_with("o caminho não existe mais")
+        );
     }
 
     #[test]
@@ -200,11 +332,13 @@ mod tests {
             AppError::from_trash(os(0x8000_4005), true),
             AppError::Trash(_)
         ));
-        assert!(
-            AppError::TrashBlockedByDefender
-                .to_string()
-                .contains(CONTROLLED_FOLDER_ACCESS)
-        );
+        for lang in [Lang::Pt, Lang::En] {
+            assert!(
+                AppError::TrashBlockedByDefender
+                    .message(lang)
+                    .contains(controlled_folder_access(lang))
+            );
+        }
     }
 
     #[test]
@@ -214,14 +348,21 @@ mod tests {
             note: Some("Arquivos essenciais do Windows.".into()),
         };
         assert_eq!(
-            err.to_string(),
+            err.message(Lang::Pt),
             "o DiSpace não move “Sistema do Windows” para a lixeira: arquivos essenciais do Windows."
         );
         let bare = AppError::Protected {
             name: "X".into(),
             note: None,
         };
-        assert_eq!(bare.to_string(), "o DiSpace não move “X” para a lixeira");
+        assert_eq!(
+            bare.message(Lang::Pt),
+            "o DiSpace não move “X” para a lixeira"
+        );
+        assert_eq!(
+            bare.message(Lang::En),
+            "DiSpace doesn't move “X” to the Recycle Bin"
+        );
     }
 
     #[test]

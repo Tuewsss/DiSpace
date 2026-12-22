@@ -2,6 +2,7 @@ pub mod category;
 pub mod commands;
 pub mod duplicates;
 pub mod error;
+pub mod lang;
 pub mod platform;
 pub mod recognize;
 pub mod reports;
@@ -60,6 +61,7 @@ pub fn run() {
             commands::cancel_duplicates,
             commands::alive_nodes,
             commands::search_names,
+            commands::set_language,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

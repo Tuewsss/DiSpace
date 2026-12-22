@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::vdf::{self, Vdf};
 use super::{Candidate, KnownKind, Safety, Source, Uninstall};
+use crate::lang;
 
 /// "Steamworks Common Redistributables": installed like a game, but it is not one.
 const REDISTRIBUTABLES_APP_ID: u32 = 228_980;
@@ -91,13 +92,16 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
         out.push(
             Candidate::new(
                 steamapps.join("shadercache"),
-                "Cache de shaders da Steam",
+                lang::pick("Cache de shaders da Steam", "Steam shader cache"),
                 KnownKind::Cache,
                 Source::Steam,
             )
             .safety(
                 Safety::Safe,
-                "A Steam recria esses arquivos quando o jogo precisa deles.",
+                lang::pick(
+                    "A Steam recria esses arquivos quando o jogo precisa deles.",
+                    "Steam recreates these files when the game needs them.",
+                ),
             )
             .icon(steam_exe.clone()),
         );
@@ -123,7 +127,10 @@ pub fn candidates(steam_root: &Path) -> Vec<Candidate> {
             };
             let mut candidate = Candidate::new(game.dir, &game.name, kind, Source::Steam).safety(
                 Safety::Caution,
-                "Desinstale pela Steam para não deixar restos.",
+                lang::pick(
+                    "Desinstale pela Steam para não deixar restos.",
+                    "Uninstall through Steam so nothing is left behind.",
+                ),
             );
             candidate.uninstall = Some(Uninstall::SteamUri {
                 app_id: game.app_id,

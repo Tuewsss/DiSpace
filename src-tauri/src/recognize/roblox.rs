@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Candidate, IconRef, KnownKind, Safety, Source};
+use crate::lang;
 
 const PUBLISHER: &str = "Roblox Corporation";
 
@@ -49,13 +50,16 @@ pub fn candidates_in(root: &Path, current: &[InUse]) -> Vec<Candidate> {
                 out.push(with_icon(
                     Candidate::new(
                         entry.path(),
-                        "Versão antiga do Roblox",
+                        lang::pick("Versão antiga do Roblox", "Old Roblox version"),
                         KnownKind::Cache,
                         Source::Roblox,
                     )
                     .safety(
                         Safety::Safe,
-                        "Sobrou de uma atualização; o Roblox usa só a versão mais nova.",
+                        lang::pick(
+                            "Sobrou de uma atualização; o Roblox usa só a versão mais nova.",
+                            "Left over from an update; Roblox only uses the newest version.",
+                        ),
                     ),
                 ));
             }

@@ -435,6 +435,27 @@ pub async fn get_growth(app: AppHandle) -> Result<Option<Growth>, String> {
     .await
 }
 
+/// Sets the language of messages and recognized names ("pt" or "en"). When it changes and a
+/// result is open, recognizes it again so its names and notes switch too; returns whether
+/// that happened (the front end then loads the screen again).
+#[tauri::command]
+pub async fn set_language(app: AppHandle, lang: String) -> Result<bool, String> {
+    blocking(move || {
+        if !crate::lang::set(crate::lang::Lang::from_code(&lang)) {
+            return Ok(false);
+        }
+        // Under the write lock for the whole recognition: nothing can change the tree meanwhile.
+        let state = app.state::<AppState>();
+        let mut guard = write(&state.tree);
+        let Some(loaded) = guard.as_mut() else {
+            return Ok(false);
+        };
+        loaded.tree.known = recognize::recognize(&loaded.tree);
+        Ok(true)
+    })
+    .await
+}
+
 /// Deletes every snapshot, and the comparison on screen.
 #[tauri::command]
 pub async fn clear_history(app: AppHandle) -> Result<(), String> {

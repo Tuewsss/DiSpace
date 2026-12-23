@@ -55,7 +55,7 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
 export function WhySection() {
   const cards = useReveal<HTMLDivElement>();
   return (
-    <section aria-labelledby="por-que" className="py-14 sm:py-[88px]">
+    <section aria-labelledby="por-que" className="bg-areia py-14 sm:py-[88px]">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-10 sm:px-8">
         <SectionTitle
           id="por-que"
@@ -145,7 +145,7 @@ export function FeaturesSection() {
     <section
       id="recursos"
       aria-labelledby="recursos-titulo"
-      className="bg-areia py-14 sm:py-24"
+      className="py-14 sm:py-24"
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
         <SectionTitle

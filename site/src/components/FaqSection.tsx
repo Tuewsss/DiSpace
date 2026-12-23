@@ -23,6 +23,16 @@ const QUESTIONS_PT: { q: string; a: ReactNode }[] = [
     ),
   },
   {
+    q: "Como sei se é seguro apagar?",
+    a: (
+      <>
+        O DiSpace marca o que reconhece como “Pode limpar”, “Cuidado” ou “Não mexer” e explica o motivo antes de você
+        confirmar. As partes do Windows marcadas como “Não mexer” ele nem deixa mover. O que ele não reconhece, como
+        seus documentos, fica por sua conta.
+      </>
+    ),
+  },
+  {
     q: "Preciso rodar como administrador?",
     a: (
       <>
@@ -71,8 +81,8 @@ const QUESTIONS_EN: { q: string; a: ReactNode }[] = [
     q: "Is the app available in English?",
     a: (
       <>
-        Not yet: for now the app's interface is in Portuguese only. It works the same way, and the map, the sizes and
-        the file names speak for themselves.
+        Yes, and in Portuguese and Spanish too. It opens in the language you pick in the installer, and you can change
+        it in Settings.
       </>
     ),
   },
@@ -83,6 +93,16 @@ const QUESTIONS_EN: { q: string; a: ReactNode }[] = [
         No. DiSpace only touches a file when you ask it to, and even then it only moves it to the Windows Recycle Bin,
         after a confirmation that shows the path and the size. It never deletes anything permanently: you can restore
         it from the Recycle Bin.
+      </>
+    ),
+  },
+  {
+    q: "How do I know if something is safe to delete?",
+    a: (
+      <>
+        DiSpace marks what it recognizes as “Safe to clean”, “Careful” or “Don't touch” and explains why before you
+        confirm. It won't even let you move the parts of Windows marked “Don't touch”. What it doesn't recognize, like
+        your documents, is up to you.
       </>
     ),
   },

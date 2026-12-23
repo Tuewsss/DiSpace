@@ -1,10 +1,9 @@
 import { tr } from "./i18n";
 import { at } from "./mockDisk";
+import type { Safety } from "./safety";
 
 // Alguns itens reconhecidos do disco de exemplo. As etiquetas seguem as regras do app: jogos e
 // programas pedem cuidado, caches recriados pelos programas podem ser limpos e o Windows não se mexe.
-
-export type Safety = "safe" | "caution" | "keep";
 
 export interface KnownItem {
   name: string;

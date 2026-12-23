@@ -82,7 +82,7 @@ export function DownloadSection() {
 
           {LANG === "en" ? (
             <p className="m-0 max-w-[600px] text-sm text-escuro-legenda max-sm:hidden">
-              The app is in Portuguese for now. The installer does not have a digital signature yet, so Windows may
+              The app is available in English. The installer does not have a digital signature yet, so Windows may
               show a SmartScreen warning. If it does, click{" "}
               <strong className="font-semibold text-escuro-texto">More info</strong> and then{" "}
               <strong className="font-semibold text-escuro-texto">Run anyway</strong>.{" "}

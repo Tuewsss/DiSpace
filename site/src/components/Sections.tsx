@@ -55,8 +55,8 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
 export function WhySection() {
   const cards = useReveal<HTMLDivElement>();
   return (
-    <section aria-labelledby="por-que" className="bg-areia px-5 py-14 sm:px-8 sm:py-[88px]">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 sm:gap-10">
+    <section aria-labelledby="por-que" className="py-14 sm:py-[88px]">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-10 sm:px-8">
         <SectionTitle
           id="por-que"
           eyebrow={tr("Por que mais um analisador?", "Why another disk analyzer?")}
@@ -122,7 +122,7 @@ const FEATURES: { color: string; title: string; text: string }[] = [
     ),
   },
   {
-    color: "bg-cat-archive",
+    color: "bg-terracota",
     title: tr("Duplicados e arquivos velhos", "Duplicates and old files"),
     text: tr(
       "Ache cópias e arquivos grandes parados há mais de um ano.",
@@ -145,35 +145,37 @@ export function FeaturesSection() {
     <section
       id="recursos"
       aria-labelledby="recursos-titulo"
-      className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 py-14 sm:gap-11 sm:px-8 sm:py-24"
+      className="bg-areia py-14 sm:py-24"
     >
-      <SectionTitle
-        id="recursos-titulo"
-        eyebrow={tr("Recursos", "Features")}
-        title={tr("Tudo pra achar o que dá pra apagar.", "Everything you need to find what you can delete.")}
-      />
-      {/* Phone: two columns of titles only, each a small tile; from sm up, title and description. */}
-      <ul
-        ref={list}
-        className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 sm:grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] sm:gap-x-10 sm:gap-y-9"
-      >
-        {FEATURES.map(({ color, title, text }, i) => (
-          <li
-            key={title}
-            className="reveal-item group flex items-center gap-2.5 rounded-[14px] bg-papel-claro px-3 py-3 sm:items-start sm:gap-4 sm:rounded-none sm:bg-transparent sm:p-0"
-            style={stagger(i)}
-          >
-            <span
-              aria-hidden="true"
-              className={`size-3 flex-none rounded transition-transform duration-300 group-hover:scale-150 group-hover:rotate-45 sm:mt-2 ${color}`}
-            />
-            <div className="min-w-0">
-              <h3 className="m-0 font-sans text-[14px] leading-snug font-semibold sm:mb-1 sm:text-[19px]">{title}</h3>
-              <p className="m-0 text-argila-media max-sm:hidden">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
+        <SectionTitle
+          id="recursos-titulo"
+          eyebrow={tr("Recursos", "Features")}
+          title={tr("Tudo pra achar o que dá pra apagar.", "Everything you need to find what you can delete.")}
+        />
+        {/* Phone: two columns of titles only, each a small tile; from sm up, title and description. */}
+        <ul
+          ref={list}
+          className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 sm:grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] sm:gap-x-10 sm:gap-y-9"
+        >
+          {FEATURES.map(({ color, title, text }, i) => (
+            <li
+              key={title}
+              className="reveal-item group flex items-center gap-2.5 rounded-[14px] bg-papel-claro px-3 py-3 sm:items-start sm:gap-4 sm:rounded-none sm:bg-transparent sm:p-0"
+              style={stagger(i)}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-3 flex-none rounded transition-transform duration-300 group-hover:scale-150 group-hover:rotate-45 sm:mt-2 ${color}`}
+              />
+              <div className="min-w-0">
+                <h3 className="m-0 font-sans text-[14px] leading-snug font-semibold sm:mb-1 sm:text-[19px]">{title}</h3>
+                <p className="m-0 text-argila-media max-sm:hidden">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -206,8 +208,8 @@ export function StepsSection() {
   const head = useReveal<HTMLHeadingElement>();
   const list = useReveal<HTMLOListElement>();
   return (
-    <section id="como" aria-labelledby="como-titulo" className="bg-damasco px-5 py-14 sm:px-8 sm:py-24">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 sm:gap-11">
+    <section id="como" aria-labelledby="como-titulo" className="bg-damasco py-14 sm:py-24">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
         <h2 ref={head} id="como-titulo" className="reveal-item titulo-secao text-balance text-passo-titulo">
           {tr("Três passos. Nenhum mistério.", "Three steps. No mystery.")}
         </h2>

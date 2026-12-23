@@ -130,6 +130,17 @@ export function nodeAt(path: string[]): MockNode {
   return node;
 }
 
+/** Pasta ou arquivo do disco de exemplo; falha alto se alguém renomear o item aqui em cima. */
+export function at(...path: string[]): MockNode {
+  let node = MOCK_ROOT;
+  for (const name of path) {
+    const next = node.children?.find((child) => child.name === name);
+    if (!next) throw new Error(`mockDisk: "${path.join("\\")}" não existe no disco de exemplo`);
+    node = next;
+  }
+  return node;
+}
+
 export function formatGb(size: number): string {
   if (size < 1) return `${Math.round(size * 1024)} MB`;
   if (size < 10) return `${size.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} GB`;

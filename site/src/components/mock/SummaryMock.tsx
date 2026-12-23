@@ -2,6 +2,7 @@ import { Sparkles } from "lucide-react";
 import { tr } from "../../lib/i18n";
 import { formatGb } from "../../lib/mockDisk";
 import { FREEABLE, SUMMARY_PARTS, SUMMARY_TOTAL, type SummaryPart } from "../../lib/mockSummary";
+import { MockCard } from "./MockCard";
 
 /** Parte do disco em %, como o app mostra. */
 function share(size: number): string {
@@ -11,10 +12,9 @@ function share(size: number): string {
 /** A aba Resumo do app redesenhada em HTML, com o disco de exemplo. Só para olhar: nada é clicável. */
 export function SummaryMock() {
   return (
-    <div
-      role="group"
-      aria-label={tr("Tela de Resumo do DiSpace, com dados de exemplo", "DiSpace Summary screen, with example data")}
-      className="w-full min-w-0 rounded-[22px] border border-areia-borda bg-papel-claro p-4 shadow-flutuante sm:p-5"
+    <MockCard
+      label={tr("Tela de Resumo do DiSpace, com dados de exemplo", "DiSpace Summary screen, with example data")}
+      note={tr("Os dados são de exemplo.", "The data is just an example.")}
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-display text-2xl leading-tight font-extrabold tracking-[-0.02em]">{formatGb(SUMMARY_TOTAL)}</span>
@@ -47,9 +47,7 @@ export function SummaryMock() {
           <PartCard key={part.id} part={part} />
         ))}
       </ul>
-
-      <p className="m-0 px-1 pt-3 text-xs text-argila-suave">{tr("Os dados são de exemplo.", "The data is just an example.")}</p>
-    </div>
+    </MockCard>
   );
 }
 

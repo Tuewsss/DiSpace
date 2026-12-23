@@ -1,5 +1,5 @@
 import { tr } from "./i18n";
-import { MOCK_ROOT, type MockNode } from "./mockDisk";
+import { MOCK_ROOT, at } from "./mockDisk";
 
 // Resumo do disco de exemplo, calculado a partir do mesmo C: da prévia do topo (mockDisk.ts).
 // Os grupos seguem as regras do app: cada GB entra em um grupo só, os caches seguros ficam de
@@ -19,17 +19,6 @@ export interface SummaryPart {
   /** "5 jogos"; ausente em "Outros", como no app. */
   count?: string;
   top: SummaryItem[];
-}
-
-/** Pasta ou arquivo do disco de exemplo; falha alto se alguém renomear o item no mockDisk. */
-function at(...path: string[]): MockNode {
-  let node = MOCK_ROOT;
-  for (const name of path) {
-    const next = node.children?.find((child) => child.name === name);
-    if (!next) throw new Error(`mockSummary: "${path.join("\\")}" não existe no mockDisk`);
-    node = next;
-  }
-  return node;
 }
 
 function sum(items: SummaryItem[]): number {

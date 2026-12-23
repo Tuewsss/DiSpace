@@ -214,6 +214,16 @@
   transform: none;
 }
 
+/* Barra do Resumo na vitrine (SummaryMock.tsx): cresce da esquerda quando o bloco entra na tela. */
+.barra-cresce {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 900ms var(--ease-saida) 450ms;
+}
+.is-revealed .barra-cresce {
+  transform: none;
+}
+
 /* Language switch (src/lib/languageSwitch.ts): the old page fades out; the new one fades in
    already in place, without the entrance animations. */
 html.trocando-idioma body {
@@ -223,7 +233,8 @@ html.trocando-idioma body {
 html.idioma-chegando body {
   animation: idioma-aparece 220ms ease both;
 }
-html.idioma-chegando .reveal-item {
+html.idioma-chegando .reveal-item,
+html.idioma-chegando .barra-cresce {
   opacity: 1;
   transform: none;
   transition: none;
@@ -358,7 +369,8 @@ html.idioma-chegando .reveal-item {
     transition-delay: 0ms !important;
     animation: none !important;
   }
-  .reveal-item {
+  .reveal-item,
+  .barra-cresce {
     opacity: 1;
     transform: none;
   }

@@ -11,8 +11,8 @@ function onPhoneChange(update: () => void) {
 }
 
 /** No celular, a versão quadrada: o vídeo largo ficaria pequeno demais. */
-const WIDE = { src: "/dispace-teaser.mp4", poster: "/dispace-teaser-capa.webp", shape: "aspect-video" };
-const SQUARE = { src: "/dispace-teaser-quadrado.mp4", poster: "/dispace-teaser-quadrado-capa.webp", shape: "aspect-square" };
+const WIDE = { src: "/video/dispace-teaser.mp4", poster: "/video/dispace-teaser-capa.webp", shape: "aspect-video" };
+const SQUARE = { src: "/video/dispace-teaser-quadrado.mp4", poster: "/video/dispace-teaser-quadrado-capa.webp", shape: "aspect-square" };
 
 /**
  * Vídeo de 8 s sem a barra do navegador: o quadro inteiro é um botão que toca e pausa. O ícone só

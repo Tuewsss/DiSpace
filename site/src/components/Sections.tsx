@@ -90,22 +90,6 @@ export function WhySection() {
 
 const FEATURES: { color: string; title: string; text: string }[] = [
   {
-    color: "bg-cat-video",
-    title: tr("Resumo do disco", "Disk summary"),
-    text: tr(
-      "Jogos, apps, sistema e seus arquivos, com quanto dá pra liberar agora.",
-      "Games, apps, system and your files, with how much you can free up now.",
-    ),
-  },
-  {
-    color: "bg-cat-app-data",
-    title: tr("Jogos e apps reconhecidos", "Games and apps recognized"),
-    text: tr(
-      "Nome, ícone e loja no lugar de pastas sem sentido.",
-      "Name, icon and store instead of folders that make no sense.",
-    ),
-  },
-  {
     color: "bg-cat-system",
     title: tr("Limpar caches", "Clean caches"),
     text: tr(
@@ -135,6 +119,22 @@ const FEATURES: { color: string; title: string; text: string }[] = [
     text: tr(
       "Ctrl+F acha qualquer arquivo ou pasta da análise.",
       "Ctrl+F finds any file or folder in the scan.",
+    ),
+  },
+  {
+    color: "bg-cat-video",
+    title: tr("Lixeira segura", "Safe Recycle Bin"),
+    text: tr(
+      "Nada é apagado de vez. Tudo vai para a lixeira, sempre com confirmação.",
+      "Nothing is deleted for good. Everything goes to the Recycle Bin, always after you confirm.",
+    ),
+  },
+  {
+    color: "bg-cat-app-data",
+    title: tr("3 idiomas", "3 languages"),
+    text: tr(
+      "O app fala português, inglês e espanhol, e você troca sem reiniciar.",
+      "The app speaks Portuguese, English and Spanish, and you can switch without restarting.",
     ),
   },
 ];

@@ -91,50 +91,50 @@ export function WhySection() {
 const FEATURES: { color: string; title: string; text: string }[] = [
   {
     color: "bg-cat-video",
-    title: tr("Mapa de blocos claro", "A clear block map"),
+    title: tr("Resumo do disco", "Disk summary"),
     text: tr(
-      "Quanto maior o bloco, mais espaço ocupa. Cores por tipo de arquivo, não aleatórias.",
-      "The bigger the block, the more space it takes. Colors by file type, not at random.",
+      "Jogos, apps, sistema e seus arquivos, com quanto dá pra liberar agora.",
+      "Games, apps, system and your files, with how much you can free up now.",
     ),
   },
   {
     color: "bg-cat-app-data",
-    title: tr("Maiores arquivos", "Largest files"),
+    title: tr("Jogos e apps reconhecidos", "Games and apps recognized"),
     text: tr(
-      "Uma lista direta dos arquivos mais pesados dentro de qualquer pasta.",
-      "A straight list of the heaviest files inside any folder.",
+      "Nome, ícone e loja no lugar de pastas sem sentido.",
+      "Name, icon and store instead of folders that make no sense.",
     ),
   },
   {
     color: "bg-cat-system",
-    title: tr("Espaço por tipo", "Space by type"),
+    title: tr("Limpar caches", "Clean caches"),
     text: tr(
-      "Veja quanto vai para vídeos, jogos, instaladores e compactados.",
-      "See how much goes to videos, games, installers and archives.",
+      "Os seguros já vêm marcados. Tudo vai para a lixeira.",
+      "The safe ones come already selected. Everything goes to the Recycle Bin.",
     ),
   },
   {
     color: "bg-cat-document",
-    title: tr("Lixeira segura", "Safe Recycle Bin"),
+    title: tr("Desinstalar", "Uninstall"),
     text: tr(
-      "Nada é apagado de vez. Tudo vai para a lixeira, sempre com confirmação.",
-      "Nothing is deleted for good. Everything goes to the Recycle Bin, always after you confirm.",
+      "Abre o desinstalador oficial e acompanha quanto falta.",
+      "Opens the official uninstaller and tracks how much is left.",
     ),
   },
   {
     color: "bg-cat-archive",
-    title: tr("Re-escanear só uma pasta", "Rescan just one folder"),
+    title: tr("Duplicados e arquivos velhos", "Duplicates and old files"),
     text: tr(
-      "Limpou algo? Atualize só aquela pasta, sem varrer o disco inteiro de novo.",
-      "Cleaned something up? Refresh just that folder, without scanning the whole drive again.",
+      "Ache cópias e arquivos grandes parados há mais de um ano.",
+      "Find copies and big files untouched for over a year.",
     ),
   },
   {
     color: "bg-cat-image",
-    title: tr("Leve no seu PC", "Light on your PC"),
+    title: tr("Busca por nome", "Search by name"),
     text: tr(
-      "Feito com Tauri: instalador pequeno e pouco uso de memória.",
-      "Built with Tauri: a small installer and low memory use.",
+      "Ctrl+F acha qualquer arquivo ou pasta da análise.",
+      "Ctrl+F finds any file or folder in the scan.",
     ),
   },
 ];
@@ -183,7 +183,7 @@ const STEPS: { title: string; text: string }[] = [
     title: tr("Escolha o drive", "Pick a drive"),
     text: tr(
       "Selecione o SSD, HD ou uma pasta específica e clique em Escanear.",
-      "Select your SSD, hard drive or a specific folder and click Escanear (Scan).",
+      "Select your SSD, hard drive or a specific folder and click Scan.",
     ),
   },
   {
@@ -196,8 +196,8 @@ const STEPS: { title: string; text: string }[] = [
   {
     title: tr("Libere espaço", "Free up space"),
     text: tr(
-      "Mande para a lixeira o que não precisa mais e veja o espaço voltar na hora.",
-      "Send what you no longer need to the Recycle Bin and watch the space come back right away.",
+      "Limpe os caches, desinstale o que não usa e mande o resto para a lixeira.",
+      "Clean caches, uninstall what you don't use and send the rest to the Recycle Bin.",
     ),
   },
 ];

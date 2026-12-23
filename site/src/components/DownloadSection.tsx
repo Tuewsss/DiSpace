@@ -120,7 +120,7 @@ function SmartScreenTip() {
   const linkClass = "text-botao-claro underline hover:text-creme-logo";
   return (
     <details className="faq group border-t border-escuro-legenda/25 pt-1 sm:hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-[14px] font-semibold text-escuro-texto [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[14px] font-semibold text-escuro-texto [&::-webkit-details-marker]:hidden">
         {tr("O Windows mostrou um aviso?", "Did Windows show a warning?")}
         <span
           aria-hidden="true"

@@ -64,6 +64,7 @@
  * app does not have. The download block stays the darkest surface, so its tokens do not change.
  */
 :root {
+  --destaque: #ae5929; /* um fio mais escuro que o do app (#b05a2a): o texto dos botões passa de 4,49 para 4,5:1 ou mais */
   --passo-titulo: #4a2a1c; /* titles on the "three steps" cards */
   --botao-claro-hover: #f6dcc6; /* hover of the light button (text stays --botao-claro-texto) */
   --sombra-cartao: rgba(94, 60, 40, 0.45);
@@ -111,6 +112,11 @@
   }
   a:hover {
     color: var(--destaque-hover);
+  }
+  /* Links no meio do texto: sublinhados, porque só a cor quase não os separa das palavras ao lado. */
+  main a:not([class]) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   :focus-visible {
     outline: 3px solid var(--destaque);

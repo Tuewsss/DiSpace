@@ -45,7 +45,7 @@ export function Header({ current }: { current: PageKey }) {
         <div className="flex items-center justify-between gap-4">
           <a
             href={PAGES.home}
-            className="flex items-center gap-2.5 text-argila no-underline hover:text-argila sm:gap-3"
+            className="flex min-h-11 items-center gap-2.5 text-argila no-underline hover:text-argila sm:gap-3"
           >
             <Logo width={44} className="h-auto w-9 sm:w-11" />
             <span className="font-display text-[22px] font-extrabold tracking-[-0.02em] sm:text-[26px]">DiSpace</span>
@@ -60,7 +60,7 @@ export function Header({ current }: { current: PageKey }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`py-2 no-underline transition-colors hover:text-destaque-texto ${active ? "text-destaque-texto" : "text-argila"}`}
+                  className={`inline-flex min-h-11 items-center no-underline transition-colors hover:text-destaque-texto ${active ? "text-destaque-texto" : "text-argila"}`}
                 >
                   {label}
                 </a>

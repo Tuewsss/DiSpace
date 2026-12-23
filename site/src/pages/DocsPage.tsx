@@ -79,7 +79,7 @@ function TocList({ onPick }: { onPick?: (e: MouseEvent<HTMLAnchorElement>) => vo
           <a
             href={`#${id}`}
             onClick={onPick}
-            className="inline-block py-1.5 text-argila-media no-underline hover:text-destaque-hover lg:py-1"
+            className="inline-flex min-h-11 items-center text-argila-media no-underline hover:text-destaque-hover lg:min-h-0 lg:py-1"
           >
             {label}
           </a>

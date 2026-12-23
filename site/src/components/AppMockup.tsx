@@ -116,7 +116,7 @@ function Layer({
             key={p.node.name}
             type="button"
             tabIndex={leaving ? -1 : 0}
-            aria-label={`${p.node.name}, ${size}, ${p.node.kind === "folder" ? tr("pasta", "folder") : tr("arquivo", "file")}`}
+            aria-label={`${p.node.name} ${size}, ${p.node.kind === "folder" ? tr("pasta", "folder") : tr("arquivo", "file")}`}
             className={`mock-block absolute overflow-hidden rounded-xl border-[3px] border-papel-claro p-2.5 text-left leading-[1.3] font-semibold text-argila [overflow-wrap:anywhere] focus-visible:outline-none sm:p-3 ${CATEGORY_CLASS[p.node.category]} ${opens ? "cursor-pointer" : "cursor-default"}`}
             style={
               {
@@ -135,7 +135,7 @@ function Layer({
           >
             {showName && (
               <span className="mock-label block">
-                {p.node.name}
+                {p.node.name}{" "}
                 {showSize && <span className="block font-mono font-medium">{size}</span>}
               </span>
             )}
@@ -306,7 +306,7 @@ export function AppMockup() {
                       type="button"
                       onClick={(e) => navigate(crumb.path, e)}
                       disabled={last}
-                      className="cursor-pointer rounded px-0.5 text-argila-suave hover:text-destaque-texto hover:underline disabled:cursor-default disabled:no-underline disabled:hover:text-argila-suave"
+                      className="min-h-6 min-w-6 cursor-pointer rounded px-0.5 text-argila-suave hover:text-destaque-texto hover:underline disabled:cursor-default disabled:no-underline disabled:hover:text-argila-suave"
                     >
                       {crumb.label}
                     </button>

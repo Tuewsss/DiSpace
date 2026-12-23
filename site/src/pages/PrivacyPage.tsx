@@ -83,7 +83,7 @@ function PrivacyPt() {
   );
 }
 
-/** The app's menus are in Portuguese only, so their real names stay, with the meaning next to them. */
+/** Os nomes dos menus são os do app em inglês (src/i18n/en.ts). */
 function PrivacyEn() {
   return (
     <Layout current="privacy">
@@ -108,10 +108,8 @@ function PrivacyEn() {
               The only connection the app makes is to check for a new version: when it opens, it downloads a small
               file from GitHub that says which version is the latest. Nothing about you or your files goes with it. In
               that request, GitHub receives your IP address, as with any visit to one of its sites. You can turn it off
-              in <strong>Configurações</strong> › <strong>Atualizações</strong> ›{" "}
-              <strong>Procurar atualizações ao abrir</strong> (Settings › Updates › Check for updates on startup). The
-              new version is only downloaded and installed when you click <strong>Atualizar agora</strong> (Update
-              now).
+              in <strong>Settings</strong> › <strong>Updates</strong> › <strong>Check for updates on start</strong>. The new version is only
+              downloaded and installed when you click <strong>Update now</strong>.
             </li>
             <li>
               The app does not collect or send data: no usage statistics, no automatic error reports, no ads and no
@@ -121,10 +119,9 @@ function PrivacyEn() {
               Results stay in memory while the app is open and are gone when you close it. To show what has grown since
               your last cleanup, the app keeps a small snapshot on your computer, on the first scan and after each
               cleanup: the name and size of the main folders (folders only, never the contents of files). This snapshot
-              never leaves your computer. You can turn it off in <strong>Configurações</strong> ›{" "}
-              <strong>Histórico</strong> › <strong>Comparar com a última limpeza</strong> (Settings › History ›
-              Compare with the last cleanup) and erase what was already saved with <strong>Apagar histórico</strong>{" "}
-              (Clear history). Apart from that, the app only stores your choices in Settings.
+              never leaves your computer. You can turn it off in <strong>Settings</strong> › <strong>History</strong> ›{" "}
+              <strong>Compare with the last cleanup</strong> and erase what was already saved with{" "}
+              <strong>Clear history</strong>. Apart from that, the app only stores your choices in Settings.
             </li>
             <li>
               The app only touches your files when you ask it to, and only to move them to the Windows Recycle Bin,

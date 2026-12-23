@@ -42,13 +42,13 @@ export function Footer() {
       <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-5 px-5 pt-8 pb-6 sm:gap-y-10 sm:px-8 sm:pt-14 sm:pb-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="col-span-2 flex flex-col gap-4 lg:col-span-1">
           <div className="flex items-center justify-between gap-3">
-            <a href={PAGES.home} className="flex items-center gap-2.5 text-argila no-underline hover:text-argila">
+            <a href={PAGES.home} className="flex min-h-11 items-center gap-2.5 text-argila no-underline hover:text-argila">
               <Logo width={32} className="h-auto w-7 sm:w-8" />
               <span className="font-display text-lg font-extrabold tracking-[-0.02em] sm:text-xl">DiSpace</span>
             </a>
             {release && (
-              <a href={PAGES.versions} className="rounded-lg bg-pilula px-2.5 py-1 font-mono text-xs text-argila no-underline sm:hidden">
-                {release.version}
+              <a href={PAGES.versions} className="group flex min-h-11 items-center no-underline sm:hidden">
+                <span className="rounded-lg bg-pilula px-2.5 py-1 font-mono text-xs text-argila">{release.version}</span>
               </a>
             )}
           </div>
@@ -85,7 +85,7 @@ export function Footer() {
                 <ul className="m-0 flex list-none flex-col p-0 pb-2 text-[15px]">
                   {column.links.map((link) => (
                     <li key={link.label}>
-                      <a href={link.href} className="block py-2 text-argila-media no-underline hover:text-destaque-hover">
+                      <a href={link.href} className="flex min-h-11 items-center text-argila-media no-underline hover:text-destaque-hover">
                         {link.label}
                       </a>
                     </li>

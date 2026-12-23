@@ -21,20 +21,23 @@ export function Hero() {
           className="reveal-item m-0 text-[clamp(34px,6vw,72px)] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance"
           style={stagger(1)}
         >
-          {tr("Descubra o que está pesando no seu SSD.", "Find out what's filling up your SSD.")}
+          {tr(
+            "Saiba o que pesa no seu SSD e o que dá pra apagar.",
+            "See what's filling your SSD and what you can delete.",
+          )}
         </h1>
         {/* Phone: one short sentence; from sm up, the full pitch. */}
         <p className="reveal-item m-0 max-w-[520px] text-base text-argila-media sm:text-xl" style={stagger(2)}>
           <span className="sm:hidden">
             {tr(
-              "Veja num mapa claro o que ocupa espaço no seu disco. Sem travar em 99%.",
-              "See on a clear map what takes up space on your drive. No getting stuck at 99%.",
+              "Veja o que ocupa espaço e o que é seguro apagar.",
+              "See what takes up space and what's safe to delete.",
             )}
           </span>
           <span className="max-sm:hidden">
             {tr(
-              "O DiSpace varre o disco e mostra, num mapa claro, cada pasta e arquivo que ocupa espaço. Sem travar em 99%. Sem entrar na mesma pasta duas vezes.",
-              "DiSpace scans your drive and shows every folder and file taking up space on a clear map. No getting stuck at 99%. No counting the same folder twice.",
+              "O DiSpace mostra num mapa o que ocupa espaço, reconhece jogos e programas e avisa antes se é seguro apagar.",
+              "DiSpace maps what takes up space, recognizes games and apps, and tells you whether it's safe to delete.",
             )}
           </span>
         </p>

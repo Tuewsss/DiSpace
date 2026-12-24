@@ -30,7 +30,7 @@ export function SafetySection() {
   const cards = useReveal<HTMLUListElement>();
   const note = useReveal<HTMLParagraphElement>();
   return (
-    <section aria-labelledby="seguro-titulo" className="py-14 sm:py-24">
+    <section aria-labelledby="seguro-titulo" className="bg-areia py-14 sm:py-24">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
         <div ref={head} className="flex max-w-[640px] flex-col gap-3">
           <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>

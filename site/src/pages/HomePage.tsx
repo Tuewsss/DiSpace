@@ -12,9 +12,9 @@ export function HomePage() {
     <Layout current="home">
       <Hero />
       <TeaserSection />
+      <WhySection />
       <Showcase />
       <SafetySection />
-      <WhySection />
       <FeaturesSection />
       <StepsSection />
       <FaqSection />

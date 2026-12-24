@@ -55,7 +55,7 @@ export function Showcase() {
   return (
     <>
       <ShowcaseBlock
-        background="bg-areia"
+        background="bg-papel"
         eyebrow={tr("Resumo", "Summary")}
         title={tr("Entenda o disco de uma olhada.", "Understand your disk at a glance.")}
         text={tr(
@@ -66,7 +66,7 @@ export function Showcase() {
         <SummaryMock />
       </ShowcaseBlock>
       <ShowcaseBlock
-        background="bg-papel"
+        background="bg-areia"
         reverse
         eyebrow={tr("Jogos e apps", "Games and apps")}
         title={tr("Sabe o que é cada coisa.", "Knows what everything is.")}
@@ -78,7 +78,7 @@ export function Showcase() {
         <KnownMock />
       </ShowcaseBlock>
       <ShowcaseBlock
-        background="bg-areia"
+        background="bg-papel"
         eyebrow={tr("O que cresceu", "What grew")}
         title={tr("Veja o que cresceu.", "See what grew.")}
         text={tr(

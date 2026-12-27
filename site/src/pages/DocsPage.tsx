@@ -12,6 +12,7 @@ const TOC: { id: string; label: string }[] = [
   { id: "acoes", label: "Ações sobre um item" },
   { id: "tamanho-em-disco", label: "Tamanho em disco" },
   { id: "tema", label: "Tema claro e escuro" },
+  { id: "idioma", label: "Idioma" },
   { id: "atualizacoes", label: "Atualizações" },
   { id: "atalhos", label: "Atalhos de teclado" },
   { id: "problemas", label: "Solução de problemas" },
@@ -387,6 +388,23 @@ export function DocsPage() {
             </p>
           </DocSection>
 
+          <DocSection id="idioma" title="Idioma">
+            <p className="m-0">
+              O DiSpace fala português, inglês e espanhol. Para trocar, abra a engrenagem de <Ui>Configurações</Ui> e
+              escolha em <Ui>Idioma</Ui>. O app muda na hora, sem reiniciar, e a escolha fica guardada para as próximas
+              vezes.
+            </p>
+            <p className="m-0">
+              Na primeira vez, o app segue o idioma escolhido no instalador. Além dos três idiomas, há duas opções
+              automáticas: <Ui>Idioma da instalação</Ui>, que mantém o do instalador, e <Ui>Sistema</Ui>, que
+              acompanha o idioma do Windows.
+            </p>
+            <p className="m-0">
+              O instalador tem mais idiomas que o app. Se o escolhido ainda não estiver disponível, as Configurações
+              avisam e o app usa o idioma do Windows ou, se também não tiver esse, o inglês.
+            </p>
+          </DocSection>
+
           <DocSection id="atualizacoes" title="Atualizações">
             <p className="m-0">
               Ao abrir, o DiSpace procura no GitHub se existe versão nova. Se existir, aparece um aviso no topo com{" "}
@@ -502,9 +520,9 @@ export function DocsPage() {
               </li>
             </Steps>
             <p className="m-0">
-              O único dado que o DiSpace guarda é o histórico usado para mostrar o que cresceu, com menos de 1 MB por
-              disco. Para não deixar nada para trás, use <Ui>Apagar histórico</Ui> na engrenagem antes de desinstalar,
-              ou marque a opção de apagar os dados do app no desinstalador.
+              O DiSpace guarda três coisas em <Path>%LOCALAPPDATA%\com.dispace.app</Path>: o histórico usado para
+              mostrar o que cresceu, as suas preferências e os arquivos do WebView2, o componente que desenha a janela.
+              Para não deixar nada para trás, marque a opção de apagar os dados do app no desinstalador.
             </p>
           </DocSection>
         </div>

@@ -1,4 +1,4 @@
-import { Bullets, DocSection } from "../components/Doc";
+import { Bullets, DocSection, Path } from "../components/Doc";
 import { Layout, PageIntro } from "../components/Layout";
 import { LANG } from "../lib/i18n";
 import { NEW_ISSUE_URL, REPO_URL } from "../lib/links";
@@ -45,7 +45,9 @@ function PrivacyPt() {
               retrato pequeno: o nome e o tamanho das pastas principais (só pastas, nunca o conteúdo dos arquivos).
               Esse retrato nunca sai do computador. Dá para desligar em <strong>Configurações</strong> ›{" "}
               <strong>Histórico</strong> › <strong>Comparar com a última limpeza</strong> e apagar o que já foi guardado em{" "}
-              <strong>Apagar histórico</strong>. Fora isso, o app só guarda as suas escolhas nas Configurações.
+              <strong>Apagar histórico</strong>. Fora isso, o app só guarda as suas escolhas nas
+              Configurações e os arquivos do WebView2, o componente da Microsoft que desenha a janela. Tudo fica em{" "}
+              <Path>%LOCALAPPDATA%\com.dispace.app</Path>.
             </li>
             <li>
               O app só mexe nos seus arquivos quando você pede, e só para mover para a Lixeira do Windows, depois de
@@ -121,7 +123,9 @@ function PrivacyEn() {
               cleanup: the name and size of the main folders (folders only, never the contents of files). This snapshot
               never leaves your computer. You can turn it off in <strong>Settings</strong> › <strong>History</strong> ›{" "}
               <strong>Compare with the last cleanup</strong> and erase what was already saved with{" "}
-              <strong>Clear history</strong>. Apart from that, the app only stores your choices in Settings.
+              <strong>Clear history</strong>. Apart from that, the app only stores your choices in
+              Settings and the files of WebView2, the Microsoft component that draws the window. Everything is kept in{" "}
+              <Path>%LOCALAPPDATA%\com.dispace.app</Path>.
             </li>
             <li>
               The app only touches your files when you ask it to, and only to move them to the Windows Recycle Bin,

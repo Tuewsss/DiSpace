@@ -13,6 +13,8 @@ export default defineConfig(() => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
+  // Small files stay as files: the CSP (tauri.conf.json) blocks the "data:" URLs Vite would inline.
+  build: { assetsInlineLimit: 0 },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,

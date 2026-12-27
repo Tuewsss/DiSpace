@@ -2,7 +2,7 @@ import { Activity, FolderCheck, Zap, type LucideIcon } from "lucide-react";
 import { tr } from "../lib/i18n";
 import { stagger, useReveal } from "../lib/reveal";
 
-function SectionTitle({ eyebrow, title, id }: { eyebrow?: string; title: string; id: string }) {
+export function SectionTitle({ eyebrow, title, id }: { eyebrow?: string; title: string; id: string }) {
   const ref = useReveal<HTMLDivElement>();
   return (
     <div ref={ref} className="flex max-w-[640px] flex-col gap-3">

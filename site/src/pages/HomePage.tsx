@@ -1,4 +1,5 @@
 import { DownloadSection } from "../components/DownloadSection";
+import { DownloadsSection } from "../components/DownloadsSection";
 import { FaqSection } from "../components/FaqSection";
 import { Hero } from "../components/Hero";
 import { Layout } from "../components/Layout";
@@ -17,6 +18,7 @@ export function HomePage() {
       <SafetySection />
       <FeaturesSection />
       <StepsSection />
+      <DownloadsSection />
       <FaqSection />
       <DownloadSection />
     </Layout>

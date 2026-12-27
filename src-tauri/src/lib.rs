@@ -20,6 +20,13 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // `tauri dev` gets its own data folder: Vite leaves hundreds of MB in the WebView2 cache, which
+    // would otherwise pile up in the folder of the installed app.
+    if tauri::is_dev() {
+        context.config_mut().identifier.push_str(".dev");
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -66,6 +73,6 @@ pub fn run() {
             commands::set_language,
             commands::installer_language,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

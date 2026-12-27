@@ -29,6 +29,7 @@ o que dá para apagar. Feito com Tauri 2, Rust e React.
 - **Busca por nome** em toda a análise (Ctrl+F).
 - **O que cresceu** desde a última limpeza, comparando com um retrato pequeno guardado no PC.
 - **Desinstalar** jogos e programas reconhecidos pelo desinstalador oficial.
+- **Três idiomas**: português, inglês e espanhol, com troca na hora, sem reiniciar.
 - Tema claro e escuro, atalhos de teclado para tudo (`?` mostra a lista) e atualização
   automática com confirmação.
 

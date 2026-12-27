@@ -4,7 +4,7 @@ import { stagger, useReveal } from "../lib/reveal";
 import { SectionTitle } from "./Sections";
 
 /** Com menos downloads que isto, a seção não aparece. */
-const MIN_TO_SHOW = 50;
+const MIN_TO_SHOW = 25;
 
 /** "2027-01" vira "janeiro de 2027" ou "January 2027". */
 function formatMonth(month: string): string {

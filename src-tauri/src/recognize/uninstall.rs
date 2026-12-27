@@ -36,8 +36,12 @@ pub fn launch(uninstall: &Uninstall) -> AppResult<()> {
                 .map_err(|e| AppError::Uninstall(e.to_string()))
         }
         Uninstall::Command { command } => {
-            let (program, args) = split_command(command)
-                .ok_or_else(|| AppError::Uninstall("comando vazio".to_string()))?;
+            let (program, args) = split_command(command).ok_or_else(|| {
+                AppError::Uninstall(
+                    crate::lang::pick("comando vazio", "empty command", "comando vacío")
+                        .to_string(),
+                )
+            })?;
             run(&program, &args)
         }
     }

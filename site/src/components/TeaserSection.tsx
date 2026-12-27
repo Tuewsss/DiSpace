@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Play, RotateCcw } from "lucide-react";
-import { LANG } from "../lib/i18n";
+import { tr } from "../lib/i18n";
 import { stagger, useReveal } from "../lib/reveal";
 
 const PHONE = window.matchMedia("(max-width: 639px)");
@@ -10,9 +10,20 @@ function onPhoneChange(update: () => void) {
   return () => PHONE.removeEventListener("change", update);
 }
 
+/** Vídeo e capa no idioma da página. */
+const SUFFIX = tr("", "-en");
+
 /** No celular, a versão quadrada: o vídeo largo ficaria pequeno demais. */
-const WIDE = { src: "/video/dispace-teaser.mp4", poster: "/video/dispace-teaser-capa.webp", shape: "aspect-video" };
-const SQUARE = { src: "/video/dispace-teaser-quadrado.mp4", poster: "/video/dispace-teaser-quadrado-capa.webp", shape: "aspect-square" };
+const WIDE = {
+  src: `/video/dispace-teaser${SUFFIX}.mp4`,
+  poster: `/video/dispace-teaser${SUFFIX}-capa.webp`,
+  shape: "aspect-video",
+};
+const SQUARE = {
+  src: `/video/dispace-teaser-quadrado${SUFFIX}.mp4`,
+  poster: `/video/dispace-teaser-quadrado${SUFFIX}-capa.webp`,
+  shape: "aspect-square",
+};
 
 /**
  * Vídeo de 8 s sem a barra do navegador: o quadro inteiro é um botão que toca e pausa. O ícone só
@@ -41,7 +52,11 @@ function TeaserVideo({ src, poster, shape }: typeof WIDE) {
   }
 
   const Icon = state === "ended" ? RotateCcw : Play;
-  const label = { stopped: "Assistir ao teaser do DiSpace", playing: "Pausar o teaser", ended: "Assistir ao teaser de novo" }[state];
+  const label = {
+    stopped: tr("Assistir ao teaser do DiSpace", "Watch the DiSpace teaser"),
+    playing: tr("Pausar o teaser", "Pause the teaser"),
+    ended: tr("Assistir ao teaser de novo", "Watch the teaser again"),
+  }[state];
 
   return (
     <div className={`relative overflow-hidden rounded-[18px] sm:rounded-[24px] ${shape}`}>
@@ -78,22 +93,21 @@ function TeaserVideo({ src, poster, shape }: typeof WIDE) {
   );
 }
 
-/** Faixa escura logo depois do topo. O vídeo está em português, então as páginas em inglês não mostram a seção. */
+/** Faixa damasco logo depois do topo, diferente das vizinhas (papel e areia). O vídeo e a capa seguem o idioma da página. */
 export function TeaserSection() {
   const ref = useReveal<HTMLDivElement>();
   const phone = useSyncExternalStore(onPhoneChange, () => PHONE.matches);
-  if (LANG !== "pt") return null;
   const video = phone ? SQUARE : WIDE;
 
   return (
-    <section aria-labelledby="teaser-titulo" className="bg-argila-escura py-14 sm:py-24">
+    <section aria-labelledby="teaser-titulo" className="bg-damasco py-14 sm:py-24">
       <div ref={ref} className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-10 sm:px-8">
         <div className="flex max-w-[640px] flex-col gap-3">
-          <h2 id="teaser-titulo" className="reveal-item titulo-secao text-balance text-creme-logo" style={stagger(0)}>
-            O DiSpace em 8 segundos.
+          <h2 id="teaser-titulo" className="reveal-item titulo-secao text-balance" style={stagger(0)}>
+            {tr("O DiSpace em 8 segundos.", "DiSpace in 8 seconds.")}
           </h2>
-          <p className="reveal-item m-0 text-base text-escuro-texto sm:text-lg" style={stagger(1)}>
-            Um giro rápido pelo que o app faz. Tem som.
+          <p className="reveal-item m-0 text-base text-argila-media sm:text-lg" style={stagger(1)}>
+            {tr("Um giro rápido pelo que o app faz. Tem som.", "A quick tour of what the app does. Sound on.")}
           </p>
         </div>
         <div className="reveal-item" data-reveal="zoom" style={stagger(2)}>

@@ -1,4 +1,5 @@
 import { AbsoluteFill, interpolate, spring, useVideoConfig } from "remotion";
+import { tr } from "../../../site/src/lib/i18n";
 import { FONTE, type Paleta } from "../tema";
 import { useCena, type PropsCena } from "./tipos";
 
@@ -83,7 +84,7 @@ export function SemTravar({ paleta, inicio, duracao }: PropsCena) {
         x={x}
         y={altura / 2 - 130 * s - 170 * s}
         largura={larguraCartao}
-        titulo="outro analisador"
+        titulo={tr("outro analisador", "another analyzer")}
         porcentagem={99}
         corBarra={paleta.tintaSuave}
         corNumero={paleta.tintaSuave}

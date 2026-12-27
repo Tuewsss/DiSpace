@@ -1,4 +1,5 @@
 import { AbsoluteFill, random } from "remotion";
+import { tr } from "../../../site/src/lib/i18n";
 import { formatGb, nodeAt } from "../../../site/src/lib/mockDisk";
 import { squarify } from "../../../site/src/lib/squarify";
 import { BlocoTreemap } from "../componentes/BlocoTreemap";
@@ -61,7 +62,7 @@ export function Lixeira({ paleta, inicio, variante }: PropsCena) {
           whiteSpace: "nowrap",
         }}
       >
-        Vai para a Lixeira, sempre com confirmação
+        {tr("Vai para a Lixeira, sempre com confirmação", "Goes to the Recycle Bin, always with confirmation")}
       </div>
     </AbsoluteFill>
   );

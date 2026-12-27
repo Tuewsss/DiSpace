@@ -1,11 +1,12 @@
 import { AppWindow, Archive, Gamepad2, Monitor, Store, type LucideIcon } from "lucide-react";
 import { AbsoluteFill } from "remotion";
+import { tr } from "../../../site/src/lib/i18n";
 import { FONTE } from "../tema";
 import { useCena, type PropsCena } from "./tipos";
 
 /** O que o app reconhece. Só ícones genéricos, nenhuma marca. */
 const ITENS: { icone: LucideIcon; rotulo: string }[] = [
-  { icone: Gamepad2, rotulo: "Jogos" },
+  { icone: Gamepad2, rotulo: tr("Jogos", "Games") },
   { icone: AppWindow, rotulo: "Apps" },
   { icone: Store, rotulo: "Launchers" },
   { icone: Monitor, rotulo: "Windows" },

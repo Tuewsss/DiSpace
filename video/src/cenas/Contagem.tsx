@@ -1,17 +1,21 @@
 import { AbsoluteFill, interpolate, random } from "remotion";
+import { LOCALE, tr } from "../../../site/src/lib/i18n";
 import { FONTE } from "../tema";
 import { useCena, type PropsCena } from "./tipos";
 
+const MILHAO = tr(" milhão", " million");
+const MIL = tr(" mil", "K");
+
 /** Números reais do README (C: do autor, build de release, cache quente: 4,7 a 5,5 s). */
 const NUMEROS = [
-  { alvo: 1_120_000, mostrar: (v: number) => (v >= 1_000_000 ? `${fmt(v / 1e6, 2)} milhão` : `${fmt(v / 1e3, 0)} mil`), rotulo: "arquivos" },
-  { alvo: 223_000, mostrar: (v: number) => `${fmt(v / 1e3, 0)} mil`, rotulo: "pastas" },
-  { alvo: 442, mostrar: (v: number) => `${fmt(v, 0)} GiB`, rotulo: "lidos" },
-  { alvo: 4.7, mostrar: (v: number) => `${fmt(v, 1)} s`, rotulo: "para ler tudo" },
+  { alvo: 1_120_000, mostrar: (v: number) => (v >= 1_000_000 ? `${fmt(v / 1e6, 2)}${MILHAO}` : `${fmt(v / 1e3, 0)}${MIL}`), rotulo: tr("arquivos", "files") },
+  { alvo: 223_000, mostrar: (v: number) => `${fmt(v / 1e3, 0)}${MIL}`, rotulo: tr("pastas", "folders") },
+  { alvo: 442, mostrar: (v: number) => `${fmt(v, 0)} GiB`, rotulo: tr("lidos", "read") },
+  { alvo: 4.7, mostrar: (v: number) => `${fmt(v, 1)} s`, rotulo: tr("para ler tudo", "to read it all") },
 ];
 
 function fmt(v: number, casas: number): string {
-  return v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return v.toLocaleString(LOCALE, { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
 /** Cena 3: colunas de dígitos subindo e os números da varredura contando até o valor real. */

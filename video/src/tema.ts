@@ -1,6 +1,7 @@
 // Cores, fontes e medidas do vídeo, lidas dos tokens do app.
 // Fonte única das cores: src/styles/tokens.css (importado como texto, ver remotion.config.ts).
 // Mudou uma cor lá, o próximo render já sai com ela.
+import { tr } from "../../site/src/lib/i18n";
 import tokensCss from "../../src/styles/tokens.css?raw";
 
 type Tokens = Record<string, string>;
@@ -32,13 +33,13 @@ export type Categoria = "video" | "appData" | "system" | "document" | "image" | 
 export const CATEGORIAS: Categoria[] = ["video", "appData", "system", "document", "image", "archive", "other"];
 
 export const NOME_CATEGORIA: Record<Categoria, string> = {
-  video: "Vídeos",
-  appData: "Apps e dados",
-  system: "Sistema",
-  document: "Documentos",
-  image: "Imagens",
-  archive: "Compactados e instaladores",
-  other: "Outros",
+  video: tr("Vídeos", "Videos"),
+  appData: tr("Apps e dados", "Apps and data"),
+  system: tr("Sistema", "System"),
+  document: tr("Documentos", "Documents"),
+  image: tr("Imagens", "Images"),
+  archive: tr("Compactados e instaladores", "Archives and installers"),
+  other: tr("Outros", "Other"),
 };
 
 const TOKEN_CATEGORIA: Record<Categoria, string> = {

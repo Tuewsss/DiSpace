@@ -1,12 +1,16 @@
 import { useCallback } from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { tr } from "../../../site/src/lib/i18n";
 import { Gato } from "../componentes/Gato";
 import { Pontilhado } from "../componentes/Pontilhado";
 import { escala, FONTE, PALETAS } from "../tema";
 
 export const NOME = "DiSpace";
-const FRASE = "Descubra o que está pesando no seu SSD.";
-const RODAPE = "dispace.pages.dev · grátis e de código aberto";
+const FRASE = tr(
+  "Saiba o que pesa no seu SSD e o que dá pra apagar.",
+  "See what's filling your SSD and what you can delete.",
+);
+const RODAPE = tr("dispace.pages.dev · grátis e de código aberto", "dispace.pages.dev · free and open source");
 
 /** Frames do roteiro, contados do começo do encerramento (os sons em sons.ts seguem estes). */
 export const DESLIZA = 2; // o gato começa a ir para a esquerda

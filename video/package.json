@@ -5,8 +5,11 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
+    "studio:en": "remotion studio src/index-en.ts",
     "render": "remotion render src/index.ts Teaser out/dispace-teaser.mp4",
+    "render:en": "remotion render src/index-en.ts Teaser out/dispace-teaser-en.mp4",
     "render:quadrado": "remotion render src/index.ts TeaserQuadrado out/dispace-teaser-quadrado.mp4",
+    "render:quadrado:en": "remotion render src/index-en.ts TeaserQuadrado out/dispace-teaser-quadrado-en.mp4",
     "capa": "remotion still src/index.ts Teaser out/capa.png --frame=239",
     "gif": "remotion render src/index.ts Teaser out/dispace-teaser.gif --codec=gif --every-nth-frame=2 --scale=0.3333333333",
     "sons": "node scripts/gerar-sons.mjs",

@@ -1,6 +1,7 @@
 import { Activity, FolderCheck, Zap, type LucideIcon } from "lucide-react";
 import { tr } from "../lib/i18n";
 import { stagger, useReveal } from "../lib/reveal";
+import { Snow } from "./Snow";
 
 export function SectionTitle({ eyebrow, title, id }: { eyebrow?: string; title: string; id: string }) {
   const ref = useReveal<HTMLDivElement>();
@@ -55,7 +56,8 @@ const REASONS: { icon: LucideIcon; iconColors: string; title: string; text: stri
 export function WhySection() {
   const cards = useReveal<HTMLDivElement>();
   return (
-    <section aria-labelledby="por-que" className="bg-areia py-14 sm:py-[88px]">
+    <section aria-labelledby="por-que" className="relative isolate bg-areia py-14 sm:py-[88px]">
+      <Snow />
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-10 sm:px-8">
         <SectionTitle
           id="por-que"
@@ -67,6 +69,7 @@ export function WhySection() {
           {REASONS.map(({ icon: Icon, iconColors, title, text, short }, i) => (
             <article
               key={title}
+              data-neve
               className="reveal-item cartao-vivo group flex items-center gap-4 rounded-[18px] bg-papel-claro p-4 sm:flex-col sm:items-start sm:gap-3 sm:rounded-[20px] sm:p-7"
               style={stagger(i)}
             >
@@ -145,8 +148,9 @@ export function FeaturesSection() {
     <section
       id="recursos"
       aria-labelledby="recursos-titulo"
-      className="py-14 sm:py-24"
+      className="relative isolate py-14 sm:py-24"
     >
+      <Snow />
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
         <SectionTitle
           id="recursos-titulo"
@@ -161,9 +165,11 @@ export function FeaturesSection() {
           {FEATURES.map(({ color, title, text }, i) => (
             <li
               key={title}
-              className="reveal-item group flex items-center gap-2.5 rounded-[14px] bg-papel-claro px-3 py-3 sm:items-start sm:gap-4 sm:rounded-none sm:bg-transparent sm:p-0"
+              className="reveal-item group relative flex items-center gap-2.5 rounded-[14px] bg-papel-claro px-3 py-3 sm:items-start sm:gap-4 sm:rounded-none sm:bg-transparent sm:p-0"
               style={stagger(i)}
             >
+              {/* Só no celular o item é um cartão, então só lá a neve se junta em cima dele. */}
+              <span data-neve aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[14px] sm:hidden" />
               <span
                 aria-hidden="true"
                 className={`size-3 flex-none rounded transition-transform duration-300 group-hover:scale-150 group-hover:rotate-45 sm:mt-2 ${color}`}
@@ -208,7 +214,8 @@ export function StepsSection() {
   const head = useReveal<HTMLHeadingElement>();
   const list = useReveal<HTMLOListElement>();
   return (
-    <section id="como" aria-labelledby="como-titulo" className="bg-damasco py-14 sm:py-24">
+    <section id="como" aria-labelledby="como-titulo" className="relative isolate bg-damasco py-14 sm:py-24">
+      <Snow />
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
         <h2 ref={head} id="como-titulo" className="reveal-item titulo-secao text-balance text-passo-titulo">
           {tr("Três passos. Nenhum mistério.", "Three steps. No mystery.")}
@@ -221,6 +228,7 @@ export function StepsSection() {
           {STEPS.map(({ title, text }, i) => (
             <li
               key={title}
+              data-neve
               className="reveal-item cartao-vivo group flex w-[78%] flex-none snap-start flex-col gap-2 rounded-[18px] bg-pessego p-5 sm:w-auto sm:gap-2.5 sm:rounded-[20px] sm:p-7"
               style={stagger(i)}
             >

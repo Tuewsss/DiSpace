@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { tr } from "../lib/i18n";
 import { stagger, useReveal } from "../lib/reveal";
+import { Snow } from "./Snow";
 
 const PHONE = window.matchMedia("(max-width: 639px)");
 
@@ -59,7 +60,7 @@ function TeaserVideo({ src, poster, shape }: typeof WIDE) {
   }[state];
 
   return (
-    <div className={`relative overflow-hidden rounded-[18px] sm:rounded-[24px] ${shape}`}>
+    <div data-neve className={`relative overflow-hidden rounded-[18px] sm:rounded-[24px] ${shape}`}>
       <video
         ref={ref}
         src={src}
@@ -100,7 +101,8 @@ export function TeaserSection() {
   const video = phone ? SQUARE : WIDE;
 
   return (
-    <section aria-labelledby="teaser-titulo" className="bg-damasco py-14 sm:py-24">
+    <section aria-labelledby="teaser-titulo" className="relative isolate bg-damasco py-14 sm:py-24">
+      <Snow />
       <div ref={ref} className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-10 sm:px-8">
         <div className="flex max-w-[640px] flex-col gap-3">
           <h2 id="teaser-titulo" className="reveal-item titulo-secao text-balance" style={stagger(0)}>

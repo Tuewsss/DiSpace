@@ -4,6 +4,7 @@ import { stagger, useReveal } from "../lib/reveal";
 import { GrowthMock } from "./mock/GrowthMock";
 import { KnownMock } from "./mock/KnownMock";
 import { SummaryMock } from "./mock/SummaryMock";
+import { Snow } from "./Snow";
 
 /**
  * Um bloco da vitrine: a explicação e a tela do app lado a lado; no celular, o texto vem em cima.
@@ -29,7 +30,8 @@ function ShowcaseBlock({
   const ref = useReveal<HTMLDivElement>();
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className={`${background} py-14 sm:py-24`}>
+    <section aria-labelledby={titleId} className={`relative isolate ${background} py-14 sm:py-24`}>
+      <Snow />
       <div ref={ref} className={`mx-auto flex max-w-[1200px] flex-wrap items-center gap-10 px-5 sm:gap-14 sm:px-8 ${reverse ? "flex-row-reverse" : ""}`}>
         <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-3 sm:gap-4">
           <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>

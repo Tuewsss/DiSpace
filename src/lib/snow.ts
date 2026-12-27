@@ -25,6 +25,10 @@ interface Flake {
 /** Snow on top of one element: a height for every COLUMN px of its width. */
 interface Pile {
   element: Element;
+  /** Live styles of the element and its parents up to the host: the snow fades in along with them. */
+  styles: CSSStyleDeclaration[];
+  /** Makes each pile uneven in its own way; fixed, so the shape stays when the element moves. */
+  seed: number;
   left: number;
   top: number;
   width: number;
@@ -43,8 +47,11 @@ const MEASURE_MS = 500;
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
-/** Starts the snow inside `host` (which must be positioned) and returns the function that stops it. */
-export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => void {
+/**
+ * Starts the snow inside `host` (which must be positioned) and returns the function that stops it.
+ * With `falling` off there are no flakes: the snow only piles up.
+ */
+export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement, falling = true): () => void {
   const context = canvas.getContext("2d");
   if (context === null) return () => undefined;
   const ctx = context;
@@ -59,8 +66,8 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
   let piles: Pile[] = [];
   let frame = 0;
   let last = 0;
-  let measuredAt = 0;
-  let onScreen = true;
+  let measuredAt = -Infinity;
+  let onScreen = false;
 
   const newFlake = (y: number): Flake => {
     const near = Math.random();
@@ -85,18 +92,25 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      const count = Math.min(MAX_FLAKES, Math.round((width * height) / AREA_PER_FLAKE));
+      const count = falling ? Math.min(MAX_FLAKES, Math.round((width * height) / AREA_PER_FLAKE)) : 0;
       flakes = Array.from({ length: count }, () => newFlake(random(0, height)));
     }
     const style = getComputedStyle(host);
     color = style.getPropertyValue("--neve").trim();
     outline = style.getPropertyValue("--neve-contorno").trim();
-    piles = Array.from(host.querySelectorAll("[data-neve]"), (element) => {
+    piles = Array.from(host.querySelectorAll("[data-neve]")).flatMap((element) => {
       const rect = element.getBoundingClientRect();
+      if (rect.width === 0) return []; // Not displayed at this screen size.
       const old = piles.find((p) => p.element === element);
       const columns = Math.max(2, Math.ceil(rect.width / COLUMN) + 1);
+      const styles: CSSStyleDeclaration[] = [];
+      for (let e: Element | null = element; e !== null && e !== host; e = e.parentElement) {
+        styles.push(getComputedStyle(e));
+      }
       return {
         element,
+        styles,
+        seed: old?.seed ?? rect.left - box.left,
         left: rect.left - box.left,
         top: rect.top - box.top,
         width: rect.width,
@@ -106,11 +120,21 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
     });
   }
 
+  /** Between measures, keeps the snow on elements that move (hover, entrance, sideways scroll). */
+  function follow() {
+    const box = host.getBoundingClientRect();
+    for (const pile of piles) {
+      const rect = pile.element.getBoundingClientRect();
+      pile.left = rect.left - box.left;
+      pile.top = rect.top - box.top;
+    }
+  }
+
   /** Highest the snow gets at a column: uneven, and thin near the rounded corners. */
   function limit(pile: Pile, i: number): number {
     const x = Math.min(i * COLUMN, pile.width);
     const edge = Math.min(1, Math.min(x, pile.width - x) / Math.max(pile.radius, 12));
-    const uneven = 0.72 + 0.16 * Math.sin(x / 47 + pile.left) + 0.12 * Math.sin(x / 19);
+    const uneven = 0.72 + 0.16 * Math.sin(x / 47 + pile.seed) + 0.12 * Math.sin(x / 19);
     return MAX_HEIGHT * uneven * Math.sqrt(edge);
   }
 
@@ -172,8 +196,10 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
         ctx.fill();
       }
     }
-    ctx.globalAlpha = 1;
-    piles.forEach(drawPile);
+    for (const pile of piles) {
+      ctx.globalAlpha = pile.styles.reduce((alpha, style) => alpha * parseFloat(style.opacity), 1);
+      drawPile(pile);
+    }
   }
 
   function tick(now: number) {
@@ -185,6 +211,8 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
     if (now - measuredAt > MEASURE_MS) {
       measuredAt = now;
       measure();
+    } else {
+      follow();
     }
     step(seconds, now);
     draw(now);
@@ -199,13 +227,16 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
 
   function update() {
     cancelAnimationFrame(frame);
+    // Off screen, the canvas gives its memory back; the next measure restores its size.
+    if (!onScreen) canvas.width = canvas.height = 0;
     if (document.hidden || !onScreen) return;
+    measuredAt = -Infinity;
     if (reduced.matches) still();
     else frame = requestAnimationFrame(tick);
   }
 
-  const visible = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
+  const visible = new IntersectionObserver((entries) => {
+    onScreen = entries[entries.length - 1].isIntersecting;
     update();
   });
   // Without the animation loop, size, card and theme changes have to redraw it.
@@ -215,14 +246,14 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
   const resized = new ResizeObserver(redraw);
   const changed = new MutationObserver(redraw);
 
-  measure();
   visible.observe(host);
   resized.observe(host);
   changed.observe(host, { childList: true, subtree: true });
   changed.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   document.addEventListener("visibilitychange", update);
   reduced.addEventListener("change", update);
-  update();
+  // Scroll events do not bubble; capture hears the ones of any list inside the host.
+  host.addEventListener("scroll", redraw, { capture: true, passive: true });
 
   return () => {
     cancelAnimationFrame(frame);
@@ -231,5 +262,6 @@ export function startSnow(canvas: HTMLCanvasElement, host: HTMLElement): () => v
     changed.disconnect();
     document.removeEventListener("visibilitychange", update);
     reduced.removeEventListener("change", update);
+    host.removeEventListener("scroll", redraw, { capture: true });
   };
 }

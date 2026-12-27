@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 export function MockCard({ label, note, children }: { label: string; note: string; children: ReactNode }) {
   return (
     <div
+      data-neve
       role="group"
       aria-label={label}
       className="w-full min-w-0 rounded-[22px] border border-areia-borda bg-papel-claro p-4 shadow-flutuante sm:p-5"

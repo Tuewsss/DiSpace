@@ -5,6 +5,7 @@ import { GITHUB_LATEST_URL, PAGES } from "../lib/links";
 import { formatDate, formatSize, useLatestInstaller } from "../lib/release";
 import { stagger, useReveal } from "../lib/reveal";
 import { Logo } from "./Logo";
+import { Snow } from "./Snow";
 
 /** Platforms on the roadmap: listed honestly, with no download button and no date. */
 const PLANNED = ["macOS", "Linux"];
@@ -33,8 +34,10 @@ export function DownloadSection() {
     .join(" · ");
 
   return (
-    <section ref={ref} id="baixar" aria-labelledby="baixar-titulo" className="px-4 py-14 sm:px-8 sm:py-24">
+    <section ref={ref} id="baixar" aria-labelledby="baixar-titulo" className="relative isolate px-4 py-14 sm:px-8 sm:py-24">
+      <Snow />
       <div
+        data-neve
         className="reveal-item mx-auto flex max-w-[1200px] flex-wrap items-center gap-5 rounded-[24px] bg-argila-escura px-5 py-7 text-creme-logo sm:gap-12 sm:rounded-[32px] sm:px-12 sm:py-16"
         data-reveal="zoom"
       >

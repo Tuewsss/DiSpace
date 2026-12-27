@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { tr } from "../lib/i18n";
 import { stagger, useReveal } from "../lib/reveal";
 import { SAFETY, type Safety } from "../lib/safety";
+import { Snow } from "./Snow";
 
 const LEVELS: { id: Safety; text: string; examples: string }[] = [
   {
@@ -30,7 +31,8 @@ export function SafetySection() {
   const cards = useReveal<HTMLUListElement>();
   const note = useReveal<HTMLParagraphElement>();
   return (
-    <section aria-labelledby="seguro-titulo" className="bg-areia py-14 sm:py-24">
+    <section aria-labelledby="seguro-titulo" className="relative isolate bg-areia py-14 sm:py-24">
+      <Snow />
       <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 sm:gap-11 sm:px-8">
         <div ref={head} className="flex max-w-[640px] flex-col gap-3">
           <span className="reveal-item text-[15px] font-semibold text-destaque-texto" style={stagger(0)}>
@@ -49,6 +51,7 @@ export function SafetySection() {
             return (
               <li
                 key={id}
+                data-neve
                 className={`reveal-item flex flex-col gap-2 rounded-[18px] p-5 sm:gap-3 sm:rounded-[20px] sm:p-7 ${background}`}
                 style={stagger(i)}
               >

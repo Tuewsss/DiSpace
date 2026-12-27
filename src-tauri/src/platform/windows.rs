@@ -390,7 +390,11 @@ fn fold_file_id(id: [u8; 16]) -> u64 {
 /// FILETIME ticks as one `i64` (as directory listings give them) to unix seconds.
 fn ticks_secs(ticks: i64) -> Option<i64> {
     const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
-    (ticks > 0).then(|| (ticks - UNIX_EPOCH_TICKS) / 10_000_000)
+    if ticks > 0 {
+        Some((ticks - UNIX_EPOCH_TICKS) / 10_000_000)
+    } else {
+        None
+    }
 }
 
 /// The Win32 error code inside a `windows` error (HRESULT 0x8007xxxx), for `io::Error`.

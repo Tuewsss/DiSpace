@@ -72,6 +72,10 @@
   --treemap-hover: #8a4a24;
   --treemap-selecionado: var(--destaque);
 
+  /* Christmas snow (src/lib/snow.ts); the outline keeps it visible on the cream background */
+  --neve: #fffaf2;
+  --neve-contorno: #c9b08d;
+
   /* Shape */
   --sombra-flutuante: 0 30px 60px -30px rgba(94, 60, 40, 0.35);
 }
@@ -127,6 +131,9 @@
   --treemap-tinta: #f5ecdf;
   --treemap-netos: #3a2c23; /* a deeper tone here, so the cream text gets more contrast */
   --treemap-hover: #f5ecdf;
+
+  --neve: #f5ecdf;
+  --neve-contorno: transparent;
 
   --sombra-flutuante: 0 30px 60px -30px rgba(18, 10, 6, 0.7);
 }

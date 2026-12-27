@@ -53,6 +53,7 @@ export function DriveSelector({ drives, selected, onSelect, onScan }: Props) {
               type="button"
               aria-pressed={isSelected}
               data-drive={d.path}
+              data-neve
               onClick={() => onSelect(d.path)}
               onDoubleClick={() => onScan(d.path)}
               className={`flex w-full flex-col gap-4 rounded-[20px] border-2 bg-papel-claro p-6 text-left transition-[border-color,box-shadow] duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-destaque ${

@@ -6,6 +6,7 @@ import { sentence } from "../../lib/format";
 import { ctrl, isTyping, overlayOpen } from "../../lib/keys";
 import { useScanStore } from "../../store/scanStore";
 import { DriveSelector, driveLetter, scanLabel } from "./DriveSelector";
+import { Snow } from "./Snow";
 import { StateCard } from "../common/StateCard";
 
 /** Start screen: pick a drive or a folder to scan. */
@@ -69,58 +70,62 @@ export function Home() {
   const failedOn = scanPath === null ? null : scanLabel(scanPath);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-9 overflow-auto px-10 py-10">
-      <div className="flex flex-col items-center gap-2.5 text-center">
-        <h1 className="font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em]">{t.home.title}</h1>
-        <p className="text-[17px] text-argila-media">{t.home.subtitle}</p>
-      </div>
+    <main className="flex flex-1 flex-col overflow-auto">
+      {/* Grows with the content, so the snow scrolls along with the cards. */}
+      <div className="relative isolate flex flex-[1_0_auto] flex-col items-center justify-center gap-9 px-10 py-10">
+        <Snow />
+        <div className="flex flex-col items-center gap-2.5 text-center">
+          <h1 className="font-display text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em]">{t.home.title}</h1>
+          <p className="text-[17px] text-argila-media">{t.home.subtitle}</p>
+        </div>
 
-      {lastEvent?.phase === "cancelled" && (
-        <p role="status" className="rounded-full bg-selo-fundo px-4 py-1.5 text-sm font-medium text-selo-texto">
-          {t.home.cancelled}
-        </p>
-      )}
-      {lastEvent?.phase === "error" && <StateCard title={t.home.scanFailed(failedOn)} detail={lastEvent.message} />}
+        {lastEvent?.phase === "cancelled" && (
+          <p role="status" className="rounded-full bg-selo-fundo px-4 py-1.5 text-sm font-medium text-selo-texto">
+            {t.home.cancelled}
+          </p>
+        )}
+        {lastEvent?.phase === "error" && <StateCard title={t.home.scanFailed(failedOn)} detail={lastEvent.message} />}
 
-      {drivesError !== null ? (
-        <StateCard
-          title={t.home.drivesFailed}
-          detail={drivesError}
-          action={
-            <button type="button" onClick={() => void loadDrives()} className="btn btn-secundario px-4 py-2 text-sm">
-              {t.common.retry}
-            </button>
-          }
-        />
-      ) : drives.length === 0 ? (
-        <StateCard
-          icon="drive"
-          title={drivesLoading ? t.home.searchingDrives : t.home.noDrives}
-          detail={drivesLoading ? null : t.home.noDrivesHint}
-        />
-      ) : (
-        <DriveSelector
-          drives={drives}
-          selected={selectedDrive}
-          onSelect={selectDrive}
-          onScan={(path) => void startScan(path)}
-        />
-      )}
+        {drivesError !== null ? (
+          <StateCard
+            title={t.home.drivesFailed}
+            detail={drivesError}
+            action={
+              <button type="button" onClick={() => void loadDrives()} className="btn btn-secundario px-4 py-2 text-sm">
+                {t.common.retry}
+              </button>
+            }
+          />
+        ) : drives.length === 0 ? (
+          <StateCard
+            icon="drive"
+            title={drivesLoading ? t.home.searchingDrives : t.home.noDrives}
+            detail={drivesLoading ? null : t.home.noDrivesHint}
+          />
+        ) : (
+          <DriveSelector
+            drives={drives}
+            selected={selectedDrive}
+            onSelect={selectDrive}
+            onScan={(path) => void startScan(path)}
+          />
+        )}
 
-      <div className="flex items-center gap-3.5">
-        <button
-          type="button"
-          onClick={() => selectedDrive !== null && void startScan(selectedDrive)}
-          disabled={selectedDrive === null}
-          className="btn btn-primario px-[30px] py-[15px] text-base"
-        >
-          <Search size={18} strokeWidth={2} aria-hidden />
-          {t.home.scan(selectedDrive === null ? null : driveLetter(selectedDrive))}
-        </button>
-        <button type="button" onClick={() => void chooseFolder()} className="btn btn-secundario px-6 py-[13px] text-base">
-          <FolderOpen size={18} strokeWidth={2} aria-hidden />
-          {t.home.chooseFolder}
-        </button>
+        <div className="flex items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => selectedDrive !== null && void startScan(selectedDrive)}
+            disabled={selectedDrive === null}
+            className="btn btn-primario px-[30px] py-[15px] text-base"
+          >
+            <Search size={18} strokeWidth={2} aria-hidden />
+            {t.home.scan(selectedDrive === null ? null : driveLetter(selectedDrive))}
+          </button>
+          <button type="button" onClick={() => void chooseFolder()} className="btn btn-secundario px-6 py-[13px] text-base">
+            <FolderOpen size={18} strokeWidth={2} aria-hidden />
+            {t.home.chooseFolder}
+          </button>
+        </div>
       </div>
     </main>
   );

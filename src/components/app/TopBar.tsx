@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
-import logo from "../../assets/logo.svg";
-import logoCreme from "../../assets/logo-creme.svg";
+import logo from "../../assets/logo-natal.svg";
+import logoCreme from "../../assets/logo-natal-creme.svg";
 import { useT } from "../../i18n";
 import { useThemeStore } from "../../store/themeStore";
 

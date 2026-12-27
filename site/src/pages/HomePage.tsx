@@ -6,12 +6,17 @@ import { Layout } from "../components/Layout";
 import { SafetySection } from "../components/SafetySection";
 import { FeaturesSection, StepsSection, WhySection } from "../components/Sections";
 import { Showcase } from "../components/Showcase";
+import { Snow } from "../components/Snow";
 import { TeaserSection } from "../components/TeaserSection";
 
 export function HomePage() {
   return (
     <Layout current="home">
-      <Hero />
+      {/* Neve na largura toda da janela, atrás do Hero. */}
+      <div className="relative isolate">
+        <Snow />
+        <Hero />
+      </div>
       <TeaserSection />
       <WhySection />
       <Showcase />

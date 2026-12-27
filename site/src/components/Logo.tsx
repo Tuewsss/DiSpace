@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 // The same cat as the app (src/assets), as SVG so it stays sharp at any size.
-import logo from "../assets/logo.svg";
-import logoCreme from "../assets/logo-creme.svg";
+import logo from "../assets/logo-natal.svg";
+import logoCreme from "../assets/logo-natal-creme.svg";
 
 interface LogoProps {
   /** "auto": brown in the light theme, cream in the dark one. "creme": always cream (dark block). */

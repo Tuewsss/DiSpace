@@ -274,6 +274,7 @@ export function AppMockup() {
   return (
     <div
       ref={rootRef}
+      data-neve
       role="group"
       aria-label={tr("Prévia interativa do DiSpace, com um disco C: de exemplo", "Interactive preview of DiSpace, with an example C: drive")}
       className="w-full min-w-0 rounded-[22px] border border-areia-borda bg-papel-claro p-3 shadow-flutuante sm:p-4"

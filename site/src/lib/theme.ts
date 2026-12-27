@@ -7,7 +7,7 @@ export type Theme = "light" | "dark";
 const KEY = "dispace-tema";
 const THEME_COLOR: Record<Theme, string> = { light: "#F3EADB", dark: "#2E231C" };
 // Tab icon of each theme: terracotta with a cream cat, or the dark theme's accent with a dark cat.
-const FAVICON: Record<Theme, string> = { light: "/favicon.png?v=2", dark: "/favicon-escuro.png?v=2" };
+const FAVICON: Record<Theme, string> = { light: "/favicon-natal.png", dark: "/favicon-natal-escuro.png" };
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
 function saved(): Theme | null {

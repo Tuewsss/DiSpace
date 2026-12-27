@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { Layout, PageIntro } from "../components/Layout";
 import { ReleaseNotes } from "../components/ReleaseNotes";
+import { countDownload } from "../lib/downloads";
 import { GITHUB_RELEASES_URL, PAGES, REPO_URL } from "../lib/links";
 import { useReveal } from "../lib/reveal";
 import { formatDate, formatSize, useReleases, type Release } from "../lib/release";
@@ -71,7 +72,7 @@ function ReleaseCard({ release, latest, first }: { release: Release; latest: boo
         }`}
       >
         {release.installer && (
-          <a href={release.installer.url} className="btn btn-primario px-5 py-2.5">
+          <a href={release.installer.url} onClick={countDownload} className="btn btn-primario px-5 py-2.5">
             <Download size={18} strokeWidth={2} aria-hidden="true" />
             Baixar para Windows
             <span className="font-mono text-sm font-medium">{formatSize(release.installer.size)}</span>

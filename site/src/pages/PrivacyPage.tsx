@@ -71,6 +71,11 @@ function PrivacyPt() {
               visitas (como endereço IP) para funcionar e se proteger de ataques.
             </li>
             <li>Os downloads são servidos pelo GitHub.</li>
+            <li>
+              Quando você clica em Baixar, o site soma 1 num contador da sua região (por exemplo, Brasil ou Europa). A
+              região vem do endereço IP na hora do clique. O contador não guarda o IP, a cidade nem nada que identifique
+              você.
+            </li>
           </Bullets>
         </DocSection>
 
@@ -149,6 +154,11 @@ function PrivacyEn() {
               as IP addresses) to run and to protect itself from attacks.
             </li>
             <li>Downloads are served by GitHub.</li>
+            <li>
+              When you click Download, the site adds 1 to a counter for your region (for example, Brazil or Europe). The
+              region comes from your IP address at the moment of the click. The counter does not store your IP address,
+              your city or anything that identifies you.
+            </li>
           </Bullets>
         </DocSection>
 

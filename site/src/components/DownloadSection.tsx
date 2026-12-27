@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { countDownload } from "../lib/downloads";
 import { LANG, tr } from "../lib/i18n";
 import { GITHUB_LATEST_URL, PAGES } from "../lib/links";
 import { formatDate, formatSize, useLatestInstaller } from "../lib/release";
@@ -57,6 +58,7 @@ export function DownloadSection() {
           <div className="reveal-item mt-1 flex flex-col gap-2 sm:mt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4" style={stagger(5)}>
             <a
               href={release?.installer?.url ?? GITHUB_LATEST_URL}
+              onClick={release?.installer ? countDownload : undefined}
               className="btn btn-claro px-5 py-3 text-[15px] sm:px-7 sm:py-4 sm:text-base"
             >
               <Download size={18} strokeWidth={2} aria-hidden="true" />
